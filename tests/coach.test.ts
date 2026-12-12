@@ -21,7 +21,7 @@ describe('seated support with no exercise plan', () => {
     const go = model()
     const entry = go('practice')
     expect(modeFor(entry.phase)).toBe('practice')
-    expect(cueFor(entry)).toBe('welcomeSeat')
+    expect(cueFor(entry)).toBe('vorIntro')
     expect(entry.camera).toBe(false)
     expect(go('camera').camera).toBe(true)
     go({ type: 'tracking', status: 'live' })

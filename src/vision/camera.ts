@@ -1,4 +1,5 @@
 import { MAX_FRAME_GAP_MS, type MotionSample } from './angles'
+import { latestVisionDownload } from './assets'
 import type { FaceReply, FrameRequest, MeshTopology } from './face.worker'
 import { playDemoVideo } from './demoVideo'
 
@@ -20,6 +21,7 @@ interface CameraCallbacks {
 
 const LOSS_MS = 2000
 const STARTUP_MS = 12000
+const DOWNLOAD_MS = 45_000
 const FRAME_INTERVAL_MS = 1000 / 15
 
 function release(stream: MediaStream) {
@@ -215,7 +217,13 @@ export function startCamera({ onStatus, onSample, demo = false, wantsMesh, onMes
       return timed('unavailable')
     }
     try {
-      timeout('model', STARTUP_MS)
+      // Permission and playback keep their short deadlines. A cold install can
+      // take longer to cache the model, even while the rest of the app works.
+      timeout('model', DOWNLOAD_MS)
+      const cached = await latestVisionDownload()
+      if (stopped) return
+      // If storage failed, the worker itself must fetch the files online.
+      if (cached) timeout('model', STARTUP_MS)
       worker = new Worker(new URL('./face.worker.ts', import.meta.url), { type: 'module' })
       run(video, worker)
     } catch {

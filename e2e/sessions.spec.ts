@@ -79,10 +79,13 @@ test('seated practice waits for comfort after each round and excludes pauses fro
     // Even a delayed or throttled timer must stop at the next question.
     await page.clock.fastForward(90_000)
     await expect(confirm).toBeVisible()
+    await expect(confirm).toHaveAccessibleDescription(round === 4
+      ? 'Last round. Your answer ends the session.' : 'Only continue if you feel comfortable.')
     await expect(anchor).toHaveCount(0)
     await confirm.click()
   }
   await expect(title).toHaveText('All done')
+  await expect(page.locator('.practice-summary dd')).toHaveText(['02:00', '4'])
   await button('Done').click()
   await page.locator('#toggle-family').click()
   await expect(page.locator('aside')).toContainText('02:00')
@@ -102,6 +105,7 @@ test('ending at the clarity check does not start another round or record a compl
   await page.getByRole('button', { name: 'Stop and rest' }).click()
   await page.clock.fastForward(120_000)
   await expect(page.locator('h1')).toHaveText('Rest now')
+  await expect(page.locator('.practice-summary dd')).toHaveText(['00:30', '0'])
   await expect(page.locator('.anchor-letter, [role=timer], .clarity-view')).toHaveCount(0)
   await page.locator('#toggle-family').click()
   await expect(page.locator('aside')).toContainText('Stopped')
@@ -172,7 +176,7 @@ for (const language of ['en', 'ml']) {
 }
 
 test('a walk needs no destination and stays selected through language change and readiness', async ({ page }) => {
-  await page.locator('.mode-card.standing').click()
+  await page.getByRole('button', { name: /Check before and after standing/ }).click()
   await page.getByRole('button', { name: 'Walk around', exact: true }).click()
   await expect(page.locator('h1')).toHaveText('A walk')
   // The two button centres can be within the cross-screen double-tap guard.
@@ -267,12 +271,12 @@ test('sample telemetry shows both pacing decisions and never records a real sess
   await expect(panel.getByRole('switch', { name: 'Demo coaching' })).not.toBeChecked()
 })
 
-for (const choice of ['Guided seated session', 'target confirmation', 'Medicine', 'Walk around']) {
+for (const choice of ['Steady vision exercise', 'target confirmation', 'Medicine', 'Walk around']) {
   test('repeating a tap on ' + choice + ' cannot enable the camera or answer a check-in', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.locator('.sound').click()
     const target = choice === 'target confirmation'
-    const welcome = choice === 'Guided seated session'
+    const welcome = choice === 'Steady vision exercise'
     if (target) {
       await page.locator('.mode-card.practice').press('Enter')
       await reachTargetCheck(page)

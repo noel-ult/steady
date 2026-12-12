@@ -34,7 +34,7 @@ registerRoute(new NavigationRoute(precache.createHandlerBoundToURL('index.html')
   denylist: [/\/vision\//, /\/healthz/],
 }))
 
-// The optional camera cache is populated separately, after activation.
+// The optional camera cache may already be warming during installation.
 registerRoute(({ url, sameOrigin }) => sameOrigin &&
   /\/vision\/v1\/(?:face_landmarker\.task|wasm\/vision_wasm_module_internal\.(?:js|wasm))$/.test(url.pathname),
   new CacheFirst({

@@ -272,7 +272,8 @@ for (const group of [
   ['gettingUp', 'rolling', 'unsure'],
   ['coachTurn', 'coachNod'],
   ['otherTurn', 'otherNod', 'comfortablePace'],
-  ['guideBack', 'guideRest'], ['guideAgain', 'guideSummary'],
+  ['complete', 'vorStop'],
+  ['clarity', 'vorCheck'],
 ] as const) {
   for (const cue of group) {
     it('fetches a complete fixed group and only plays ' + cue, async () => {

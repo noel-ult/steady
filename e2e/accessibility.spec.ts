@@ -23,7 +23,7 @@ async function checkScreen(page: Page, name: string) {
 }
 
 for (const language of ['en', 'ml']) {
-  test('the main guide stays accessible with camera, keyboard and 200% text in ' + language, async ({ page }) => {
+  test('the gaze exercise stays accessible with camera, keyboard and 200% text in ' + language, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 })
     await page.clock.install()
     await cameraReadings(page, 'position')
@@ -37,19 +37,25 @@ for (const language of ['en', 'ml']) {
     await expect(page.locator('.live-angles')).toBeVisible()
     await checkScreen(page, 'live portrait')
     await enter('.live-start')
-    await expect(page.locator('.guide-look .face-mesh')).toBeVisible()
-    await checkScreen(page, 'picture with camera')
-    await enter('.guide-pause')
-    await checkScreen(page, 'picture paused')
-    await enter('.guide-pause')
-    await expect(page.locator('.live-portrait')).toHaveCount(0)
-    await checkScreen(page, 'picture without camera')
-    await enter('.guide-next')
-    await checkScreen(page, 'picture recall')
-    await enter('.picture-choice')
-    await checkScreen(page, 'comfort question')
-    await enter('.guide-stop')
-    await checkScreen(page, 'session result')
+    await expect(page.locator('.coach-example h1')).toBeFocused()
+    await expect(page.locator('.live-portrait, .face-mesh')).toHaveCount(0)
+    await enter('.control-example')
+    await checkScreen(page, 'watch-only example paused')
+    await enter('.control-example')
+    await enter('.taught-exercise')
+    await enter('.target-clear')
+    await expect(page.locator('.prepare .switch-row')).not.toBeChecked()
+    await enter('.movement-option')
+    await enter('.prepare .switch-row')
+    await expect(page.locator('.mirror-portrait')).toBeVisible()
+    await enter('.prepare .action.primary')
+    await expect(page.locator('.practice-mesh .face-mesh')).toBeVisible()
+    await checkScreen(page, 'stationary target with live camera')
+    await enter('.mesh-toggle')
+    await checkScreen(page, 'stationary target with preview hidden')
+    await enter('.blur-rest')
+    await expect(page.locator('.finish h1')).toBeFocused()
+    await checkScreen(page, 'early rest and exercise summary')
   })
 
   test('large text, touch targets and automated accessibility checks in ' + language, async ({ page }) => {

@@ -48,9 +48,21 @@ async function beginCapture(page: Page, lang: string) {
   await page.evaluate(() => window.dispatchEvent(new Event('test-capture')))
 }
 
-test.describe('voice in the picture guide', () => {
+async function guardReleasedCamera(page: Page) {
+  const state = await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      document.documentElement.dataset.reopened = 'yes'
+      throw new DOMException('Unexpected new camera request', 'NotAllowedError')
+    }
+    return (window as Window & { testVideo?: MediaStreamTrack }).testVideo?.readyState
+  })
+  expect(state).toBe('ended')
+}
+
+test.describe('voice in the gaze exercise', () => {
   for (const ml of [false, true]) {
-    test('spoken responses do not reopen a camera in ' + (ml ? 'Malayalam' : 'English'), async ({ page }) => {
+    test('voice can watch and report blur but cannot confirm training or reopen the camera in ' +
+      (ml ? 'Malayalam' : 'English'), async ({ page }) => {
       await page.clock.install()
       await cameraReadings(page, 'position')
       await mockVoice(page)
@@ -62,26 +74,74 @@ test.describe('voice in the picture guide', () => {
       await page.locator('#toggle-family').click()
       const say = (en: string, translated: string) => speak(page, ml ? translated : en)
       await say('Practice', 'പരിശീലനം')
-      await say('Start guide', 'പരിശീലനം തുടങ്ങാം')
-      const camera = page.locator('.guide-look .switch-row')
+      await say('Show me', 'കാണിക്കൂ')
+      await expect(page.locator('.coach-example')).toBeVisible()
+      await say('My therapist taught me this', 'തെറാപ്പിസ്റ്റ് എന്നെ പഠിപ്പിച്ചു')
+      await say('Start', 'തുടങ്ങൂ')
+      await say('Clear and comfortable', 'വ്യക്തമായി കണ്ടു, സുഖമാണ്')
+      await expect(page.locator('.coach-example')).toBeVisible()
+      await page.locator('.taught-exercise').press('Enter')
+      await expect(page.locator('.coach-target')).toBeVisible()
+      await say('Clear and comfortable', 'വ്യക്തമായി കണ്ടു, സുഖമാണ്')
+      const camera = page.locator('.prepare .switch-row')
       await expect(camera).not.toBeChecked()
       await camera.press('Enter')
-      await expect(page.locator('.live-angles')).toBeVisible()
-      await say('Next', 'അടുത്തത്')
-      await say('First', 'ഒന്നാമത്തേത്')
-      await expect(page.locator('.guide-comfort .detail')).toBeVisible()
+      await expect(page.locator('.mirror-portrait')).toBeVisible()
+      await say('Side to side', 'ഇരുവശത്തേക്കും')
+      await say('Start', 'തുടങ്ങൂ')
+      await expect(page.locator('.practice-mesh .face-mesh')).toBeVisible()
+      await page.clock.runFor(30_100)
+      await expect(page.locator('.clarity-view')).toBeVisible()
+      const confirm = page.locator('.clarity-view .primary')
+      await expect(confirm).toHaveAccessibleDescription(ml ? /ക്യാമറയോടെ/ : /with the camera/)
+      await guardReleasedCamera(page)
       await say('Clear and comfortable', 'വ്യക്തമായി കണ്ടു, സുഖമാണ്')
-      await expect(camera).not.toBeChecked()
+      await expect(page.locator('.practice-view .anchor-letter')).toBeVisible()
+      await expect(page.locator('html')).not.toHaveAttribute('data-reopened')
       await expect(page.locator('.face-mesh')).toHaveCount(0)
-      await say('Next', 'അടുത്തത്')
-      await say('Skip', 'ഒഴിവാക്കൂ')
-      await expect(page.locator('.guide-comfort')).toBeVisible()
+      if (ml) {
+        await page.clock.fastForward(30_100)
+        await expect(confirm).toHaveAccessibleDescription('സുഖമാണെങ്കിൽ മാത്രം തുടരൂ.')
+      }
+      await say('X is blurry', 'അക്ഷരം മങ്ങി')
+      await expect(page.locator('.finish .clear-count')).toHaveText('1')
+      await expect(page.locator('.anchor-letter, .face-mesh, [role=timer]')).toHaveCount(0)
       await say('Stop', 'നിർത്തൂ')
-      await expect(page.locator('[data-metric="comfortable"]')).toHaveText('1 / 3')
-      await expect(page.locator('[data-metric="matches"]')).toHaveText(/^[01] \/ 1$/)
+      await expect(page.locator('.home-view')).toBeVisible()
       await expect(page.locator('header .voice')).toHaveCount(0)
     })
   }
+
+  test('spoken resume continues the timer without reacquiring a released camera', async ({ page }) => {
+    await page.clock.install()
+    await cameraReadings(page, 'position')
+    await mockVoice(page)
+    await page.locator('.sound').click()
+    await page.locator('#toggle-family').click()
+    await page.getByRole('switch', { name: 'Local voice commands' }).click()
+    await beginCapture(page, 'en-IN')
+    await page.locator('#toggle-family').click()
+    await speak(page, 'Practice')
+    await reachPracticeSetup(page)
+    await speak(page, 'Up and down')
+    await page.locator('.prepare .switch-row').press('Enter')
+    await expect(page.locator('.mirror-portrait')).toBeVisible()
+    await speak(page, 'Start')
+    await expect(page.locator('.practice-mesh .face-mesh')).toBeVisible()
+    await speak(page, 'Pause')
+    await expect(page.locator('h1')).toHaveText('Paused')
+    await guardReleasedCamera(page)
+    const timer = page.getByRole('timer')
+    const paused = await timer.innerText()
+    await speak(page, 'Resume')
+    await expect(page.locator('.practice-view .anchor-letter')).toBeVisible()
+    await page.clock.fastForward(2_100)
+    await expect(timer).not.toHaveText(paused)
+    await expect(page.locator('html')).not.toHaveAttribute('data-reopened')
+    await expect(page.locator('.face-mesh')).toHaveCount(0)
+    await speak(page, 'I feel dizzy')
+    await expect(page.locator('.unwell-view')).toBeVisible()
+  })
 })
 
 test('microphone waits for permission, stops for prompts and turns off on help', async ({ page }) => {

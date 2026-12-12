@@ -3,8 +3,6 @@ import type { CameraIssue } from '../vision/camera'
 import type { MovementAxis } from '../vision/movement'
 import { BLOCK_MS, SETTLE_AFTER_MS, FOCUS_MS, PRACTICE_MS, STANDING_MS } from './clock'
 import { SLOWER_DISPLAY_MS } from './pacing'
-import { answerPicture, beginGuide, GUIDE_ROUNDS, newView, observation, type Guide } from './guide'
-import type { LiveReading } from '../vision/liveMotion'
 
 export interface Session {
   phase: Phase
@@ -16,13 +14,14 @@ export interface Session {
   cueCount: number
   camera: boolean
   previewSlot: boolean
+  directExample?: boolean
+  clearRounds: number
   demo: boolean
   leaves: boolean
   axis?: MovementAxis
   pattern?: Pattern
   lesson?: Lesson
   lessonStart?: number
-  guide?: Guide
   roundStartCount: number
   secondCue?: 'otherTurn' | 'otherNod' | 'comfortablePace'
   cycles: number
@@ -38,22 +37,20 @@ export interface Session {
 
 type EventName = Mode | Intention | 'start' | 'pause' | 'resume' | 'tick' | 'steady' | 'camera'
   | 'demo' | 'leaves' | 'still' | 'forget'
-  | MovementAxis | 'clear' | 'restNow' | 'well' | 'followUp' | 'reportedOkay' | 'cameraOff'
+  | MovementAxis | 'clear' | 'blur' | 'restNow' | 'well' | 'followUp' | 'reportedOkay' | 'cameraOff'
   | Pattern | 'supported' | 'watch' | 'taught' | 'nextExample' | 'rewatch' | 'repeatStep' | 'finishLesson' | 'coachBack'
   | 'coaching' | 'slower' | 'earlyRest' | 'hidden'
-  | 'beginGuide' | 'nextPicture' | 'firstPicture' | 'secondPicture' | 'skipPicture'
-  | 'comfortable' | 'finishGuide' | 'guidePrompt' | 'observation'
 
 export type Intent = { type: EventName }
   | { type: 'tracking', status: TrackingStatus, issue?: CameraIssue }
   | { type: 'movement', cycles: number, moving: boolean }
-type Event = Intent & { now: number, seen?: LiveReading }
+type Event = Intent & { now: number }
 
 export function initialSession(unwell = false): Session {
   return {
     phase: unwell ? 'unwell' : 'home',
     originMs: null, elapsedMs: 0, paused: false, earlyRest: false,
-    cueUntilMs: 0, cueCount: 0, camera: false, previewSlot: false, demo: false, leaves: false, tracking: 'off',
+    cueUntilMs: 0, cueCount: 0, camera: false, previewSlot: false, clearRounds: 0, demo: false, leaves: false, tracking: 'off',
     trackedMs: 0, liveSinceMs: null, coaching: false, cycles: 0, roundStartCount: 0, moving: false,
   }
 }
@@ -90,7 +87,7 @@ function tracked(s: Session, now: number) {
 }
 
 function summarize(s: Session, now: number, outcome: SessionSummary['outcome']) {
-  if (s.demo || s.guide || s.phase === 'example') return s.last
+  if (s.demo || s.phase === 'example') return s.last
   const mode = modeFor(s.phase)
   const pending = s.phase === 'clarity' || s.phase === 'check' || s.phase === 'rise' || s.phase === 'afterRise'
   if ((mode !== 'practice' && mode !== 'standing') || (!pending && !s.paused && !isRunning(s))) return s.last
@@ -105,21 +102,12 @@ function summarize(s: Session, now: number, outcome: SessionSummary['outcome']) 
 function finishPractice(s: Session, now: number, outcome: 'completed' | 'stopped'): Session {
   return {
     ...initialSession(), phase: 'done', coaching: s.coaching, demo: s.demo,
-    elapsedMs: elapsed(s, now), last: summarize(s, now, outcome),
+    elapsedMs: elapsed(s, now), clearRounds: s.clearRounds, last: summarize(s, now, outcome),
   }
 }
 
 function stopCapture(s: Session): Session {
   return { ...s, camera: false, issue: undefined, tracking: 'off', moving: false, liveSinceMs: null }
-}
-
-// Loss or voluntary release invalidates the old reference immediately. Keep
-// the time and completed returns, but never display a previous pose on re-entry.
-function clearObservation(s: Session, seen?: LiveReading): Session {
-  if (s.phase !== 'look' || !s.guide) return s
-  const g = observation(s.guide, seen)
-  return { ...s, guide: { ...g, motion: { ...g.motion, state: 'waiting' }, startReturns: g.motion.returns,
-    followUp: g.followUp ? 'guideRest' : undefined } }
 }
 
 // Derive the current block from monotonic elapsed time. No interval count or
@@ -171,43 +159,13 @@ export function reduceSession(s: Session, event: Event): Session {
       return s.phase === 'home' ? { ...s, last: undefined } : s
     case 'practice':
       return s.phase === 'home' ? { ...s, phase: 'welcome' } : s
-    case 'beginGuide':
-      return s.phase === 'welcome' ? { ...s, phase: 'look', guide: beginGuide(now) } : s
-    case 'guidePrompt': {
-      if (s.phase !== 'look' || !s.guide || s.paused || s.guide.followUp) return s
-      const g = observation(s.guide, event.seen)
-      const back = s.camera && s.tracking === 'live' && g.motion.state !== 'waiting' && g.motion.returns > g.startReturns
-      return { ...s, guide: { ...g, followUp: back ? 'guideBack' : 'guideRest' } }
-    }
-    case 'observation':
-      return s.phase === 'look' && s.guide && !s.paused && s.tracking === 'live'
-        ? { ...s, guide: observation(s.guide, event.seen) } : s
-    case 'nextPicture':
-      if (s.phase !== 'look' || !s.guide || s.paused) return s
-      return { ...stopCapture(s), phase: 'recall',
-        guide: { ...observation(s.guide, event.seen), cameraNext: s.camera && s.tracking === 'live' } }
-    case 'firstPicture':
-    case 'secondPicture':
-    case 'skipPicture':
-      return s.phase === 'recall' && s.guide ? { ...s, phase: 'comfort',
-        guide: answerPicture(s.guide, type === 'firstPicture' ? 0 : type === 'secondPicture' ? 1 : undefined) } : s
-    case 'comfortable': {
-      if (s.phase !== 'comfort' || !s.guide) return s
-      const g = { ...s.guide, comfortable: s.guide.comfortable + 1 }
-      if (g.round + 1 === GUIDE_ROUNDS) return { ...s, phase: 'result', guide: { ...g, cameraNext: false } }
-      return { ...s, phase: 'look', camera: g.cameraNext, tracking: g.cameraNext ? 'loading' : 'off',
-        guide: newView({ ...g, round: g.round + 1 }, now) }
-    }
-    case 'finishGuide':
-      if (!s.guide || s.phase === 'result') return s
-      return { ...stopCapture(s), phase: 'result', paused: false,
-        guide: { ...observation(s.guide, event.seen), cameraNext: false } }
     case 'coachBack': {
       const base = { ...initialSession(), coaching: s.coaching, last: s.last }
       if (s.phase === 'pattern') return { ...base, phase: 'welcome' }
-      if (s.phase === 'example' || s.phase === 'advice') return { ...base, phase: 'pattern' }
-      if (s.phase === 'target') return { ...base, phase: 'example', lesson: 'watchEnd' }
-      if (s.phase === 'prepare') return { ...base, phase: 'target' }
+      if (s.phase === 'example') return { ...base, phase: s.directExample ? 'welcome' : 'pattern' }
+      if (s.phase === 'advice') return { ...base, phase: 'pattern' }
+      if (s.phase === 'target') return { ...base, phase: 'example', directExample: s.directExample, lesson: 'watchEnd' }
+      if (s.phase === 'prepare') return { ...base, phase: 'target', directExample: s.directExample }
       return s
     }
     case 'supported':
@@ -217,8 +175,10 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'unsure':
       return s.phase === 'pattern' ? { ...s, phase: 'advice', pattern: type } : s
     case 'watch':
-      if (s.phase !== 'pattern' && s.phase !== 'advice') return s
-      return { ...s, phase: 'example', pattern: undefined, lesson: 'watchTurn', lessonStart: now }
+      if (s.phase !== 'welcome' && s.phase !== 'pattern' && s.phase !== 'advice') return s
+      // The preview is an illustration only. Choosing to watch always releases the mirror.
+      return { ...stopCapture(s), phase: 'example', directExample: s.phase === 'welcome',
+        pattern: undefined, lesson: 'watchTurn', lessonStart: now }
     case 'nextExample':
       if (s.phase !== 'example' || s.paused || s.lesson === 'watchEnd') return s
       return { ...s, lesson: s.lesson === 'watchTurn' ? 'watchNod' : 'watchEnd', lessonStart: now }
@@ -258,18 +218,17 @@ export function reduceSession(s: Session, event: Event): Session {
         tracking: 'loading', leaves: true, axis: 'horizontal', last: summarize(s, now, 'stopped'),
       }
     case 'leaves':
-      if (s.phase !== 'focus' || s.paused || s.tracking !== 'live') return s
+      if (!s.demo || s.phase !== 'focus' || s.paused || s.tracking !== 'live') return s
       return { ...s, leaves: !s.leaves }
     case 'still':
       return s.leaves ? { ...s, leaves: false } : s
     case 'camera':
-      if (s.paused || (s.phase !== 'look' && s.phase !== 'welcome' && s.phase !== 'prepare' && s.phase !== 'seated')) return s
-      return s.camera ? stopCapture(clearObservation(s, event.seen))
-        : { ...clearObservation(s, event.seen), camera: true, tracking: 'loading', issue: undefined }
+      if (s.phase !== 'welcome' && s.phase !== 'prepare' && s.phase !== 'seated') return s
+      return s.camera ? stopCapture(s) : { ...s, camera: true, tracking: 'loading', issue: undefined }
     case 'cameraOff':
-      if (s.guide?.cameraNext) return { ...s, guide: { ...s.guide, cameraNext: false } }
-      return (modeFor(s.phase) === 'standing' || s.phase === 'welcome' || s.phase === 'look' || s.phase === 'prepare') && s.camera
-        ? stopCapture(clearObservation(s, event.seen)) : s
+      return (modeFor(s.phase) === 'standing' || s.phase === 'welcome' || s.phase === 'prepare' || s.phase === 'clarity'
+        || (s.paused && !s.demo)) && s.camera
+        ? stopCapture(s) : s
     case 'movement':
       if (s.tracking !== 'live' || s.paused) return s
       if (s.phase === 'focus') {
@@ -281,7 +240,7 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'tracking':
       if (!s.camera || s.paused || s.phase === 'clarity') return s
       return {
-        ...(event.status === 'live' ? s : clearObservation(s, event.seen)), tracking: event.status, issue: event.issue, moving: false,
+        ...s, tracking: event.status, issue: event.issue, moving: false,
         camera: event.status !== 'timed',
         // A dropped video frame can interrupt the synthetic clip. The layer
         // still disappears on loss and must earn a new quiet interval. Only
@@ -300,17 +259,22 @@ export function reduceSession(s: Session, event: Event): Session {
         tracking: camera ? 'live' : 'timed', liveSinceMs: camera ? now : null,
       }
     }
+    case 'blur':
     case 'restNow':
-      if (s.phase === 'target') return { ...s, phase: 'planFirst' }
-      return s.phase === 'clarity' ? finishPractice(s, now, 'stopped') : s
+      // A spoken stop can arrive after the rest or check-in has begun.
+      if (s.demo) return s
+      if (s.phase === 'target' || s.phase === 'prepare') return { ...stopCapture(s), phase: 'planFirst' }
+      return s.phase === 'focus' || s.phase === 'rest' || s.phase === 'clarity'
+        ? finishPractice(s, now, 'stopped') : s
     case 'clear':
       if (s.phase === 'target') return { ...s, phase: 'prepare' }
       if (s.phase !== 'clarity') return s
-      if (s.elapsedMs >= PRACTICE_MS) return finishPractice(s, now, 'completed')
-      return { ...s, phase: 'focus', originMs: now - s.elapsedMs, secondCue: undefined,
+      // A clear report belongs only to the round just completed. Baseline clarity,
+      // pose estimates, timer events and unconfirmed rounds are never counted.
+      if (s.elapsedMs >= PRACTICE_MS) return finishPractice({ ...s, clearRounds: s.clearRounds + 1 }, now, 'completed')
+      return { ...s, phase: 'focus', clearRounds: s.clearRounds + 1, originMs: now - s.elapsedMs, secondCue: undefined,
         roundStartCount: s.cycles, tracking: s.camera ? 'loading' : 'timed' }
     case 'hidden':
-      if (s.guide?.cameraNext) return { ...s, guide: { ...s.guide, cameraNext: false } }
       if (s.phase === 'welcome' || s.phase === 'prepare' || s.phase === 'clarity') return stopCapture(s)
       if (modeFor(s.phase) === 'standing') {
         // The device may have been put down after rising. Never prompt another rise.
@@ -320,8 +284,6 @@ export function reduceSession(s: Session, event: Event): Session {
       }
       // fall through
     case 'pause': {
-      if (s.phase === 'look' && s.guide && !s.paused)
-        return { ...stopCapture(s), paused: true, guide: observation(s.guide, event.seen) }
       if (s.phase === 'example' && s.lesson !== 'watchEnd') return { ...s, paused: true }
       if (!isRunning(s)) return s
       const current = advance(s, now)
@@ -333,7 +295,6 @@ export function reduceSession(s: Session, event: Event): Session {
     }
     case 'resume':
       if (!s.paused) return s
-      if (s.phase === 'look' && s.guide) return { ...s, paused: false, guide: newView(s.guide, now) }
       if (s.phase === 'example') return { ...s, paused: false, lessonStart: now }
       return {
         ...s, paused: false, originMs: now - s.elapsedMs,

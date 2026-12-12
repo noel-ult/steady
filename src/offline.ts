@@ -1,3 +1,5 @@
+import { preloadVision, saveVisionLoader } from './vision/assets'
+
 export type CacheState = 'loading' | 'ready' | 'failed'
 export interface OfflineStatus { core: CacheState, camera: CacheState }
 
@@ -18,24 +20,10 @@ function update(core: CacheState, camera: CacheState) {
 
 const root = import.meta.env.BASE_URL
 
-async function prepareCamera() {
-  const assets = [
-    'face_landmarker.task',
-    'wasm/vision_wasm_module_internal.js',
-    'wasm/vision_wasm_module_internal.wasm',
-  ].map(path => root + 'vision/v1/' + path)
-  try {
-    const cache = await caches.open('steady-vision-v1')
-    // Use the same cache as the Workbox route. A failed download never fails SW installation.
-    const missing: string[] = []
-    for (const url of assets) {
-      if (!(await cache.match(url, { ignoreVary: true }))) missing.push(url)
-    }
-    if (missing.length) await cache.addAll(missing)
-    update('ready', 'ready')
-  } catch {
-    update('ready', 'failed')
-  }
+async function prepareCamera(binaries = preloadVision()) {
+  update('ready', 'loading')
+  const saved = await binaries && await saveVisionLoader()
+  update('ready', saved ? 'ready' : 'failed')
 }
 
 export async function prepareOffline() {
@@ -44,6 +32,7 @@ export async function prepareOffline() {
       update('failed', 'failed')
       return
     }
+    const binaries = preloadVision()
     const registration = await navigator.serviceWorker.register(root + 'sw.js', { scope: root })
     registration.installing?.addEventListener('statechange', event => {
       if (!registration.active && (event.target as ServiceWorker).state === 'redundant') {
@@ -51,11 +40,10 @@ export async function prepareOffline() {
       }
     })
     await navigator.serviceWorker.ready
-    update('ready', 'loading')
     window.addEventListener('online', () => {
       if (status.camera === 'failed') void prepareCamera()
     })
-    await prepareCamera()
+    await prepareCamera(binaries)
   } catch {
     update('failed', 'failed')
   }

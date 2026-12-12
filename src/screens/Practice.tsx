@@ -93,6 +93,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
     )
   }
   if (phase === 'clarity') {
+    const hint = elapsedMs >= PRACTICE_MS ? t.finalCheck : session.camera ? t.checkNext : t.clarityHint
     return (
       <div className="activity clarity-view">
         <div className="review-kicker">
@@ -100,13 +101,14 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
           {repeat && <Repeat label={t.repeat} onClick={repeat} />}
         </div>
         <h1 tabIndex={-1}>{t.clarityTitle}</h1>
-        <p className="instruction">{t.clarityHint}</p>
+        <p id="round-hint" className="instruction">{hint}</p>
         {measured && <div className="movement-report">
           {count(session.cycles)}
           <p className="detail">{t.observed}</p>
         </div>}
         <div className="action-stack">
-          <button className="action primary" onClick={() => send({ type: 'clear' })}>{t.clearComfortable}</button>
+          <button className="action primary" aria-describedby="round-hint"
+            onClick={() => send({ type: 'clear' })}>{t.clearComfortable}</button>
           <button className="action secondary" onClick={() => send({ type: 'restNow' })}>{t.restNow}</button>
           {help}
         </div>
@@ -122,9 +124,15 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
         <FinishIcon className="finish-check" aria-hidden="true" />
         <h1 tabIndex={-1}>{stopped ? t.restTitle : t.complete}</h1>
         <p className="instruction">{stopped ? t.restHint : t.takeTime}</p>
-        {!session.demo && session.last?.cycles !== undefined && <div className="movement-report">
-          {count(session.last.cycles)}
-          <p className="detail">{t.observed}</p>
+        {!session.demo && <div className="practice-summary">
+          <dl>
+            <div><dt>{t.sessionTime}</dt><dd>{clockText(Math.floor(elapsedMs / 1000))}</dd></div>
+            <div><dt>{t.clearRounds}</dt><dd className="clear-count">{session.clearRounds}</dd></div>
+          </dl>
+          {session.last?.cycles !== undefined && <div className="movement-report">
+            {count(session.last.cycles)}
+            <p className="detail">{t.observed}</p>
+          </div>}
         </div>}
         <div className="action-stack">
           <button className="action primary" onClick={() => send({ type: 'home' })}>{t.done}</button>
@@ -157,25 +165,35 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
         </p>}
       </div>}
       <div className={'anchor-slot' + (session.previewSlot ? ' with-preview' : '')}>
-        {canShowMotion && session.leaves && <PeripheralLeaves history={history} />}
+        {session.demo && canShowMotion && session.leaves && <PeripheralLeaves history={history} />}
         {!paused && phase === 'focus' && <VisualAnchor />}
         {session.previewSlot && canShowMotion && !familyOpen &&
-          <PracticeMesh t={t} history={history} hidden={hidden} toggle={() => setHidden(value => !value)} />}
+          <PracticeMesh t={t} history={history} demo={session.demo} hidden={hidden} toggle={() => setHidden(value => !value)} />}
       </div>
       <div className="cue-slot">
         <div className="cue-reserve" aria-hidden="true">
-          {!session.demo && <span className="count-size" data-size={t.turnsSeen + ' 999'} />}
-          {(!reducedMotion || session.previewSlot) &&
+          {!session.demo && <>
+            {session.previewSlot && <div className="reading-size">
+              <span className="count-size" data-size={t.turnsSeen + ' 999'} />
+              <span className="feedback-size" data-size={t.faceLost} />
+            </div>}
+            <span className="action blur-action"><EyeOff />{t.blurRest}</span>
+          </>}
+          {session.demo && (!reducedMotion || session.previewSlot) &&
             <span className="action leaf-size" data-size={t.showLeaves}><LeafIcon /></span>}
         </div>
-        <span className="feedback-size" data-size={session.demo ? t.lost : t.faceLost} aria-hidden="true" />
+        {session.demo && <span className="feedback-size" data-size={t.lost} aria-hidden="true" />}
         <div className="cue-display">
-          {measured && !session.demo && !paused && tracking === 'live' && count(session.cycles)}
-          {canShowMotion && <button type="button" className="action leaf-control"
+          {measured && !session.demo && !paused && tracking === 'live' && phase === 'focus' && count(session.cycles)}
+          {!slower && !canShowMotion && <span role="status">{feedback}</span>}
+          {!session.demo && !paused && phase === 'focus' &&
+            <button type="button" className="action blur-action blur-rest" onClick={() => send({ type: 'blur' })}>
+              <EyeOff aria-hidden="true" />{t.blurRest}
+            </button>}
+          {session.demo && canShowMotion && <button type="button" className="action leaf-control"
             onClick={() => send({ type: 'leaves' })}>
             <LeafIcon aria-hidden="true" /> {session.leaves ? t.hideLeaves : t.showLeaves}
           </button>}
-          {!slower && !canShowMotion && <span role="status">{feedback}</span>}
         </div>
       </div>
       <SessionControls t={t} send={send} paused={paused} />

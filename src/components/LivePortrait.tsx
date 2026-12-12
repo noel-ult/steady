@@ -15,15 +15,12 @@ export function LivePortrait({ history, t, session }: {
   const frame = useSyncExternalStore(history.subscribeMirror, history.getMirror)
   const live = session.camera && session.tracking === 'live' && frame
   const fps = live ? history.frameRate() : 0
-  const state = session.guide?.motion.state
-  const motion = state === 'moved' ? t.moved : state === 'returned' ? t.nearStart : t.liveModel
   const status = !session.camera ? t.camera + ' · ' + t.off : session.tracking === 'lost' ? t.lost : t.loading
   const captions = [t.liveModel, t.lost, t.loading, t.camera + ' · ' + t.off]
-  if (session.guide) captions.push(t.moved, t.nearStart)
   return <figure className={'coach-portrait live-portrait' + (live ? ' mirror-portrait' : '')}>
     <figcaption>
       {captions.map(text => <span key={text} className="caption-size" aria-hidden="true" data-size={text} />)}
-      <span className={live ? 'live-indicator' : ''}>{live ? motion : status}</span>
+      <span className={live ? 'live-indicator' : ''}>{live ? t.liveModel : status}</span>
       <span className="live-fps">{fps > 0 ? fps + ' fps' : ''}</span>
     </figcaption>
     <div className="live-pair">

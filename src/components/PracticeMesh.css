@@ -5,6 +5,7 @@
 }
 /* Moving leaves stay behind the target and never obscure a reading. */
 .with-preview .anchor-letter { position: relative; }
+.with-preview .practice-portrait { display:none; }
 .practice-mesh {
   position: absolute;
   left: calc(50% + min(18cqi, 10.5rem));
@@ -23,13 +24,15 @@
   background: #0b273f;
 }
 .mesh-fps { display: none; }
-@container (min-width: 18rem) and (min-aspect-ratio: 3/2) {
+@container (min-width: 18rem) and (min-aspect-ratio: 6/5) {
   .mesh-stage .mesh-fps {
     display: block;
     position: absolute;
     top: .7rem;
     left: .8rem;
     color: #d8fffa;
+    background:#0b273f;
+    border-radius:.25rem;
     font-size: 1rem;
     font-weight: 620;
     font-variant-numeric: tabular-nums;
@@ -101,6 +104,30 @@
   .fixed-target .practice-view:has(.with-preview) .action-stack .action {
     font-size: clamp(1.2rem, min(3.2svh,2cqi),1.92rem);
     padding-inline: .25em;
+  }
+}
+/* Place live readouts in the space beside the central prompts. Their height
+   stays independent of the X, even when a long direction wraps onto two lines. */
+@media (min-width: 68rem) and (min-height: 566px) {
+  .fixed-target .guided .with-preview {
+    --offset: min(24rem, calc(50cqi - var(--panel-width) + .5rem));
+    --side: min(27cqi, 22rem, 45svh);
+  }
+  .fixed-target .guided .practice-mesh {
+    left: calc(50% + var(--offset));
+    width: var(--side);
+    height: min(42svh, 24cqi, 21rem);
+  }
+  .fixed-target .guided .practice-portrait {
+    display:grid;
+    position:absolute;
+    right:calc(50% + var(--offset));
+    width:var(--side);
+    margin:0;
+  }
+  .fixed-target .guided .practice-portrait .model-box {
+    width:100%;
+    border-radius:1rem;
   }
 }
 @media (min-width: 68rem) and (min-height: 961px) {
