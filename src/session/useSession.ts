@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useState, useSyncExternalStore } from 'react'
-import { startCamera } from '../vision/camera'
+import { startCamera, type CameraControl } from '../vision/camera'
 import { createPacer } from './pacing'
-import { initialSession, isRunning, modeFor, reduceSession, type Intent } from './machine'
+import { cameraStandby, initialSession, isRunning, modeFor, reduceSession, type Intent } from './machine'
 import { FOLLOW_UP_MS, FOLLOW_UP_PRIVACY_MS } from './clock'
 import { StandingObserver } from '../vision/movement'
 import { TurnDetector, type TurnReading } from '../vision/turnDetector'
@@ -36,6 +36,7 @@ export function useSession(drawerOpen: boolean) {
   const [roundMeasured, setRoundMeasured] = useState(false)
   const { journal, refresh } = useJournal()
   const [gate] = useState(() => ({
+    control: undefined as CameraControl | undefined,
     pacer: createPacer(), coaching: false, focusing: false, leaves: false, mesh: false,
     demo: false, filter: new BackgroundFilter(), written: undefined as SessionSummary | undefined,
     stand: new StandingObserver(), turns: undefined as TurnDetector | undefined, baseCycles: 0, basePairs: 0,
@@ -115,13 +116,15 @@ export function useSession(drawerOpen: boolean) {
     return () => clearTimeout(timer)
   }, [phase, session.lesson, session.lessonStart, session.tourIndex, session.paused, send])
 
+  const checking = phase === 'clarity' || phase === 'nextSkill'
+  const privacyWindow = checking ? 'checkIn' : phase
   useEffect(() => {
-    if (!session.camera || (phase !== 'afterRise' && phase !== 'check' && phase !== 'seated'
-      && phase !== 'welcome' && phase !== 'prepare')) return
+    if (!session.camera || (privacyWindow !== 'afterRise' && privacyWindow !== 'check' && privacyWindow !== 'seated'
+      && privacyWindow !== 'welcome' && privacyWindow !== 'prepare' && privacyWindow !== 'checkIn')) return
     const timer = window.setTimeout(() => send({ type: 'cameraOff' }),
-      phase === 'afterRise' ? FOLLOW_UP_PRIVACY_MS : 60_000)
+      privacyWindow === 'afterRise' ? FOLLOW_UP_PRIVACY_MS : 60_000)
     return () => clearTimeout(timer)
-  }, [phase, session.camera, send])
+  }, [privacyWindow, session.camera, send])
   useLayoutEffect(() => {
     // A demo never creates a new summary. When switching from the camera to
     // the demo, finish the real session before replacing its filter.
@@ -160,7 +163,8 @@ export function useSession(drawerOpen: boolean) {
   }, [gate, history, drawerOpen, reducedMotion, send, session.phase, session.paused, session.coaching, session.tracking,
     session.leaves, session.turn?.cue, session.shift?.cue])
 
-  const capture = session.camera && !session.paused && phase !== 'clarity' && phase !== 'nextSkill'
+  const capture = session.camera && !session.paused
+  const standby = cameraStandby(session)
   useLayoutEffect(() => {
     if (!capture) return
     // Each camera instance owns its pending stream and ignores old async work after disposal.
@@ -223,8 +227,14 @@ export function useSession(drawerOpen: boolean) {
         if (decision) send({ type: decision })
       },
     })
-    return () => { dispose(); history.clear() }
+    gate.control = dispose
+    return () => { gate.control = undefined; dispose(); history.clear() }
   }, [capture, demo, gate, history, send])
+
+  useLayoutEffect(() => {
+    gate.control?.setStandby(standby)
+    if (standby) history.clear()
+  }, [gate, history, standby])
 
   useEffect(() => {
     const step = session.seatedStep

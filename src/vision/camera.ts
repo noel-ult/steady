@@ -28,8 +28,14 @@ function release(stream: MediaStream) {
   for (const track of stream.getTracks()) track.stop()
 }
 
-export function startCamera({ onStatus, onSample, demo = false, wantsMesh, onMesh }: CameraCallbacks): () => void {
+export type CameraControl = (() => void) & { setStandby: (value: boolean) => void }
+
+export function startCamera({ onStatus, onSample, demo = false, wantsMesh, onMesh }: CameraCallbacks): CameraControl {
   let stopped = false
+  let standby = false
+  let generation = 0
+  let resumedAt = -Infinity
+  let wake: (() => void) | undefined
   let status: CameraStatus = 'loading'
   const demoController = demo ? new AbortController() : undefined
   let showingMesh = false
@@ -78,11 +84,41 @@ export function startCamera({ onStatus, onSample, demo = false, wantsMesh, onMes
 
   function timeout(reason: CameraIssue, ms: number) {
     clearTimeout(deadline)
+    if (standby || stopped) return
     deadline = setTimeout(() => timed(reason), ms)
   }
 
+  function setStandby(value: boolean) {
+    if (stopped || demo || standby === value) return
+    standby = value
+    if (stream) {
+      for (const track of stream.getTracks()) {
+        if (track.readyState === 'ended') return disconnected()
+        track.enabled = !standby
+      }
+    }
+    if (standby) {
+      // Keep permission for this session, but turn off the video source
+      // and reject any unfinished frame from the previous exercise.
+      generation++
+      clearTimeout(deadline)
+      clearTimeout(stale)
+      cancelFrame?.()
+      cancelFrame = undefined
+      clearMesh()
+      return
+    }
+    resumedAt = performance.now()
+    status = 'loading'
+    onStatus(status)
+    timeout(!stream ? 'unavailable' : worker ? 'tracking' : 'model', STARTUP_MS)
+    wake?.()
+  }
+
   function lost() {
-    if (stopped || status === 'lost') return
+    // Re-enabled tracks may initially supply black frames. The startup
+    // deadline still runs while the device waits for a fresh face.
+    if (stopped || standby || status === 'lost' || (generation > 0 && status === 'loading')) return
     status = 'lost'
     clearMesh()
     clearTimeout(stale)
@@ -100,14 +136,14 @@ export function startCamera({ onStatus, onSample, demo = false, wantsMesh, onMes
       status = 'live'
       onStatus(status)
     }
-    if (stopped) return
+    if (stopped || standby) return
     if (mesh && onMesh && wantsMesh?.()) {
       showingMesh = true
       onMesh(mesh)
     } else {
       clearMesh()
     }
-    if (!stopped) onSample(sample)
+    if (!stopped && !standby) onSample(sample)
   }
 
   function run(source: HTMLVideoElement, detector: Worker) {
@@ -115,43 +151,68 @@ export function startCamera({ onStatus, onSample, demo = false, wantsMesh, onMes
     let previousMediaMs = -Infinity
     let mediaOriginMs: number | undefined
     let topology: MeshTopology | undefined
+    let pending: number | undefined
+    let freshAfter = -Infinity
+
+    wake = () => {
+      // The media clock can pause or reset while the track is disabled.
+      // Leave a genuine discontinuity to reseed the worker's pose filter.
+      mediaOriginMs = undefined
+      freshAfter = previousMs + MAX_FRAME_GAP_MS
+      schedule()
+    }
 
     // Schedule only on a worker reply. While the bitmap or inference is
     // pending no extra frame is captured, cloned or queued.
     function schedule() {
-      if (stopped) return
+      if (stopped || standby || !topology || pending !== undefined || cancelFrame) return
+      const current = generation
+      const next = (now: number, frame?: VideoFrameCallbackMetadata) => {
+        if (current === generation && !stopped) return capture(current, now, frame)
+      }
       if (typeof source.requestVideoFrameCallback === 'function') {
-        const id = source.requestVideoFrameCallback(capture)
+        const id = source.requestVideoFrameCallback(next)
         cancelFrame = () => source.cancelVideoFrameCallback(id)
       } else {
-        const id = requestAnimationFrame(now => capture(now))
+        const id = requestAnimationFrame(next)
         cancelFrame = () => cancelAnimationFrame(id)
       }
     }
 
-    async function capture(now: number, frame?: VideoFrameCallbackMetadata) {
+    async function capture(current: number, now: number, frame?: VideoFrameCallbackMetadata) {
       cancelFrame = undefined
-      if (stopped) return
       // Keep the media timeline in the page's monotonic time domain, even
       // on devices that omit the optional camera captureTime field.
       const mediaMs = (frame?.mediaTime ?? source.currentTime) * 1000
+      const warming = generation > 0 && status === 'loading' && frame?.captureTime === undefined
+      if ((frame?.captureTime ?? now) < resumedAt) return schedule()
+      if (mediaMs === previousMediaMs && (!frame || (warming && mediaOriginMs !== undefined))) return schedule()
+      if (generation > 0 && mediaMs < previousMediaMs) mediaOriginMs = undefined
       mediaOriginMs ??= (frame?.captureTime ?? now) - mediaMs
-      // The demo's mediaTime wraps on every loop. Use the monotonic callback time
-      // and don't process the same paused video frame twice on the RAF fallback.
-      const timestampMs = demo ? now : frame?.captureTime ?? mediaOriginMs + mediaMs
-      if (!Number.isFinite(timestampMs) || timestampMs - previousMs < FRAME_INTERVAL_MS - 1 ||
-          (demo && !frame && mediaMs === previousMediaMs)) {
+      // The demo loops. A live video clock can jump forward when a device
+      // wakes, but no image could have been captured after this callback.
+      const timestampMs = demo ? now : Math.min(now, frame?.captureTime ?? mediaOriginMs + mediaMs)
+      if (warming && now - timestampMs > MAX_FRAME_GAP_MS) {
+        // Some cameras deliver one black frame, then suspend media time
+        // while starting up. Use the late frame only to reset the clock.
+        mediaOriginMs = now - mediaMs
+        previousMediaMs = mediaMs
+        return schedule()
+      }
+      if (!Number.isFinite(timestampMs) || timestampMs <= freshAfter || timestampMs - previousMs < FRAME_INTERVAL_MS - 1) {
         schedule()
         return
       }
       previousMs = timestampMs
       previousMediaMs = mediaMs
+      pending = current
       let bitmap: ImageBitmap | undefined
       try {
         bitmap = await createImageBitmap(source)
-        if (stopped) {
+        if (stopped || generation !== current) {
           bitmap.close()
-          return
+          pending = undefined
+          return schedule()
         }
         const request: FrameRequest = { bitmap, timestampMs }
         if (onMesh && wantsMesh?.()) request.mesh = true
@@ -159,6 +220,8 @@ export function startCamera({ onStatus, onSample, demo = false, wantsMesh, onMes
         detector.postMessage(request, [bitmap])
       } catch {
         bitmap?.close()
+        pending = undefined
+        if (generation !== current) return schedule()
         timed(bitmap ? 'model' : 'unavailable')
       }
     }
@@ -166,10 +229,18 @@ export function startCamera({ onStatus, onSample, demo = false, wantsMesh, onMes
     detector.onerror = detector.onmessageerror = () => timed('model')
     detector.onmessage = ({ data }: MessageEvent<FaceReply>) => {
       if (stopped) return
+      if (data.type === 'result' && pending === undefined) return
+      if (data.type !== 'ready') {
+        const oldFrame = pending !== undefined && pending !== generation
+        pending = undefined
+        if (oldFrame) return schedule()
+      }
       if (data.type === 'error') return timed('model')
       if (data.type === 'ready') {
         topology = { lines: data.lines, outline: data.outline }
-        timeout('tracking', LOSS_MS)
+        timeout('tracking', generation ? STARTUP_MS : LOSS_MS)
+      } else if (standby) {
+        return
       } else if (data.tracked && data.sample) {
         measured(data.sample, data.mesh && topology ? { ...topology, ...data.mesh } : undefined)
       } else if (!data.tracked || status === 'live') {
@@ -202,7 +273,11 @@ export function startCamera({ onStatus, onSample, demo = false, wantsMesh, onMes
         })
         if (stopped) return release(granted)
         stream = granted
-        for (const track of stream.getTracks()) track.addEventListener('ended', disconnected)
+        for (const track of stream.getTracks()) {
+          if (track.readyState === 'ended') return disconnected()
+          track.addEventListener('ended', disconnected)
+          if (standby) track.enabled = false
+        }
         video.srcObject = stream
         timeout('unavailable', STARTUP_MS)
         await video.play()
@@ -233,5 +308,5 @@ export function startCamera({ onStatus, onSample, demo = false, wantsMesh, onMes
 
   onStatus(status)
   void open()
-  return stop
+  return Object.assign(stop, { setStandby })
 }

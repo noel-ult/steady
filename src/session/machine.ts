@@ -51,7 +51,7 @@ export interface Session {
 }
 
 type EventName = Mode | Intention | 'start' | 'pause' | 'resume' | 'tick' | 'steady' | 'camera'
-  | 'single' | 'selectRoutine' | 'tour' | 'previousExample' | 'startSkill'
+  | 'single' | 'selectRoutine' | 'tour' | 'previousExample' | 'startSkill' | 'retryCamera'
   | 'seatedIntro' | 'startSeated' | 'seatedOkay'
   | 'demo' | 'leaves' | 'still' | 'forget' | 'oneTarget' | 'twoTargets'
   | MovementAxis | 'clear' | 'blur' | 'restNow' | 'well' | 'followUp' | 'reportedOkay' | 'cameraOff'
@@ -59,6 +59,7 @@ type EventName = Mode | Intention | 'start' | 'pause' | 'resume' | 'tick' | 'ste
   | 'coaching' | 'slower' | 'earlyRest' | 'hidden'
 
 export type Intent = { type: EventName }
+  | { type: 'clear', timerOnly: true }
   | { type: 'selectSkill', skill: Skill }
   | { type: 'shiftStage', cue: ShiftCue, stage: ShiftStage, displacementDeg?: number }
   | { type: 'tracking', status: TrackingStatus, issue?: CameraIssue }
@@ -85,7 +86,7 @@ export function isRunning(s: Session) {
   return s.originMs !== null && !s.paused
 }
 export function slowerVisible(s: Session) {
-  return s.phase === 'focus' && !s.paused && s.elapsedMs < s.cueUntilMs && s.tracking === 'live'
+  return s.phase === 'focus' && !s.paused && s.elapsedMs < s.cueUntilMs && (s.tracking === 'live' || cameraStandby(s))
 }
 
 function elapsed(s: Session, now: number) {
@@ -101,14 +102,16 @@ function tracked(s: Session, now: number) {
   if (s.liveSinceMs === null || s.originMs === null) return s.trackedMs
   // A tracking callback may beat a delayed block timer. Never count time on
   // the far side of a check-in as coverage of a later round.
-  const end = s.originMs + elapsed(s, now)
+  const limit = !s.demo && s.phase === 'focus' ? Math.floor(s.elapsedMs / BLOCK_MS) * BLOCK_MS + FOCUS_MS : Infinity
+  const end = s.originMs + Math.min(elapsed(s, now), limit)
   return Math.min(end - s.originMs, s.trackedMs + Math.max(0, end - s.liveSinceMs))
 }
 
 function summarize(s: Session, now: number, outcome: SessionSummary['outcome']) {
   if (s.demo || s.phase === 'example' || s.seatedStep) return s.last
   const mode = modeFor(s.phase)
-  const pending = s.phase === 'clarity' || s.phase === 'nextSkill' || s.phase === 'check' || s.phase === 'rise' || s.phase === 'afterRise'
+  const pending = s.phase === 'clarity' || s.phase === 'nextSkill' || s.phase === 'cameraConnect' ||
+    s.phase === 'check' || s.phase === 'rise' || s.phase === 'afterRise'
   if ((mode !== 'practice' && mode !== 'standing') || (!pending && !s.paused && !isRunning(s))) return s.last
   const duration = elapsed(s, now)
   return {
@@ -132,6 +135,21 @@ function stopCapture(s: Session): Session {
   return { ...s, camera: false, issue: undefined, tracking: 'off', moving: false, liveSinceMs: null, turn: undefined }
 }
 
+// Between movements retain the existing permission but disable video and
+// inference. A manual retry on the next target is a fresh preview instead.
+export function cameraStandby(s: Session) {
+  return s.camera && !s.paused && !s.demo && (s.phase === 'rest' || s.phase === 'clarity' ||
+    // A picture sequence ends at this cue. A one-target rest may still
+    // recover with a fresh centre reading within the current exercise.
+    (s.phase === 'focus' && s.shift?.cue === 'restHead') ||
+    (s.phase === 'nextSkill' && s.tracking === 'off'))
+}
+
+function scheduledRest(s: Session, now: number): Session {
+  if (s.demo || !s.camera) return s
+  return { ...s, tracking: 'off', liveSinceMs: null, trackedMs: tracked(s, now), issue: undefined }
+}
+
 function tourStep(s: Session, index: number, now: number): Session {
   const skill = skills[index]
   if (!skill) return { ...s, lesson: 'watchEnd', tourIndex: skills.length, lessonStart: now, paused: false }
@@ -140,10 +158,17 @@ function tourStep(s: Session, index: number, now: number): Session {
 }
 
 function continuePractice(s: Session, now: number): Session {
+  // Re-enabling a video track can take several seconds. No cue, clock or
+  // measurement begins until the first fresh result after the user's tap.
+  if (s.camera && s.tracking !== 'live') {
+    return { ...s, phase: 'cameraConnect', tracking: 'loading', issue: undefined, originMs: null,
+      turn: undefined, shift: undefined, secondCue: undefined }
+  }
   return { ...s, phase: 'focus', originMs: now - s.elapsedMs, secondCue: undefined,
     previewSlot: s.camera, roundStart: { cycles: s.cycles, pairs: s.pairs },
     turn: s.camera && !s.twoTargets ? beginGuide(s.elapsedMs, s.pairs) : undefined,
-    shift: s.twoTargets ? beginShifts(s.elapsedMs) : undefined, tracking: s.camera ? 'loading' : 'timed' }
+    shift: s.twoTargets ? beginShifts(s.elapsedMs) : undefined, tracking: s.camera ? 'live' : 'timed',
+    liveSinceMs: s.camera ? now : null, issue: undefined }
 }
 
 function updateSeated(s: Session, now: number, pause: boolean): Session {
@@ -168,6 +193,7 @@ function advance(s: Session, now: number): Session {
     const end = s.originMs! + elapsedMs
     return {
       ...s, elapsedMs, phase: 'clarity', originMs: null, tracking: 'off', moving: false,
+      camera: s.camera && elapsedMs < practiceDuration(s.routine),
       liveSinceMs: null, trackedMs: tracked(s, end), cueUntilMs: 0, earlyRest: false, turn: undefined, shift: undefined,
     }
   }
@@ -188,7 +214,8 @@ function advance(s: Session, now: number): Session {
     // A loss during practice keeps the interrupted guide until the check-in.
     secondCue = s.axis === 'vertical' ? 'otherNod' : 'otherTurn'
   }
-  return { ...s, elapsedMs, phase, earlyRest, secondCue, turn, shift, moving: phase === 'focus' && s.moving,
+  const resting = phase === 'rest' || shift?.cue === 'restHead'
+  return { ...(resting ? scheduledRest(s, now) : s), elapsedMs, phase, earlyRest, secondCue, turn, shift, moving: phase === 'focus' && s.moving,
     cueUntilMs: phase === 'rest' ? 0 : s.cueUntilMs }
 }
 
@@ -322,6 +349,9 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'camera':
       if (s.phase !== 'welcome' && s.phase !== 'prepare' && s.phase !== 'seated') return s
       return s.camera ? stopCapture(s) : { ...s, camera: true, tracking: 'loading', issue: undefined }
+    case 'retryCamera':
+      return s.phase === 'nextSkill' && !s.camera
+        ? { ...s, camera: true, tracking: 'loading', issue: undefined } : s
     case 'cameraOff':
       return (modeFor(s.phase) === 'standing' || s.phase === 'welcome' || s.phase === 'prepare' || s.phase === 'clarity' || s.phase === 'nextSkill'
         || (s.paused && !s.demo)) && s.camera
@@ -338,6 +368,7 @@ export function reduceSession(s: Session, event: Event): Session {
       const shift = !eyes && event.stage === 'settling'
         ? restShifts(progress) : { ...guide, stage: event.stage,
             displacementDeg: event.stage === 'seen' ? event.displacementDeg : undefined }
+      if (shift.cue === 'restHead') return { ...scheduledRest(s, now), shift }
       return { ...s, shift, cycles: s.cycles + (event.stage === 'seen' ? 1 : 0) }
     }
     case 'movement':
@@ -355,7 +386,15 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'coaching':
       return { ...s, coaching: !s.coaching, cueUntilMs: 0 }
     case 'tracking':
-      if (!s.camera || s.paused || s.phase === 'clarity' || s.phase === 'nextSkill') return s
+      if (!s.camera || s.paused) return s
+      if (cameraStandby(s)) {
+        return event.status === 'timed' ? { ...stopCapture(s), issue: event.issue } : s
+      }
+      if (s.phase === 'cameraConnect') {
+        if (event.status === 'live') return continuePractice({ ...s, tracking: 'live' }, now)
+        if (event.status === 'timed') return { ...stopCapture(s), phase: 'nextSkill', issue: event.issue }
+        return { ...s, tracking: event.status, issue: event.issue }
+      }
       return {
         ...s, tracking: event.status, issue: event.issue, moving: false,
         turn: s.turn && (event.status === 'lost' || event.status === 'timed')
@@ -388,25 +427,30 @@ export function reduceSession(s: Session, event: Event): Session {
       if (s.demo) return s
       if (s.seatedStep) return { ...initialSession(), phase: 'seatedDone', last: s.last, coaching: s.coaching }
       if (s.phase === 'target' || s.phase === 'prepare') return { ...stopCapture(s), phase: 'planFirst' }
-      return s.phase === 'focus' || s.phase === 'rest' || s.phase === 'clarity' || s.phase === 'nextSkill'
+      return s.phase === 'focus' || s.phase === 'rest' || s.phase === 'clarity' || s.phase === 'nextSkill' || s.phase === 'cameraConnect'
         ? finishPractice(s, now, 'stopped') : s
     case 'startSkill':
-      return s.phase === 'nextSkill' && s.routine ? continuePractice(s, now) : s
+      if (s.phase !== 'nextSkill' || (s.camera && s.tracking !== 'off' && s.tracking !== 'live')) return s
+      return continuePractice(s, now)
     case 'clear':
       if (s.phase === 'target') return { ...s, phase: 'prepare', axis: s.routine ? s.axis : s.twoTargets ? 'horizontal' : undefined }
       if (s.phase !== 'clarity') return s
       // A clear report belongs only to the round just completed. Baseline clarity,
       // pose estimates, timer events and unconfirmed rounds are never counted.
       if (s.elapsedMs >= practiceDuration(s.routine)) return finishPractice({ ...s, clearRounds: s.clearRounds + 1 }, now, 'completed')
-      if (s.routine) {
+      if (!s.routine && 'timerOnly' in event && event.timerOnly) {
+        return continuePractice({ ...stopCapture(s), clearRounds: s.clearRounds + 1 }, now)
+      }
+      if (s.routine || (s.previewSlot && !s.camera)) {
         // Clarity refers to the *previous* exercise. Check the new target
         // while stationary. A fresh tap is needed before restarting capture.
-        const skill = s.routine[s.elapsedMs / BLOCK_MS]
-        return { ...s, phase: 'nextSkill', ...skillSettings(skill), clearRounds: s.clearRounds + 1,
-          secondCue: undefined, issue: undefined }
+        const skill = s.routine?.[s.elapsedMs / BLOCK_MS]
+        return { ...s, phase: 'nextSkill', ...(skill && skillSettings(skill)), clearRounds: s.clearRounds + 1,
+          secondCue: undefined }
       }
       return continuePractice({ ...s, clearRounds: s.clearRounds + 1 }, now)
     case 'hidden':
+      if (s.phase === 'cameraConnect') return { ...stopCapture(s), phase: 'nextSkill' }
       if (s.phase === 'welcome' || s.phase === 'prepare' || s.phase === 'clarity' || s.phase === 'nextSkill') return stopCapture(s)
       if (modeFor(s.phase) === 'standing') {
         // The device may have been put down after rising. Never prompt another rise.
@@ -420,9 +464,12 @@ export function reduceSession(s: Session, event: Event): Session {
       if (s.phase === 'example' && s.lesson !== 'watchEnd') return { ...s, paused: true }
       if (!isRunning(s)) return s
       const current = advance(s, now)
-      if (!isRunning(current)) return current
+      if (!isRunning(current)) return current.phase === 'clarity' ? stopCapture(current) : current
       return {
         ...current, paused: true, originMs: null, cueUntilMs: 0, moving: false, turn: undefined,
+        // A paused picture sequence can only resume at rest. Do not
+        // request a new stream until the user chooses another exercise.
+        camera: current.camera && (s.demo || (current.phase !== 'rest' && !current.twoTargets)),
         shift: undefined,
         trackedMs: tracked(s, now), liveSinceMs: null, tracking: 'off',
       }
@@ -453,9 +500,10 @@ export function reduceSession(s: Session, event: Event): Session {
       if (s.phase !== 'focus' || !s.coaching || s.tracking !== 'live' || !isRunning(s)) return s
       const current = advance(s, now)
       if (current.phase !== 'focus' || current.turn?.cue === 'restHead' || current.shift?.cue === 'restHead') return current
-      if (type === 'earlyRest') return { ...current, phase: 'rest', earlyRest: true, cueUntilMs: 0, moving: false, shift: undefined }
+      if (type === 'earlyRest') return { ...scheduledRest(current, now), phase: 'rest', earlyRest: true, cueUntilMs: 0, moving: false, shift: undefined }
       // A caution cancels the opposite direction for the rest of this round.
-      return { ...current, cueCount: s.cueCount + 1, cueUntilMs: current.elapsedMs + SLOWER_DISPLAY_MS,
+      return { ...(current.shift ? scheduledRest(current, now) : current),
+        cueCount: s.cueCount + 1, cueUntilMs: current.elapsedMs + SLOWER_DISPLAY_MS,
         shift: current.shift ? restShifts(current.elapsedMs) : undefined,
         secondCue: s.demo || s.twoTargets ? undefined : 'comfortablePace' }
     }

@@ -15,7 +15,7 @@ import { practiceDuration, skillInfo } from '../session/routine'
 import { shiftInstruction } from '../session/shiftGuide'
 import { ExerciseMenu, SelectRoutine, NextSkill, FeetAndHands, PlanReview } from './SeatedExercises'
 import type { routineCounts } from '../session/movementReport'
-import { slowerVisible, type Session, type Intent } from '../session/machine'
+import { cameraStandby, slowerVisible, type Session, type Intent } from '../session/machine'
 
 // Subscribe within the decorative layer so changes do not repaint the letter.
 function PeripheralLeaves({ history }: { history: MotionHistory }) {
@@ -40,7 +40,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
   const props = { t, session, send, repeat }
   if (phase === 'activities') return <ExerciseMenu {...props} />
   if (phase === 'selectRoutine') return <SelectRoutine {...props} />
-  if (phase === 'nextSkill') return <NextSkill {...props} />
+  if (phase === 'nextSkill' || phase === 'cameraConnect') return <NextSkill {...props} />
   if (phase === 'seatedIntro' || phase === 'seatedMove' || phase === 'seatedCheck' || phase === 'seatedDone')
     return <FeetAndHands {...props} />
   const vertical = session.axis === 'vertical'
@@ -142,7 +142,9 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
     )
   }
   if (phase === 'clarity') {
-    const hint = elapsedMs >= total ? t.finalCheck : routine ? t.nextCheck : session.camera ? t.checkNext : t.clarityHint
+    const hint = elapsedMs >= total ? t.finalCheck
+      : routine ? session.camera ? t.cameraCheck : t.nextCheck
+      : session.camera ? t.checkNext : t.clarityHint
     return (
       <div className="activity clarity-view">
         <div className="review-kicker">
@@ -193,7 +195,8 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
   }
   const canShowMotion = !paused && phase === 'focus' && tracking === 'live' && !reducedMotion
   const slower = slowerVisible(session)
-  const feedback = tracking === 'lost' ? (session.demo ? t.lost : t.faceLost)
+  const feedback = cameraStandby(session) ? t.camera + ' · ' + t.paused
+    : tracking === 'lost' ? (session.demo ? t.lost : t.faceLost)
     : tracking === 'timed' && issue ? session.demo ? t.demoError : holding ? t.lost : t.timed : ''
   const LeafIcon = session.leaves ? EyeOff : Leaf
   return (

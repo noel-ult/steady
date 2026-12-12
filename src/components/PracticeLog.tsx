@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Copy } from '../accessibility/translations'
 import type { Journal } from '../family/journal'
-import { coveragePercent } from '../family/summary'
 import { clockText } from '../session/clock'
 
 interface Props {
@@ -29,7 +28,7 @@ export function PracticeLog({ t, home, hasReport, log, logFailed, clearLog }: Pr
             <dl>
               <div><dt>{t.sessions}</dt><dd>{day.sessions}</dd></div>
               <div><dt>{t.practiceLength}</dt><dd>{clockText(Math.round(day.seconds))}</dd></div>
-              <div><dt>{t.coverage}</dt><dd>{coveragePercent(day.seconds, day.trackedSeconds)}%</dd></div>
+              <div><dt>{t.coverage}</dt><dd>{clockText(Math.round(day.trackedSeconds))}</dd></div>
               <div><dt>{t.reductions}</dt><dd>{day.reductions}</dd></div>
             </dl>
           </div>

@@ -53,7 +53,8 @@ async function poseCamera(page: Page) {
   })
   return {
     show: (tile: number) => page.evaluate(i => { (window as CameraWindow).poseCamera!.tile = i }, tile),
-    states: () => page.evaluate(() => (window as CameraWindow).poseCamera!.tracks.map(track => track.readyState)),
+    states: () => page.evaluate(() => (window as CameraWindow).poseCamera!.tracks.map(track =>
+      track.readyState === 'ended' || track.enabled ? track.readyState : 'standby')),
   }
 }
 
@@ -133,9 +134,18 @@ for (const axis of ['horizontal', 'vertical'] as const) {
       expect(await target.boundingBox()).toEqual(initial)
     }
     if (horizontal) {
-      // Keep supplying neutral frames through the rest and check-in.
-      await expect(page.locator('.clarity-view')).toBeVisible({ timeout: 33_000 })
+      // No video callbacks advance this test clock in standby.
+      await expect(practice.locator('h1')).toHaveText('Relax and rest', { timeout: 33_000 })
+      await expect.poll(camera.states).toEqual(['standby'])
+      await page.clock.fastForward(10_500)
       await expect(page.locator('.clarity-view .pair-count strong')).toHaveText('1')
+      await expect.poll(camera.states).toEqual(['standby'])
+      await page.locator('.clarity-view .primary').press('Enter')
+      await expect(practice).toHaveAttribute('data-turn-stage', 'ready', { timeout: 12_000 })
+      await expect(practice.locator('.face-mesh')).toBeInViewport()
+      await expect(returns).toHaveText('0')
+      expect(await camera.states()).toEqual(['live'])
+      await practice.getByRole('button', { name: 'Stop', exact: true }).press('Enter')
       await expect.poll(camera.states).toEqual(['ended'])
     } else {
       await practice.getByRole('button', { name: 'Pause', exact: true }).press('Enter')

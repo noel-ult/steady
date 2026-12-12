@@ -59,7 +59,3 @@ export class MotionHistory {
   }
   latest() { return this.samples.at(-1) }
 }
-
-export function coveragePercent(activeSeconds: number, trackedSeconds: number) {
-  return activeSeconds > 0 ? Math.min(100, Math.round(100 * trackedSeconds / activeSeconds)) : 0
-}

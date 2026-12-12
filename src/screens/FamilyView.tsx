@@ -10,11 +10,11 @@ import { mirrorPose } from '../session/lesson'
 import { PracticeLog } from '../components/PracticeLog'
 import type { Contact } from '../family/contact'
 import type { Journal } from '../family/journal'
-import { coveragePercent, type MotionHistory } from '../family/summary'
+import type { MotionHistory } from '../family/summary'
 import { getOfflineStatus, subscribeOffline } from '../offline'
 import { sampleTrace } from '../vision/sampleTrace'
 import { createPacer, DEMO_THRESHOLD, SLOWER_DISPLAY_MS } from '../session/pacing'
-import { slowerVisible, type Session } from '../session/machine'
+import { cameraStandby, slowerVisible, type Session } from '../session/machine'
 import { clockText } from '../session/clock'
 import type { SessionSummary } from '../types'
 import type { routineCounts } from '../session/movementReport'
@@ -58,7 +58,7 @@ function SessionReport({ t, last, measuredMs, totals }: Pick<Props, 't' | 'measu
           {totals?.returns !== undefined && <div><dt>{t.turnsSeen}</dt><dd>{totals.returns}</dd></div>}
           {totals?.shifts !== undefined && <div><dt>{t.shiftsSeen}</dt><dd>{totals.shifts}</dd></div>}
           <div><dt>{t.slowerCount}</dt><dd>{last.slowerCueCount}</dd></div>
-          <div><dt>{t.coverage}</dt><dd>{coveragePercent(last.activeSeconds, last.trackedSeconds)}%</dd></div>
+          <div><dt>{t.coverage}</dt><dd>{clockText(last.trackedSeconds)}</dd></div>
         </>}
         <div><dt>{t.phase}</dt><dd>{last.outcome === 'unwell' ? t.interrupted : t[last.outcome]}</dd></div>
       </dl> : <p className="panel-note">{t.emptySummary}</p>}
@@ -146,7 +146,7 @@ function Telemetry({ t, session, history, reducedMotion }: Props) {
         <div className="tracking-row">
           {demo ? <span className={live ? 'live-indicator' : ''}>{t.demoVideo}</span> : <h3>{t.camera}</h3>}
           {(!demo || !live) && <span className={live ? 'live-indicator' : ''}>
-            {tracking === 'timed' ? t.timedStatus : t[tracking]}
+            {tracking === 'timed' ? t.timedStatus : cameraStandby(session) ? t.paused : t[tracking]}
           </span>}
           {!replay && fps > 0 && <span className="ml-auto">{fps} fps</span>}
           {phase === 'home' && <button type="button" className="action secondary sample-button" onClick={() => {

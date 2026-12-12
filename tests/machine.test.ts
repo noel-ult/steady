@@ -26,10 +26,11 @@ describe('seated practice', () => {
     go('tick', 29_000)
     go({ type: 'tracking', status: 'lost' }, 90_000)
     go({ type: 'tracking', status: 'timed' }, 90_100)
-    expect(go('tick', 90_200)).toMatchObject({ phase: 'clarity', elapsedMs: 30_000, trackedMs: 30_000 })
-    go('clear', 90_500)
+    expect(go('tick', 90_200)).toMatchObject({ phase: 'clarity', elapsedMs: 30_000, trackedMs: 20_000 })
+    expect(go('clear', 90_500).phase).toBe('nextSkill')
+    go('startSkill', 90_500)
     go('tick', 120_500)
-    expect(go('restNow', 125_000).last).toMatchObject({ activeSeconds: 60, trackedSeconds: 30 })
+    expect(go('restNow', 125_000).last).toMatchObject({ activeSeconds: 60, trackedSeconds: 20 })
   })
 
   it('limits a delayed timer to the first check-in and waits for a fresh response', () => {
@@ -64,12 +65,12 @@ describe('seated practice', () => {
     expect(go('tick', 20_000).moving).toBe(false)
     expect(go({ ...measured, cycles: 6 }, 24_000).cycles).toBe(3)
     const waiting = go('tick', 35_000)
-    expect(waiting).toMatchObject({ phase: 'clarity', cycles: 3, trackedMs: 30_000, tracking: 'off' })
+    expect(waiting).toMatchObject({ phase: 'clarity', cycles: 3, trackedMs: 20_000, tracking: 'off' })
     expect(go({ type: 'tracking', status: 'live' }, 40_000)).toBe(waiting)
     expect(go('clear', 60_000).tracking).toBe('loading')
     go({type: 'tracking', status: 'live'}, 62_000)
     expect(go('unwell', 65_000).last).toEqual({
-      mode: 'practice', outcome: 'unwell', activeSeconds: 35, trackedSeconds: 33, cycles: 3, slowerCueCount: 0,
+      mode: 'practice', outcome: 'unwell', activeSeconds: 33, trackedSeconds: 23, cycles: 3, slowerCueCount: 0,
     })
   })
 
@@ -123,9 +124,9 @@ describe('seated practice', () => {
     go({ type:'tracking',status:'timed',issue:'tracking' },34000)
     for (const now of [61_000,91_000,121_000]) {
       go('tick',now)
-      go('clear',now)
+      if (go('clear', now).phase === 'nextSkill') go('startSkill', now)
     }
-    expect(go('tick',121000).last).toMatchObject({activeSeconds:120,trackedSeconds:31,slowerCueCount:1})
+    expect(go('tick',121000).last).toMatchObject({activeSeconds:120,trackedSeconds:4.2,slowerCueCount:1})
   })
 
   it('ends late cues at rest and never carries them into another block', () => {

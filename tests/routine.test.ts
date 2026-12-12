@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canStartCue, cueFor } from '../src/accessibility/useGuidance'
 import { BLOCK_MS, FOCUS_MS, PRACTICE_MS } from '../src/session/clock'
-import { initialSession, isRunning, reduceSession, type Intent, type Session } from '../src/session/machine'
+import { cameraStandby, initialSession, isRunning, reduceSession, type Intent, type Session } from '../src/session/machine'
 import { practiceDuration, skillInfo, skills, type Skill } from '../src/session/routine'
 import { SEATED_STEP_MS, seatedMoves } from '../src/session/seated'
 
@@ -141,24 +141,61 @@ describe('selected exercises and check-ins', () => {
     })
   }
 
-  it('separates measured rounds and releases the camera at each new task', () => {
+  it('suspends measurement between tasks and begins each clock on a fresh camera reading', () => {
     const go = cameraSetup('nod', 'sideShift', 'verticalShift')
     go({ type: 'movement', cycles: 3, pairs: 1, moving: false }, 4000)
-    expect(go('tick', 30_000)).toMatchObject({ phase: 'clarity', trackedMs: 30_000, liveSinceMs: null })
+    expect(cameraStandby(go('tick', 20_000))).toBe(true)
+    expect(go('tick', 30_000)).toMatchObject({ phase: 'clarity', trackedMs: 20_000, liveSinceMs: null })
     const next = go('clear', 72_000)
     expect(next).toMatchObject({ phase: 'nextSkill', camera: true, tracking: 'off', turn: undefined, shift: undefined })
     expect(go({ type: 'tracking', status: 'live' }, 73_000)).toBe(next)
-    expect(go('startSkill', 80_000)).toMatchObject({ phase: 'focus', tracking: 'loading', previewSlot: true,
+    expect(cameraStandby(next)).toBe(true)
+    const wake = go('startSkill', 80_000)
+    expect(wake).toMatchObject({ phase: 'cameraConnect', tracking: 'loading', originMs: null, shift: undefined })
+    expect(cameraStandby(wake)).toBe(false)
+    expect(go('tick', 80_200)).toBe(wake)
+    expect(go({ type: 'tracking', status: 'live' }, 80_250)).toMatchObject({ phase: 'focus', tracking: 'live', previewSlot: true,
       roundStart: { cycles: 3, pairs: 1 }, turn: undefined, shift: { cue: 'sunEyes' } })
-    go({ type: 'tracking', status: 'live' }, 80_250)
-    go('tick', 110_000)
+    expect(go('tick', 110_000).phase).toBe('rest')
+    expect(go('tick', 110_250).phase).toBe('clarity')
     go('clear', 112_000)
     expect(go('hidden', 113_000)).toMatchObject({ camera: false, tracking: 'off', phase: 'nextSkill' })
     expect(go('startSkill', 120_000)).toMatchObject({ tracking: 'timed', previewSlot: false, axis: 'vertical' })
     go('tick', 150_000)
     expect(go('clear', 156_000).last).toEqual({ mode: 'practice', outcome: 'completed',
-      trackedSeconds: 59.75, activeSeconds: 90, slowerCueCount: 0 })
+      trackedSeconds: 40, activeSeconds: 90, slowerCueCount: 0 })
   })
+
+  it('stays on the selected exercise through a failed wake, retry and fresh preview', () => {
+    const go = cameraSetup('turn', 'verticalShift')
+    go('tick', BLOCK_MS)
+    const check = go({ type: 'clear', timerOnly: true }, 36_000)
+    expect(check).toMatchObject({ phase: 'nextSkill', camera: true, clearRounds: 1, axis: 'vertical', twoTargets: true })
+    expect(cameraStandby(check)).toBe(true)
+    go('startSkill', 45_000)
+    const failed = go({ type: 'tracking', status: 'timed', issue: 'tracking' }, 57_000)
+    expect(failed).toMatchObject({ phase: 'nextSkill', camera: false, issue: 'tracking', elapsedMs: BLOCK_MS })
+    expect(go({ type: 'tracking', status: 'live' }, 57_010)).toBe(failed)
+    const loading = go('retryCamera', 58_000)
+    expect(cameraStandby(loading)).toBe(false)
+    expect(go('startSkill', 58_500)).toBe(loading)
+    const ready = go({ type: 'tracking', status: 'live' }, 59_000)
+    expect(ready).toMatchObject({ phase: 'nextSkill', elapsedMs: BLOCK_MS, trackedMs: FOCUS_MS, liveSinceMs: null })
+    expect(go('tick', 70_000)).toBe(ready)
+    expect(go('startSkill', 75_000)).toMatchObject({ phase: 'focus', originMs: 45_000, liveSinceMs: 75_000,
+      shift: { cue: 'sunEyes' }, clearRounds: 1, trackedMs: FOCUS_MS })
+    expect(go('tick', 105_000)).toMatchObject({ phase: 'clarity', camera: false, trackedMs: 2 * FOCUS_MS })
+  })
+
+  for (const action of ['hidden', 'pause'] as const) {
+    it(action + ' releases capture even when it beats a delayed check-in timer', () => {
+      const go = cameraSetup('turn', 'nod')
+      const stopped = go(action, 35_000)
+      expect(cameraStandby(stopped)).toBe(false)
+      expect(stopped).toMatchObject({ phase: 'clarity', camera: false, elapsedMs: BLOCK_MS, trackedMs: FOCUS_MS })
+      expect(go({ type: 'tracking', status: 'live' }, 36_000)).toBe(stopped)
+    })
+  }
 
   for (const exit of ['restNow', 'blur', 'unwell', 'home'] as const) {
     it(exit + ' at the next target never credits a second exercise', () => {
@@ -167,7 +204,7 @@ describe('selected exercises and check-ins', () => {
       go('clear', BLOCK_MS + 1)
       const stopped = go(exit, BLOCK_MS + 5_000)
       expect(stopped).toMatchObject({ camera: false, originMs: null, tracking: 'off',
-        last: { activeSeconds: 30, trackedSeconds: 30, outcome: exit === 'unwell' ? 'unwell' : 'stopped' } })
+        last: { activeSeconds: 30, trackedSeconds: 20, outcome: exit === 'unwell' ? 'unwell' : 'stopped' } })
       expect(go('startSkill', BLOCK_MS + 6_000)).toBe(stopped)
       if (exit === 'unwell') expect(stopped.phase).toBe('unwell')
     })

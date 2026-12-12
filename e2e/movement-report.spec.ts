@@ -111,6 +111,8 @@ test('a report uses the measured axis, separates check-ins and releases the came
   }
   await page.clock.fastForward(30_000)
   await page.locator('.clarity-view .primary').press('Enter')
+  await page.clock.runFor(150)
+  await expect(page.locator('.practice-view .clock')).toHaveText('01:30')
   await page.locator('.blur-rest').press('Enter')
   await page.locator('.open-report').press('Enter')
   await expect(page.locator('.report-rounds li')).toHaveCount(2)

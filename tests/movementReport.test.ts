@@ -66,8 +66,10 @@ describe('guided routine reports', () => {
       const start = i * (BLOCK_MS + 5000)
       if (i) {
         frame(start - 500, 30)
-        send('startSkill', start)
-        send(live, start + 200)
+        const waiting = send('startSkill', start - 200)
+        expect(waiting).toMatchObject({ phase: 'cameraConnect', originMs: null, tracking: 'loading' })
+        frame(start - 100, -30)
+        expect(send(live, start)).toMatchObject({ phase: 'focus', tracking: 'live', liveSinceMs: origin + start })
       }
       const { twoTargets, axis } = skillInfo[skill]
       if (twoTargets) {
@@ -92,7 +94,7 @@ describe('guided routine reports', () => {
     const report = finish()
     expect(report).toMatchObject({
       routine: true, source: 'camera', focusMs: 76_000, losses: 0,
-      summary: { activeSeconds: 120, outcome: 'completed' },
+      summary: { activeSeconds: 120, trackedSeconds: 76, outcome: 'completed' },
       stats: { observedMs: 400, samples: 8 },
     })
     expect(report.summary).not.toHaveProperty('cycles')
@@ -116,6 +118,23 @@ describe('guided routine reports', () => {
     expect(report.rounds).toMatchObject([{ skill: 'nod', cycles: 0, stats: { samples: 2 } }])
     expect(report.summary).toMatchObject({ activeSeconds: 30, outcome: 'unwell' })
     expect(routineCounts(report)).toEqual({ returns: 0 })
+  })
+
+  it('keeps the completed round alone when stopping while the camera reconnects', () => {
+    const { send, frame, finish } = practice(['turn', 'sideShift'])
+    frame(100)
+    frame(200, 4)
+    send('tick', BLOCK_MS)
+    send('clear', BLOCK_MS + 1000)
+    const waiting = send('startSkill', BLOCK_MS + 2000)
+    expect(waiting.phase).toBe('cameraConnect')
+    frame(BLOCK_MS + 2100, -60)
+    expect(send('tick', BLOCK_MS + 9000)).toBe(waiting)
+    send('restNow', BLOCK_MS + 10_000)
+    const report = finish()
+    expect(report.rounds).toMatchObject([{ skill: 'turn', source: 'camera', stats: { samples: 2 } }])
+    expect(report.summary).toMatchObject({ activeSeconds: 30, trackedSeconds: 20, outcome: 'stopped' })
+    expect(report.losses).toBe(0)
   })
 
   it('preserves a measured zero but leaves the later timer-only exercise unmeasured', () => {
@@ -200,8 +219,16 @@ describe('practice movement reports', () => {
     frame(200)
     send('tick', BLOCK_MS)
     expect(recorder.roundMeasured).toBe(true)
-    send('clear', BLOCK_MS + 500)
+    expect(send('clear', BLOCK_MS + 500).phase).toBe('cameraConnect')
+    frame(BLOCK_MS + 700, 60)
+    // The preceding round remains the last measured round until focus starts.
+    expect(recorder.roundMeasured).toBe(true)
+    expect(send(live, BLOCK_MS + 1000).phase).toBe('focus')
     expect(recorder.roundMeasured).toBe(false)
+    frame(BLOCK_MS + 1100)
+    expect(recorder.roundMeasured).toBe(false)
+    frame(BLOCK_MS + 1200)
+    expect(recorder.roundMeasured).toBe(true)
   })
 
   it('retains the accepted cue measurement through loss and leaves the next cue unprompted', () => {
@@ -257,7 +284,7 @@ describe('practice movement reports', () => {
     expect(report.summary).toBe(end.last)
     expect(report).toMatchObject({
       axis: 'vertical', twoTargets: false, focusMs: FOCUS_MS, cameraUsed: true,
-      summary: { activeSeconds: 30, outcome: 'stopped', trackedSeconds: 30 },
+      summary: { activeSeconds: 30, outcome: 'stopped', trackedSeconds: 20 },
       stats: { samples: 4, observedMs: 150, yaw: { span: .25 }, peakSpeed: expect.closeTo((1 - .75 ** .5) * 20, 5) },
     })
     expect(report.rounds).toHaveLength(1)
@@ -267,11 +294,11 @@ describe('practice movement reports', () => {
   it('totals four rounds of shifts separately from rests and individual answers', () => {
     const { send, frame, finish } = practice('twoTargets')
     for (let i = 0; i < 4; i++) {
-      const start = i * (BLOCK_MS + 5000)
+      const start = i * (BLOCK_MS + 5200)
       if (i) {
-        frame(start + 20, 50)
-        send(live, start + 200)
-        frame(start + 100, 80)
+        frame(start - 180, 50)
+        send(live, start)
+        frame(start - 100, 80)
       }
       send({ type: 'shiftStage', cue: 'sunEyes', stage: 'ready' }, start + 900)
       send('tick', start + 4000)
@@ -290,7 +317,7 @@ describe('practice movement reports', () => {
     const report = finish()
     expect(report).toMatchObject({
       axis: 'horizontal', twoTargets: true, focusMs: 72_000, losses: 0, pauses: 0, earlyRests: 0,
-      summary: { shifts: true, activeSeconds: 120, cycles: 6, outcome: 'completed' },
+      summary: { shifts: true, activeSeconds: 120, trackedSeconds: 72, cycles: 6, outcome: 'completed' },
       stats: { samples: 8, observedMs: 400, meanSpeed: 6.25, peakSpeed: 10, yaw: { span: 1 } },
     })
     expect(report.rounds.map(r => r.cycles)).toEqual([2, 1, 2, 1])
@@ -355,18 +382,18 @@ describe('practice movement reports', () => {
     frame(8050, 70)
     send('tick', 15_000)
     send('tick', BLOCK_MS)
-    send('clear', 42_000)
+    expect(send('clear', 42_000)).toMatchObject({ phase: 'cameraConnect', trackedMs: 8000 })
     send(live, 42_200)
     send({ ...ready, cycles: 3, pairs: 1 }, 47_000)
     send('blur', 47_150)
     const report = finish()
     expect(report).toMatchObject({
-      earlyRests: 1, focusMs: 13_150, stats: { samples: 2, observedMs: 100 },
-      summary: { activeSeconds: 35.15, cycles: 3, slowerCueCount: 1, outcome: 'stopped' },
+      earlyRests: 1, focusMs: 12_950, stats: { samples: 2, observedMs: 100 },
+      summary: { activeSeconds: 34.95, trackedSeconds: 12.95, cycles: 3, slowerCueCount: 1, outcome: 'stopped' },
     })
     expect(report.rounds).toMatchObject([
       { earlyRest: true, cycles: 2, slowerCueCount: 1, focusMs: 8000 },
-      { earlyRest: false, cycles: 1, slowerCueCount: 0, focusMs: 5150 },
+      { earlyRest: false, cycles: 1, slowerCueCount: 0, focusMs: 4950 },
     ])
   })
 

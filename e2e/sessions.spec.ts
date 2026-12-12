@@ -337,7 +337,7 @@ test('daily totals survive reload, exclude intentions and clear separately from 
   await page.reload()
   await page.locator('#toggle-family').click()
   const log = page.locator('.practice-log')
-  await expect(log.locator('dd')).toHaveText(['1', '00:26', '0%', '0'])
+  await expect(log.locator('dd')).toHaveText(['1', '00:26', '00:00', '0'])
   const stored = await page.evaluate(() => localStorage.getItem('steady:journal:v1'))
   expect(stored).not.toMatch(/intention|medicine|contact|yaw|pitch|mesh|landmark/i)
   await log.getByRole('button', { name: 'Clear history and baseline' }).click()

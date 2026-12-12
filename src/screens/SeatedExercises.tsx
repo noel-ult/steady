@@ -1,6 +1,6 @@
 import {
   ArrowLeft, ArrowLeftRight, ArrowUpDown, Check, ChevronRight, CircleCheck, CircleHelp, CirclePlay,
-  Footprints, House, Leaf, Pause, Play, Repeat2, Square, Sun, Video, VideoOff,
+  Footprints, House, Leaf, Pause, Play, Repeat2, Square, Sun, Video,
 } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import { CoachHead } from '../components/CoachHead'
@@ -11,7 +11,7 @@ import { UnwellButton } from '../components/UnwellButton'
 import { VisualAnchor } from '../components/VisualAnchor'
 import { BLOCK_MS, clockText, remainingSeconds } from '../session/clock'
 import type { Intent, Session } from '../session/machine'
-import { skillInfo, skills, type Skill } from '../session/routine'
+import { practiceDuration, skillInfo, skills, type Skill } from '../session/routine'
 import { nextSeatedMove, seatedMoves, SEATED_STEP_MS } from '../session/seated'
 
 type Props = {
@@ -124,35 +124,54 @@ export function SelectRoutine({ t, session: { routine = [] }, send, repeat }: Pr
 }
 
 export function NextSkill({ t, session, send, repeat }: Props) {
-  const routine = session.routine!
+  const { routine, tracking, camera, issue } = session
   const index = session.elapsedMs / BLOCK_MS
-  const skill = routine[index]
+  const skill = routine?.[index] ?? (session.twoTargets ? 'sideShift' : session.axis === 'vertical' ? 'nod' : 'turn')
   const { label, axis, twoTargets } = skillInfo[skill]
+  const waiting = tracking === 'loading' || tracking === 'lost'
+  const preferCamera = camera || session.previewSlot || !!issue
+  const leave = <>
+    <button type="button" className="action secondary" onClick={() => send({ type: 'restNow' })}>{t.restNow}</button>
+    <Safety t={t} send={send} />
+  </>
+  if (session.phase === 'cameraConnect') return <div className="activity camera-connect">
+    <Video className="connect-icon" aria-hidden="true" />
+    <h1 tabIndex={-1}>{t.camera} · {t.loading}</h1>
+    <p role="status" className="instruction">{t.wakingCamera}</p>
+    <div className="action-stack">{leave}</div>
+  </div>
   return <div className="activity coach coach-target next-skill">
-    <div className="review-kicker">
-      <span>{t.exerciseWord} {index + 1} / {routine.length}</span>
-      {repeat && <Repeat label={t.repeat} onClick={repeat} />}
+    <div className="skill-heading">
+      <div className="review-kicker">
+        <span><span className="skill-kind">{routine ? t.exerciseWord : t.round} </span>{index + 1} / {practiceDuration(routine) / BLOCK_MS}</span>
+        {repeat && <Repeat label={t.repeat} onClick={repeat} />}
+      </div>
+      <h1 tabIndex={-1} aria-describedby="skill-check">{skill === 'verticalShift' ? t.highAndLow : t[label]}</h1>
     </div>
-    <h1 tabIndex={-1} aria-describedby="skill-check">{skill === 'verticalShift' ? t.highAndLow : t[label]}</h1>
     <div className="target-test">
       {twoTargets ? <ShiftTargets t={t} vertical={axis === 'vertical'} /> : <VisualAnchor />}
     </div>
-    <p id="skill-check" className="instruction">{twoTargets ? t.stillPictures : t.stillLetter}</p>
+    <div id="skill-check">
+      <p className="instruction">{twoTargets ? t.stillPictures : t.stillLetter}</p>
+    </div>
     <div className="action-stack">
-        <div className="next-actions">
-          <button type="button" className="action primary start-skill" onClick={() => send({ type: 'startSkill' })}>
-            {session.camera ? <><Video aria-hidden="true" />{t.cameraResume}</>
-              : <><VideoOff aria-hidden="true" />{t.timerResume}</>}
-          </button>
-          {session.camera && <button type="button" className="action secondary start-timed" onClick={() => {
-            send({ type: 'cameraOff' })
-            send({ type: 'startSkill' })
-          }}>
-            <VideoOff aria-hidden="true" />{t.timerResume}
-          </button>}
-        </div>
-      <button type="button" className="action secondary" onClick={() => send({ type: 'restNow' })}>{t.restNow}</button>
-      <Safety t={t} send={send} />
+      <p id="next-camera" role="status" className={'detail camera-state' + (tracking === 'live' ? ' camera-ready' : '')}>
+        {issue ? t[issue] : waiting ? t.wakingCamera
+          : camera ? t.camera + ' · ' + (tracking === 'live' ? t.live : t.paused) : t.timedStatus}
+      </p>
+      <div className="next-actions">
+        {camera
+          ? <button type="button" className="action primary start-skill" aria-disabled={waiting} aria-describedby="next-camera"
+              onClick={() => { if (!waiting) send({ type: 'startSkill' }) }}>{t.cameraResume}</button>
+          : <button type="button" className={'action retry-camera ' + (preferCamera ? 'primary' : 'secondary')} aria-describedby="next-camera"
+              onClick={() => send({ type: 'retryCamera' })}>{t.turnCameraOn}</button>}
+        <button type="button" className={'action ' + (preferCamera ? 'secondary' : 'primary') +
+            (camera ? ' start-timed' : ' start-skill')} onClick={() => {
+          if (camera) send({ type: 'cameraOff' })
+          send({ type: 'startSkill' })
+        }}>{t.timerResume}</button>
+      </div>
+      {leave}
     </div>
   </div>
 }

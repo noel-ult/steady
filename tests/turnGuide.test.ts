@@ -113,9 +113,16 @@ it('never joins two partial excursions across a delayed rest callback', () => {
   see('ready', 700)
   see('away', 13_500)
   const late = see('alternate', 20_001, 1)
-  expect(late).toMatchObject({ phase:'rest', cycles:0, pairs:0 })
+  expect(late).toMatchObject({ phase:'rest', cycles:0, pairs:0, tracking:'off', trackedMs:20_000 })
+  expect(send({ type: 'tracking', status: 'live' }, 21_000)).toBe(late)
   expect(send('tick', 30_000).cycles).toBe(0)
-  expect(send('clear', 35_000).turn).toMatchObject({ stage:'settling', cue:'findCentre' })
+  const waiting = send('clear', 35_000)
+  expect(waiting).toMatchObject({ phase: 'cameraConnect', originMs: null, turn: undefined })
+  expect(see('alternate', 35_200, 1)).toBe(waiting)
+  expect(send({ type: 'tracking', status: 'live' }, 36_000)).toMatchObject({
+    phase: 'focus', cycles: 0, pairs: 0, liveSinceMs: 36_000,
+    turn: { stage: 'settling', cue: 'findCentre', since: 30_000 },
+  })
 })
 
 it('gives a single rest cue across repeated dropouts even as good samples briefly return', () => {
@@ -170,6 +177,12 @@ it('distinguishes a camera denial before Start from a camera loss during a round
   expect(cueFor(interrupted)).toBe('restHead')
   expect(interrupted.secondCue).toBeUndefined()
   expect(send('tick', 30_000).phase).toBe('clarity')
-  expect(cueFor(send('clear', 40_000))).toBe('coachTurn')
-  expect(cueFor(send('tick', 50_000))).toBe('otherTurn')
+  const choice = send('clear', 40_000)
+  expect(choice).toMatchObject({ phase: 'nextSkill', originMs: null, camera: false, issue: 'tracking' })
+  expect(send('tick', 50_000)).toBe(choice)
+  expect(send({ type: 'tracking', status: 'live' }, 51_000)).toBe(choice)
+  const timed = send('startSkill', 52_000)
+  expect(timed).toMatchObject({ phase: 'focus', tracking: 'timed', camera: false })
+  expect(cueFor(timed)).toBe('coachTurn')
+  expect(cueFor(send('tick', 62_000))).toBe('otherTurn')
 })
