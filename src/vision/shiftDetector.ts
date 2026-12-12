@@ -1,4 +1,4 @@
-import { MAX_FRAME_GAP_MS, wrap, type MotionSample } from './angles'
+import { DISCONTINUITY_DEG, MAX_FRAME_GAP_MS, poseJump, STILL_SPAN_DEG, wrap, type MotionSample } from './angles'
 
 export type ShiftStage = 'settling' | 'ready' | 'moving' | 'seen'
 
@@ -7,10 +7,8 @@ export type ShiftStage = 'settling' | 'ready' | 'moving' | 'seen'
 const START_MS = 500
 const END_MS = 400
 const MIN_FRAMES = 4
-const STILL_SPAN_DEG = 2.5
 const SHIFT_DEG = 4
 const PITCH_DRIFT_DEG = 4
-const DISCONTINUITY_DEG = 45
 
 interface QuietWindow {
   since: number
@@ -26,14 +24,19 @@ interface QuietWindow {
 // the direction of the on-screen target or whether the person reached it.
 export class ShiftDetector {
   private stage: ShiftStage = 'settling'
-  private previous?: { time: number, yaw: number, raw: number }
+  private previous?: { sample: MotionSample, yaw: number }
   private quiet?: QuietWindow
   private start?: { yaw: number, pitch: number }
   private side = 0
+  private change?: number
+
+  // Only the two settled window centres contribute, never a peak along the way.
+  get displacementDeg() { return this.change }
 
   interrupt() {
     this.stage = 'settling'
     this.previous = this.quiet = this.start = undefined
+    this.change = undefined
     this.side = 0
   }
 
@@ -51,7 +54,7 @@ export class ShiftDetector {
     if (![time, yawDeg, pitchDeg, smoothedYawDeg, smoothedPitchDeg].every(Number.isFinite) ||
         time < 0 || Math.max(Math.abs(yawDeg), Math.abs(smoothedYawDeg)) > 180 ||
         Math.max(Math.abs(pitchDeg), Math.abs(smoothedPitchDeg)) >= 90 ||
-        (previous && (time <= previous.time || time - previous.time > MAX_FRAME_GAP_MS))) {
+        (previous && (time <= previous.sample.timestampMs || time - previous.sample.timestampMs > MAX_FRAME_GAP_MS))) {
       this.interrupt()
       return 'settling'
     }
@@ -59,11 +62,11 @@ export class ShiftDetector {
     // Keep both estimates on the same continuous arc through ±180°.
     const yaw = previous ? previous.yaw + wrap(smoothedYawDeg - previous.yaw) : smoothedYawDeg
     const raw = yaw + wrap(yawDeg - yaw)
-    if (previous && Math.max(Math.abs(yaw - previous.yaw), Math.abs(raw - previous.raw)) > DISCONTINUITY_DEG) {
+    if (previous && (Math.abs(yaw - previous.yaw) > DISCONTINUITY_DEG || poseJump(previous.sample, sample))) {
       this.interrupt()
       return 'settling'
     }
-    this.previous = { time, yaw, raw }
+    this.previous = { sample, yaw }
 
     if (phase === 'eyes') {
       // A late turn during the eyes cue invalidates even a previously
@@ -88,7 +91,11 @@ export class ShiftDetector {
         if (this.side === 0) this.quiet = undefined
         this.stage = this.side === side ? 'moving' : 'ready'
         this.side = side
-        if (this.settle(sample, raw, yaw, END_MS)) this.stage = 'seen'
+        const end = this.settle(sample, raw, yaw, END_MS)
+        if (end) {
+          this.change = Math.abs(wrap(end.yaw - this.start.yaw))
+          this.stage = 'seen'
+        }
       }
     }
     return this.stage

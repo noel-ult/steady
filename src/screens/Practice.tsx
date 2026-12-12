@@ -24,10 +24,10 @@ function PeripheralLeaves({ history }: { history: MotionHistory }) {
   )
 }
 
-export function Practice({ t, session, send, repeat, history, reducedMotion, familyOpen, openReport }: {
+export function Practice({ t, session, send, repeat, history, reducedMotion, familyOpen, openReport, measured }: {
   history: MotionHistory, reducedMotion: boolean, familyOpen?: boolean
   t: Copy, session: Session, send: (event: Intent) => void, repeat?: () => void
-  openReport?: () => void
+  openReport?: () => void, measured: boolean
 }) {
   // Keep the user's choice across pauses, tracking gaps and round check-ins.
   const [hidden, setHidden] = useState(false)
@@ -58,15 +58,15 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
     : turn?.stage === 'away' || turn?.responded || cue === 'findCentre'
     ? ScanFace : vertical ? ArrowUpDown : ArrowLeftRight
   const round = Math.min(PRACTICE_MS / BLOCK_MS, Math.floor(elapsedMs / BLOCK_MS) + 1)
-  const measured = session.trackedMs > 0 || tracking === 'live'
+  const roundCount = session.cycles - (session.roundStart?.cycles ?? 0)
   const count = (n: number) => (
     <span className="motion-count">{countLabel} <strong>{n}</strong></span>
   )
-  function report(n: number) {
+  function report(n: number, pairs = session.pairs) {
     return <div className="movement-report">
       {n > 0 && <div className="motion-totals">
         {count(n)}
-        {!twoTargets && <span className="pair-count">{t.pairLabel} <strong>{session.pairs}</strong></span>}
+        {!twoTargets && <span className="pair-count">{t.pairLabel} <strong>{pairs}</strong></span>}
       </div>}
       <p className="detail">{twoTargets ? n > 0 ? t.shiftNote : t.shiftMissing : n > 0 ? t.pairNote : t.unconfirmed}</p>
     </div>
@@ -136,7 +136,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
         </div>
         <h1 tabIndex={-1}>{twoTargets ? t.bothClear : t.clarityTitle}</h1>
         <div id="round-hint"><p className="instruction">{t.asBefore}</p><p className="detail">{hint}</p></div>
-        {measured && report(session.cycles)}
+        {measured && report(roundCount, session.pairs - (session.roundStart?.pairs ?? 0))}
         <div className="action-stack">
           <button className="action primary" aria-describedby="round-hint"
             onClick={() => send({ type: 'clear' })}>{t.clearComfortable}</button>
@@ -160,7 +160,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
             <div><dt>{t.sessionTime}</dt><dd>{clockText(Math.floor(elapsedMs / 1000))}</dd></div>
             <div><dt>{t.clearRounds}</dt><dd className="clear-count">{session.clearRounds}</dd></div>
           </dl>
-          {session.last?.cycles !== undefined && report(session.last.cycles)}
+          {session.last?.cycles !== undefined && (measured ? report(session.last.cycles) : <p className="detail">{t.reportNoData}</p>)}
           {openReport && <button className="action secondary open-report" type="button" onClick={openReport}>
             <FileChartColumn aria-hidden="true" />{t.viewReport}
           </button>}
@@ -175,7 +175,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
   const canShowMotion = !paused && phase === 'focus' && tracking === 'live' && !reducedMotion
   const slower = slowerVisible(session)
   const feedback = tracking === 'lost' ? (session.demo ? t.lost : t.faceLost)
-    : tracking === 'timed' && issue ? holding ? t.lost : t.timed : ''
+    : tracking === 'timed' && issue ? session.demo ? t.demoError : holding ? t.lost : t.timed : ''
   const LeafIcon = session.leaves ? EyeOff : Leaf
   return (
     <div className={'activity practice-view' + (session.demo ? '' : ' guided') + (twoTargets ? ' dual' : '')}
@@ -188,7 +188,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
       </div>
       <h1 tabIndex={-1} aria-live="polite">
         {slower ? <span role="status" className="text-berry">{t.slower}</span>
-          : paused ? t.paused : phase !== 'focus' ? t.rest : session.demo ? t.focus : title}
+          : paused ? t.paused : session.demo ? t.stayStill : phase !== 'focus' ? t.rest : title}
       </h1>
       {!session.demo && <div className="motion-axis">
         {directions.map(text => <span aria-hidden="true" key={text}>{text}</span>)}
@@ -218,7 +218,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
         </div>
         {session.demo && <span className="feedback-size" data-size={t.lost} aria-hidden="true" />}
         <div className="cue-display">
-          {measured && !session.demo && !paused && tracking === 'live' && phase === 'focus' && !holding && count(session.cycles)}
+          {!session.demo && !paused && tracking === 'live' && phase === 'focus' && !holding && count(roundCount)}
           {!slower && !canShowMotion && <span role="status">{feedback}</span>}
           {!session.demo && !paused && phase === 'focus' &&
             <button type="button" className="action blur-action blur-rest" onClick={() => send({ type: 'blur' })}>

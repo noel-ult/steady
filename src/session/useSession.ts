@@ -32,6 +32,7 @@ export function useSession(drawerOpen: boolean) {
   const [history] = useState(() => new MotionHistory())
   const [logFailed, setLogFailed] = useState(false)
   const [report, setReport] = useState<MovementReport>()
+  const [roundMeasured, setRoundMeasured] = useState(false)
   const { journal, refresh } = useJournal()
   const [gate] = useState(() => ({
     pacer: createPacer(), coaching: false, focusing: false, leaves: false, mesh: false,
@@ -70,6 +71,7 @@ export function useSession(drawerOpen: boolean) {
       gate.recorder = new MovementRecorder(session.axis, !!session.twoTargets)
     }
     gate.recorder?.sync(session)
+    if (phase === 'clarity') setRoundMeasured(gate.recorder?.roundMeasured ?? false)
     gate.standing = standing
     gate.resting = session.turn?.cue === 'restHead'
     gate.observing = (standing || phase === 'focus') && !session.paused && session.tracking === 'live'
@@ -194,7 +196,7 @@ export function useSession(drawerOpen: boolean) {
           const stage = gate.shifts.measure(sample, cue.endsWith('Eyes') ? 'eyes' : 'head', gate.cueStart)
           if (stage !== gate.shiftStage) {
             gate.shiftStage = stage
-            send({ type: 'shiftStage', stage, cue })
+            send({ type: 'shiftStage', stage, cue, displacementDeg: gate.shifts.displacementDeg })
           }
         } else if (gate.observing && gate.turns) {
           const reading = gate.turns.measure(sample)
@@ -250,5 +252,5 @@ export function useSession(drawerOpen: boolean) {
     refresh()
     send({ type: 'forget' })
   }
-  return { session, send, history, reducedMotion, journal, logFailed, clearLog, report }
+  return { session, send, history, reducedMotion, journal, logFailed, clearLog, report, roundMeasured }
 }

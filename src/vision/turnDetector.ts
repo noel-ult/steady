@@ -1,4 +1,4 @@
-import { MAX_FRAME_GAP_MS, wrap, type MotionSample } from './angles'
+import { MAX_FRAME_GAP_MS, poseJump, STILL_SPAN_DEG, wrap, type MotionSample } from './angles'
 import type { MovementAxis } from './movement'
 
 export interface TurnReading {
@@ -11,7 +11,6 @@ export interface TurnReading {
 // Separate departure and return bands prevent chatter near a boundary.
 const SETTLE_MS = 500
 const MIN_FRAMES = 4
-const STILL_SPAN_DEG = 2.5
 const DEPART_DEG = 5
 const RETURN_DEG = 2
 const CROSS_AXIS_DEG = 4
@@ -32,6 +31,7 @@ export class TurnDetector {
   private cycles = 0
   private pairs = 0
   private lastTime = -Infinity
+  private previous?: MotionSample
   private yaw = 0
   private quiet?: QuietWindow
   private anchor?: { yaw: number, pitch: number }
@@ -46,6 +46,7 @@ export class TurnDetector {
   interrupt(keepAnchor = false) {
     this.stage = 'settling'
     this.lastTime = -Infinity
+    this.previous = undefined
     this.quiet = undefined
     if (!keepAnchor) this.anchor = undefined
     this.yaw = this.anchor?.yaw ?? 0
@@ -60,8 +61,9 @@ export class TurnDetector {
         Math.max(Math.abs(pitchDeg), Math.abs(smoothedPitchDeg)) > 90) {
       this.interrupt(true)
     } else {
-      if (now - this.lastTime > MAX_FRAME_GAP_MS) this.interrupt(true)
+      if (now - this.lastTime > MAX_FRAME_GAP_MS || poseJump(this.previous, sample)) this.interrupt(true)
       this.lastTime = now
+      this.previous = sample
       // Keep the filtered trajectory continuous across ±180° and compare
       // the raw pose on its nearest arc, including during calibration.
       this.yaw += wrap(smoothedYawDeg - this.yaw)

@@ -1,16 +1,18 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowLeftRight, ArrowUpDown, Download, MoveDiagonal, Printer } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ArrowUpDown, Download, Leaf, MoveDiagonal, Printer, Sun } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import { UnwellButton } from '../components/UnwellButton'
 import type { MovementReport as PracticeReport } from '../session/movementReport'
-import { axes, coverageText, reportCsv, reportData, seconds, widestAxis, type ReportData } from '../session/reportValues'
+import { axes, coverageText, hasVisibleSpan, reportCsv, reportData, seconds, widestAxis, type ReportData } from '../session/reportValues'
+import type { ExampleResult } from '../session/trackedExample'
+import type { ShiftObservations } from '../session/shiftObservations'
 import { clockText } from '../session/clock'
 
 function download(data: ReportData) {
   const url = URL.createObjectURL(new Blob([reportCsv(data)], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = data.practice ? 'steady-movement.csv' : 'steady-simulated.csv'
+  link.download = data.practice ? 'steady-movement.csv' : data.example ? 'steady-simulated-model.csv' : 'steady-simulated.csv'
   document.body.append(link)
   link.click()
   link.remove()
@@ -27,26 +29,58 @@ function Reading({ label, children }: { label: string, children: ReactNode }) {
   return <div><dt>{label}</dt><dd>{children}</dd></div>
 }
 
+function PromptReadings({ t, values }: { t: Copy, values: ShiftObservations }) {
+  return <dl>
+    {(['sun', 'leaf'] as const).map(key => {
+      const item = values[key]
+      const Icon = key === 'sun' ? Sun : Leaf
+      return <div key={key} className={key}>
+        <dt><Icon aria-hidden="true" />{key === 'sun' ? t.sunPrompt : t.leafPrompt}</dt>
+        <dd>{t[item.state]}{item.state === 'seen' && item.displacementDeg !== undefined &&
+          <strong> · {metric(item.displacementDeg, '°')}</strong>}</dd>
+      </div>
+    })}
+  </dl>
+}
+
+function PromptSummary({ t, data }: { t: Copy, data: ReportData }) {
+  const { practice, example } = data
+  if (!example && !practice?.rounds.some(r => r.observations && r.stats.observedMs > 0)) return null
+  return <section className="prompt-summary">
+    <h2>{t.shiftResults}</h2>
+    {example && <PromptReadings t={t} values={example.observations} />}
+    {practice?.rounds.map(r => <div className="prompt-line" key={r.index}>
+      <h3>{t.round} {r.index + 1}</h3>
+      {r.source === 'timer' ? <p>{t.timedStatus}</p>
+        : !r.observations || !r.stats.observedMs ? <p>{t.reportNoData}</p>
+          : <PromptReadings t={t} values={r.observations} />}
+    </div>)}
+    <p className="fine">{t.shiftHint}</p>
+  </section>
+}
+
 function MotionDetails({ t, data }: { t: Copy, data: ReportData }) {
   const { stats } = data
   const labels = { yaw: t.reportYaw, pitch: t.reportPitch, roll: t.reportRoll }
   const icons = { yaw: ArrowLeftRight, pitch: ArrowUpDown, roll: MoveDiagonal }
   const widest = widestAxis(stats)
+  const visibleSpan = hasVisibleSpan(stats)
   const observation = { yaw: t.widestYaw, pitch: t.widestPitch, roll: t.widestRoll }
   const max = Math.max(...axes.map(axis => stats[axis]?.span ?? 0))
   return <>
     <section className="report-motion">
       <h2>{data.practice ? t.reportAxis : t.sampleAxis}</h2>
       {widest && <p className="finding">{observation[widest]}</p>}
+      {!visibleSpan && <p className="finding">{t.smallChanges}</p>}
       <div className="report-axes">
         {axes.map(axis => {
           const Icon = icons[axis]
           const reading = stats[axis]
           return <div key={axis} className={'axis-reading ' + axis}>
             <h3><Icon aria-hidden="true" />{labels[axis]}</h3>
-            <div className="span-scale" aria-hidden="true">
+            {visibleSpan && <div className="span-scale" aria-hidden="true">
               <span style={{ width: (reading && max ? reading.span / max * 100 : 0) + '%' }} />
-            </div>
+            </div>}
             <dl>
               <Reading label={t.reportSpan}>{metric(reading?.span, '°')}</Reading>
               <Reading label={t.reportRate}>{metric(reading?.meanSpeed)}</Reading>
@@ -54,7 +88,7 @@ function MotionDetails({ t, data }: { t: Copy, data: ReportData }) {
           </div>
         })}
       </div>
-      <p className="fine">{t.spanHint}</p>
+      {visibleSpan && <p className="fine">{t.spanHint}</p>}
     </section>
     <section>
       <h2>{t.reportMotion}</h2>
@@ -70,16 +104,16 @@ function MotionDetails({ t, data }: { t: Copy, data: ReportData }) {
 }
 
 function Rounds({ t, practice }: { t: Copy, practice: PracticeReport }) {
-  const camera = practice.cameraUsed
   const labels = { yaw: t.reportYaw, pitch: t.reportPitch, roll: t.reportRoll }
   return <section className="rounds-section">
     <h2>{t.reportRounds}</h2>
     <ol className="report-rounds">
-      {practice.rounds.map(({ index, focusMs, stats, cycles, earlyRest, slowerCueCount }) =>
+      {practice.rounds.map(({ index, focusMs, stats, cycles, source, earlyRest, slowerCueCount }) =>
         <li key={index}>
-          <h3>{t.round} {index + 1}{earlyRest && ' · ' + t.earlyRest}</h3>
+          <h3>{t.round} {index + 1} · {source === 'timer' ? t.timedStatus : source === 'mixed' ? t.reportMixed : t.camera}
+            {earlyRest && ' · ' + t.earlyRest}</h3>
           <dl>
-            {camera ? <>
+            {source !== 'timer' ? <>
               <Reading label={t.reportTrackingTime}>{seconds(stats.observedMs)} / {seconds(focusMs)} s</Reading>
               <Reading label={practice.twoTargets ? t.shiftsSeen : t.turnsSeen}>{stats.observedMs > 0 ? cycles : '—'}</Reading>
               <Reading label={t.reportMean}>{metric(stats.meanSpeed)}</Reading>
@@ -97,6 +131,7 @@ function Rounds({ t, practice }: { t: Copy, practice: PracticeReport }) {
 interface Props {
   t: Copy
   practice?: PracticeReport
+  example?: ExampleResult
   clearRounds?: number
   pairs?: number
   fromFamily: boolean
@@ -104,8 +139,8 @@ interface Props {
   unwell: () => void
 }
 
-export function MovementReport({ t, practice, clearRounds, pairs, fromFamily, back, unwell }: Props) {
-  const [data] = useState(() => reportData(practice))
+export function MovementReport({ t, practice, example, clearRounds, pairs, fromFamily, back, unwell }: Props) {
+  const [data] = useState(() => reportData(practice, example))
   const { stats, focusMs } = data
   const measured = stats.observedMs > 0
   const summary = practice?.summary
@@ -125,15 +160,16 @@ export function MovementReport({ t, practice, clearRounds, pairs, fromFamily, ba
     </div>
     <header className="report-intro">
       <p className="report-kicker"><span lang="en">Steady</span> · {outcome}</p>
-      <h1 tabIndex={-1} id="report-title">{practice ? t.reportTitle : t.reportSample}</h1>
-      <p>{practice ? activity : t.sampleNote}</p>
+      <h1 tabIndex={-1} id="report-title">{practice ? t.reportTitle : example ? t.modelReport : t.reportSample}</h1>
+      <p>{practice ? activity : example ? t.modelData : t.sampleNote}</p>
     </header>
     <div className="report-overview">
       <dl className="report-grid">
         {summary && <Reading label={t.reportTime}>{clockText(summary.activeSeconds)}</Reading>}
-        <Reading label={t.reportFocus}>{seconds(focusMs)} s</Reading>
+        <Reading label={example ? t.modelFocus : t.reportFocus}>{seconds(focusMs)} s</Reading>
         {(measured || practice?.cameraUsed) && <>
-          <Reading label={t.reportCoverage}>{coverageText(stats.observedMs, focusMs)}</Reading>
+          <Reading label={example ? t.modelCoverage : t.reportCoverage}>{coverageText(stats.observedMs, focusMs)}</Reading>
+          {example && <Reading label={t.shiftsSeen}>{example.shifts}</Reading>}
           {summary && measured && <Reading label={count}>{summary.cycles ?? '—'}</Reading>}
           {!practice && <Reading label={t.reportSamples}>{stats.samples}</Reading>}
         </>}
@@ -143,27 +179,31 @@ export function MovementReport({ t, practice, clearRounds, pairs, fromFamily, ba
       {practice && clearRounds !== undefined && <p className="check-answers">
         <span>{t.clearRounds}</span> <strong>{clearRounds}</strong>
       </p>}
-      <p>{measured ? t.reportLimit : practice?.cameraUsed ? t.reportNoData : t.reportNoCamera}</p>
+      {practice?.source === 'mixed' && <p>{t.mixedNote}</p>}
+      <p>{example ? t.modelLimit : measured ? t.reportLimit : practice?.cameraUsed ? t.reportNoData : t.reportNoCamera}</p>
     </div>
+    <PromptSummary t={t} data={data} />
     {measured && <MotionDetails t={t} data={data} />}
     {practice && <div className="report-detail">
       <div className="print-context" aria-hidden="true"><span lang="en">Steady</span> · {activity} · {outcome}</div>
       <Rounds t={t} practice={practice} />
     </div>}
     {(!practice || practice.cameraUsed) && <section className="report-quality">
-      <h2>{t.reportQuality}</h2>
+      <h2>{example ? t.modelReadings : t.reportQuality}</h2>
       <dl className="report-grid">
         <Reading label={t.reportObserved}>{seconds(stats.observedMs)} s</Reading>
         <Reading label={t.reportMissing}>{seconds(missing)} s</Reading>
         {practice && <>
           <Reading label={t.reportSamples}>{stats.samples}</Reading>
           <Reading label={t.reportGaps}>{practice.losses}</Reading>
+          {practice.poseBreaks > 0 && <Reading label={t.reportBreaks}>{practice.poseBreaks}</Reading>}
           <Reading label={t.reportPauses}>{practice.pauses}</Reading>
           <Reading label={t.slowerCount}>{practice.summary.slowerCueCount}</Reading>
           <Reading label={t.reportEarly}>{practice.earlyRests}</Reading>
         </>}
       </dl>
-      <p className="fine">{t.reportCoverageNote} {t.reportUnits}</p>
+      {!!practice?.poseBreaks && <p className="fine">{t.breakNote}</p>}
+      <p className="fine">{example ? t.modelTimes : t.reportCoverageNote} {t.reportUnits}</p>
     </section>}
     {practice && !practice.cameraUsed && <dl className="report-grid">
       <Reading label={t.reportPauses}>{practice.pauses}</Reading>

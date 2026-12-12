@@ -255,7 +255,7 @@ test('if neither demo format plays, the timer and sample remain available withou
   await page.goto('/')
   await page.locator('#toggle-family').click()
   await page.getByRole('switch', { name: 'Demo video' }).click()
-  await expect(page.locator('main [role=status]')).toHaveText('Timed practice only.')
+  await expect(page.locator('main [role=status]')).toContainText('Demo video unavailable.')
   await expect(page.locator('aside')).toContainText('Demo video unavailable.')
   await expect(page.locator('.face-mesh, .leaves, .leaf-control')).toHaveCount(0)
   await page.locator('main').getByRole('button', { name: 'Stop', exact: true }).click()

@@ -63,10 +63,23 @@
 .report-overview .check-answers { display:flex; align-items:center; gap:1em; justify-content:space-between; }
 .check-answers strong { font-size:1.28em; }
 .print-context { display:none; }
+.prompt-line {
+  display:grid; align-items:center; grid-template-columns:minmax(6rem, .4fr) 2fr;
+  gap:1em; border-bottom:1px solid var(--color-rule); padding-block:.7em;
+}
+.prompt-line p { font-size:.94em; }
+.prompt-summary dl { grid-template-columns:repeat(2, minmax(0,1fr)); }
+.prompt-summary dt { font-weight:680; display:flex; align-items:center; gap:.38em; }
+.prompt-summary dt svg { height:1.22em; width:1.22em; }
+.prompt-summary .sun dt { color:#874300; }
+.prompt-summary .leaf dt { color:#165438; }
+.prompt-summary dd { font-size:1em; font-weight:560; }
+.prompt-summary strong { font-weight:760; white-space:nowrap; }
 .finding { margin-top:.22em; }
 .report-axes, .session-report h2 + dl { margin-top:.9em; }
 .report-axes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space); }
 .axis-reading { display:grid; grid-template-rows:1fr auto auto; }
+.axis-reading:has(h3 + dl) { grid-template-rows:1fr auto; gap:.4em; }
 .axis-reading h3 { display:flex; gap:.4em; align-items:center; }
 .axis-reading h3 svg { width:1.35em; height:1.35em; }
 .span-scale { height:.78em; margin-block:.7em; background:#e7edf0; border-radius:.2rem; overflow:hidden; }
@@ -91,6 +104,12 @@
   .axis-reading, .report-rounds li { border-inline-start:4px solid #d1e6e3; padding-inline-start:.9em; }
   .report-rounds li { border-block:0; padding-block:0; margin-top:1em; }
   .report-actions { flex-direction:column; }
+}
+@container (max-width:41rem) {
+  .prompt-line { grid-template-columns:minmax(0,1fr); gap:.45em; }
+}
+@container (max-width:24rem) {
+  .prompt-summary dl { grid-template-columns:100%; }
 }
 @container (max-width:23rem) {
   .session-report { font-size:1.08rem; }
@@ -124,6 +143,10 @@
   .report-overview p, .session-report .fine { margin-top:.56em; }
   .report-axes, .session-report h2 + dl { margin-top:.5em; }
   .span-scale { margin-block:.5em; }
+  .prompt-summary .prompt-line { padding-block:.36em; }
+  .prompt-summary dl { gap:.45em; }
+  .prompt-line dl > div { display:flex; align-items:center; gap:.45em; }
+  .prompt-line dd, .prompt-line dt, .prompt-line h3 { font-size:9.5pt; }
   .report-rounds li { padding:.4em 0; }
   .session-report[data-detailed=true] .report-detail { break-before:page; }
   .session-report[data-detailed=true] .print-context { display:block; font-weight:730; color:var(--color-teal); }
