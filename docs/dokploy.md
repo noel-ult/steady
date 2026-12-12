@@ -11,6 +11,13 @@ Steady uses a single Docker container. Node 24 builds the app and stages its fon
 
 The image includes a Docker health check for `/healthz`. GitHub Actions tests the image on pull requests and pushes to `main`. Deployments are managed in Dokploy.
 
+## Troubleshoot the public site
+
+- **502 Bad Gateway** — Check that the deployment finished and that the domain points to container port `8080`. Dokploy may prefill `3000`. Leave the separate Advanced → Ports list empty. See [Dokploy domain troubleshooting](https://docs.dokploy.com/docs/core/troubleshooting/domains).
+- **Cloudflare 526** — Check that HTTPS is enabled for this hostname in Dokploy and that its origin certificate is valid. Keep Full (strict) enabled. See [Cloudflare certificate checks](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-526/).
+- **Stale files or blocked scripts** — Check the public response headers. Caddy sends `no-transform` for the HTML so a proxy won't inject scripts into the offline copy, and `no-store` for `/sw.js`. Keep the app's content security policy intact. If a proxy overrides these headers, review its [browser cache settings](https://developers.cloudflare.com/cache/how-to/edge-browser-cache-ttl/) for this hostname. Close all Steady tabs and reopen the site online to activate a waiting service worker.
+- **No camera found** — Make sure the operating system can see a camera and its privacy switch allows access. On the HTTPS site, turn on **Camera guidance** again and allow camera access. Timed practice still works without it. The container never needs a webcam.
+
 ## Check the container locally
 
 Run from the repository root with Docker running.

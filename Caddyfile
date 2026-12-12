@@ -16,6 +16,12 @@
 
 	# Revalidate HTML, the service worker and unversioned public files.
 	header ?Cache-Control no-cache
+	# Keep proxy-injected scripts out of the offline app shell.
+	@shell path / /index.html
+	header @shell Cache-Control "no-cache, no-transform"
+	# Avoid a CDN's default browser TTL for the update script and spoken cues.
+	header /sw.js Cache-Control "no-cache, no-store"
+	header /audio/* Cache-Control "no-cache, private"
 	@hashed {
 		path /assets/* /workbox-*.js
 		file
