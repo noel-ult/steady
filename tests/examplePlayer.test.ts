@@ -61,6 +61,33 @@ function player() {
 }
 
 describe('local two-target example player', () => {
+  it('renders each tile into a standalone bitmap before transfer in browsers with OffscreenCanvas', async () => {
+    const drawImage = vi.fn()
+    const sent = [bitmap(360, 288), bitmap(360, 288), bitmap(360, 288)]
+    let count = 0
+    const dimensions: number[][] = []
+    vi.stubGlobal('OffscreenCanvas', class {
+      constructor(w: number, h: number) { dimensions.push([w, h]) }
+      getContext() { return { drawImage, canvas: this } }
+      transferToImageBitmap() { return sent[count++] }
+    })
+    const p = player()
+    await p.initialize()
+    p.emit(seed)
+    await advance(100)
+    p.emit(measured(100))
+    await advance(100)
+    expect(dimensions).toEqual([[360, 288]])
+    expect(p.createBitmap).toHaveBeenCalledOnce()
+    expect(drawImage.mock.calls).toEqual([[0, 0], [0, 864], [1080, 0]]
+      .map(([x, y]) => [p.sheet, x, y, 360, 288, 0, 0, 360, 288]))
+    expect(p.worker.postMessage.mock.calls).toEqual(sent.map((image, i) =>
+      [{ bitmap: image, timestampMs: 100 * i, mesh: true }, [image]]))
+    p.stop()
+    expect(p.sheet.close).toHaveBeenCalledOnce()
+    for (const frame of sent) expect(frame.close).not.toHaveBeenCalled()
+  })
+
   it('sends mirrored crops to the face worker and presents measured data on the source clock', async () => {
     const p = player()
     await p.initialize()
