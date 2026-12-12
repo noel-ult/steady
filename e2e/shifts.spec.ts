@@ -20,6 +20,7 @@ async function open(page: Page, language = 'en', camera = false) {
   await page.goto('/')
   if (language === 'ml') await page.locator('.language').press('Enter')
   await page.locator('.mode-card.practice').press('Enter')
+  await page.locator('.single-guide').press('Enter')
   const welcome = page.locator('.coach-welcome')
   const choice = welcome.getByRole('button', { name: language === 'ml' ? 'രണ്ടു ചിത്രങ്ങൾ' : 'Two targets' })
   await expect(welcome.locator('.anchor-letter')).toBeVisible()

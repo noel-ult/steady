@@ -151,6 +151,12 @@ it('rejects partial or blocked browser implementations before starting capture',
 
 it.each([
   ['Practice.', 'practice'], ['practise', 'practice'], ['പരിശീലനം', 'practice'], ['എനിക്ക് സുഖമാണ്', 'practice'],
+  ['Choose my exercises', 'selectRoutine'], ['Choose exercises', 'selectRoutine'], ['വ്യായാമം തിരഞ്ഞെടുക്കാം', 'selectRoutine'],
+  ['After sitting', 'seatedIntro'], ['Feet and hands', 'seatedIntro'], ['കാലും കൈയും', 'seatedIntro'],
+  ['കുറേ നേരം ഇരുന്ന ശേഷം', 'seatedIntro'], ['ഇരുന്ന ശേഷം', 'seatedIntro'],
+  ['Move my feet and hands', 'seatedIntro'], ['കാലും കൈയും ചലിപ്പിക്കാം', 'seatedIntro'],
+  ['Watch all four', 'tour'], ['Watch all 4', 'tour'], ['Watch all', 'tour'], ['നാലും കാണാം', 'tour'],
+  ['Repeat one exercise', 'single'], ['One exercise', 'single'], ['ഒരു വ്യായാമം ആവർത്തിക്കാം', 'single'],
   [' Please, stand  up! ', 'standing'], ['എഴുന്നേൽക്കണം', 'standing'], ['എഴുന്നേല്‍ക്കണം', 'standing'],
   ['Water', 'water'], ['Drink water, please.', 'water'], ['വെള്ളം', 'water'], ['വെള്ളം കുടിക്കണം', 'water'],
   ['Medicine', 'medicine'], ['മരുന്ന്', 'medicine'], ['മരുന്ന് കഴിക്കണം', 'medicine'],
@@ -208,6 +214,7 @@ it('ignores prior, interim, negated, ambiguous and non-navigation speech', async
     "don't walk around", 'a walk or water', 'നടക്കാൻ വേണ്ട', 'നടത്തം വേണ്ട', 'I feel steady enough to walk',
     'send', 'call 112', 'വിളിക്കൂ', 'അയയ്ക്കൂ', 'എഴുന്നേൽക്കരുത്',
     'one target or two targets', 'not two targets', 'two targets and start', 'രണ്ട് ചിത്രങ്ങൾ വേണ്ട',
+    "don't watch all four", 'choose exercises and start', 'one exercise or feet and hands', 'കാലും കൈയും വേണ്ട',
     'turn your head', 'sun', 'leaf', 'look at the sun', 'ഞാൻ പഠിച്ചിട്ടുണ്ട്',
   ]) started[0].onresult?.(speech(phrase))
   expect(onCommand).not.toHaveBeenCalled()
@@ -220,6 +227,8 @@ it.each([
   ['en-IN', ['water', 'stop', 'restroom'], 'stop'],
   ['en-IN', ['walk around', 'I feel dizzy'], 'unwell'],
   ['en-IN', ['two targets', 'stop'], 'stop'],
+  ['en-IN', ['watch all four', 'stop'], 'stop'],
+  ['ml-IN', ['കാലും കൈയും', 'തല ചുറ്റുന്നു'], 'unwell'],
   ['ml-IN', ['രണ്ട് ചിത്രങ്ങൾ', 'തല ചുറ്റുന്നു'], 'unwell'],
   ['ml-IN', ['നടക്കാൻ', 'നിർത്തൂ'], 'stop'],
   ['ml-IN', ['മരുന്ന്', 'നിർത്തൂ', 'തല ചുറ്റുന്നു'], 'unwell'],

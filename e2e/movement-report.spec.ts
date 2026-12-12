@@ -13,6 +13,7 @@ async function open(page: Page) {
 
 async function setup(page: Page, twoTargets = false) {
   await page.locator('.mode-card.practice').press('Enter')
+  await page.locator('.single-guide').press('Enter')
   if (twoTargets) await page.locator('.exercise-choice button:last-child').press('Enter')
   await page.locator('.taught-exercise').press('Enter')
   await page.locator('.target-clear').press('Enter')

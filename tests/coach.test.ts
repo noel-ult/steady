@@ -6,7 +6,7 @@ import { patterns, type SessionSummary } from '../src/types'
 import type { MotionSample } from '../src/vision/angles'
 
 const prior: SessionSummary = { mode: 'practice', activeSeconds: 30, trackedSeconds: 4, slowerCueCount: 0, outcome: 'stopped' }
-type Action = Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage'> | Intent
+type Action = Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage' | 'selectSkill'> | Intent
 function model() {
   let state: Session = { ...initialSession(), last: prior }
   return (action: Action, now = 0) => {
@@ -17,9 +17,14 @@ function model() {
 }
 
 describe('seated support with no exercise plan', () => {
-  it('starts with a seated check and stops the mirror when leaving it', () => {
+  it('offers the mirror after choosing one exercise and stops it on leaving', () => {
     const go = model()
-    const entry = go('practice')
+    const activities = go('practice')
+    expect(activities).toMatchObject({ phase: 'activities', camera: false })
+    expect(cueFor(activities)).toBe('activitiesIntro')
+    expect(go('camera')).toBe(activities)
+    const entry = go('single')
+    expect(entry.phase).toBe('welcome')
     expect(modeFor(entry.phase)).toBe('practice')
     expect(cueFor(entry)).toBe('vorIntro')
     expect(entry.camera).toBe(false)
@@ -34,6 +39,7 @@ describe('seated support with no exercise plan', () => {
   it.each(patterns)('gives advice for %s without starting an assessment or retaining the answer', pattern => {
     const go = model()
     go('practice')
+    go('single')
     go('supported')
     const response = go(pattern)
     expect(response.phase).toBe('advice')
@@ -58,6 +64,7 @@ describe('seated support with no exercise plan', () => {
     for (const pause of ['hidden', 'pause'] as const) {
       const go = model()
       go('practice')
+      go('single')
       go('supported')
       go('watch', 3000)
       const held = go(pause, 6000)
@@ -70,6 +77,7 @@ describe('seated support with no exercise plan', () => {
   it('only advances the illustration, never the viewer, on any number of timer events', () => {
     const go = model()
     go('practice')
+    go('single')
     go('supported')
     expect(cueFor(go('watch', 5000))).toBe('watchTurn')
     go('pause', 5100)
@@ -92,7 +100,7 @@ describe('seated support with no exercise plan', () => {
 
   it('clears the direction and preview on back and requires a new choice', () => {
     const go = model()
-    for (const e of ['practice','supported','watch','taught','clear','vertical','camera'] as const) go(e)
+    for (const e of ['practice','single','supported','watch','taught','clear','vertical','camera'] as const) go(e)
     const back = go('coachBack')
     expect(back).toMatchObject({phase: 'target', camera: false})
     expect(back.axis).toBeUndefined()
@@ -103,7 +111,7 @@ describe('seated support with no exercise plan', () => {
   })
 
   it('keeps an interrupted help screen quiet regardless of the preceding step', () => {
-    const steps = ['practice','supported','gettingUp','watch','nextExample','taught','clear'] as const
+    const steps = ['practice','single','supported','gettingUp','watch','nextExample','taught','clear'] as const
     for (let size = 1; size <= steps.length; size++) {
       const go = model()
       for (const step of steps.slice(0, size)) go(step)
@@ -122,7 +130,7 @@ describe('movement coaching after confirmation', () => {
     const second = axis === 'horizontal' ? 'otherTurn' : 'otherNod'
     function start(camera: boolean) {
       const go = model()
-      for (const e of ['practice','supported','watch','taught','clear',axis] as const) go(e)
+      for (const e of ['practice','single','supported','watch','taught','clear',axis] as const) go(e)
       if (camera) {
         go('camera')
         go({type:'tracking', status:'live'})

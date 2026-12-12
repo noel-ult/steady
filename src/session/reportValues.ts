@@ -1,7 +1,8 @@
 import { MotionStats, type MotionStatsSnapshot } from '../vision/motionStats'
 import { sampleTrace } from '../vision/sampleTrace'
 import { STILL_SPAN_DEG } from '../vision/angles'
-import type { MovementReport } from './movementReport'
+import { isShiftRound, routineCounts, type MovementReport } from './movementReport'
+import { skillInfo } from './routine'
 import type { ShiftObservation, ShiftObservations } from './shiftObservations'
 import type { ExampleResult } from './trackedExample'
 
@@ -58,7 +59,7 @@ export function reportCsv({ practice, example, stats, focusMs }: ReportData) {
   // photo, answer, identifying string, frame timestamp or raw motion trace.
   const source = practice?.source ?? 'simulated'
   const dual = !!example || practice?.twoTargets
-  const activity = dual ? 'two_targets' : !practice ? 'sample' : 'one_target_' + practice.axis
+  const singleActivity = dual ? 'two_targets' : !practice ? 'sample' : 'one_target_' + practice.axis
   const columns = [
     'source', 'activity', 'period', 'focus_s', 'observed_s', 'unobserved_s', 'samples',
     ...axes.flatMap(axis => [axis + '_span_deg', axis + '_mean_deg_s']),
@@ -73,26 +74,34 @@ export function reportCsv({ practice, example, stats, focusMs }: ReportData) {
     return [observation.state === 'notPrompted' ? 'not_prompted' : 'not_seen', '']
   }
   function row(period: string, focus: number, data: MotionStatsSnapshot,
-    line: { source: string, cycles?: number, cues?: number, rests?: number, poseBreaks?: number, observations?: ShiftObservations }) {
-    const { source, cycles, cues, rests, poseBreaks, observations } = line
-    const count = data.observedMs > 0 ? cycles : undefined
+    line: { source: string, activity: string, returns?: number, shifts?: number, cues?: number, rests?: number,
+      poseBreaks?: number, observations?: ShiftObservations }) {
+    const { source, activity, returns, shifts, cues, rests, poseBreaks, observations } = line
     return [
       source, activity, period, value(focus / 1000), value(data.observedMs / 1000),
       value(Math.max(0, focus - data.observedMs) / 1000), data.samples,
       ...axes.flatMap(axis => [value(data[axis]?.span), value(data[axis]?.meanSpeed)]),
       value(data.meanSpeed), value(data.peakSpeed), value(data.mean3dSpeed), value(data.meanSpread),
-      dual ? '' : count, dual ? count : '', cues, rests,
+      data.observedMs ? returns : '', data.observedMs ? shifts : '', cues, rests,
       period === 'total' ? practice?.pauses : '', period === 'total' ? practice?.losses : '',
       poseBreaks, ...prompt(data.observedMs ? observations?.sun : undefined),
       ...prompt(data.observedMs ? observations?.leaf : undefined),
     ].join(',')
   }
-  const rows = practice?.rounds.map(r => row('round_' + (r.index + 1), r.focusMs, r.stats, {
-    source: r.source, cycles: r.cycles, cues: r.slowerCueCount, rests: Number(r.earlyRest),
-    poseBreaks: r.poseBreaks, observations: r.observations,
-  })) ?? []
+  const rows = practice?.rounds.map(r => {
+    const skill = r.skill && skillInfo[r.skill]
+    const twoTargets = isShiftRound(practice, r)
+    return row('round_' + (r.index + 1), r.focusMs, r.stats, {
+      source: r.source,
+      activity: skill ? (twoTargets ? 'two_targets_' : 'one_target_') + skill.axis : singleActivity,
+      ...(twoTargets ? { shifts: r.cycles } : { returns: r.cycles }),
+      cues: r.slowerCueCount, rests: Number(r.earlyRest), poseBreaks: r.poseBreaks, observations: r.observations,
+    })
+  }) ?? []
+  const cycles = example?.shifts ?? practice?.summary.cycles
+  const counts = practice?.routine ? routineCounts(practice) : dual ? { shifts: cycles } : { returns: cycles }
   return [columns.join(','), row('total', focusMs, stats, {
-    source, cycles: example?.shifts ?? practice?.summary.cycles,
+    source, activity: practice?.routine ? 'guided_routine' : singleActivity, ...counts,
     cues: practice?.summary.slowerCueCount, rests: practice?.earlyRests,
     poseBreaks: practice?.poseBreaks, observations: example?.observations,
   }), ...rows, ''].join('\r\n')

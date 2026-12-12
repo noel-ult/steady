@@ -1,7 +1,15 @@
 import type { ShiftStage } from '../vision/shiftDetector'
+import type { MovementAxis } from '../vision/movement'
 import { BLOCK_MS, FOCUS_MS } from './clock'
 
 export type ShiftCue = 'sunEyes' | 'sunHead' | 'leafEyes' | 'leafHead'
+// Keep the detector's eyes/head phases independent of the words on screen.
+// Text and narration use the same axis-specific instruction.
+export function shiftInstruction(cue: ShiftCue | 'restHead', axis?: MovementAxis) {
+  if (axis === 'vertical' && cue === 'sunHead') return 'sunHigh'
+  if (axis === 'vertical' && cue === 'leafHead') return 'leafLow'
+  return cue
+}
 export const shiftHoldMs = { sunEyes: 4000, sunHead: 5000, leafEyes: 4000, leafHead: 5000 }
 export interface ShiftGuide {
   cue: ShiftCue | 'restHead'

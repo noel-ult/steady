@@ -36,6 +36,7 @@ async function openWelcome(page: Page, language = 'en') {
   await page.goto('/')
   if (language === 'ml') await page.locator('.language').click()
   await page.locator('.mode-card.practice').press('Enter')
+  await page.locator('.single-guide').press('Enter')
   await expect(page.locator('.coach-welcome .live-start')).toBeVisible()
 }
 
@@ -116,6 +117,7 @@ for (const language of ['en', 'ml']) {
     expect(log).not.toMatch(/blur|clarity|clear|comfortable|answer|symptom|axis|movement|yaw|pitch|mesh|landmark/i)
     // The next practice must start with a fresh count.
     await page.locator('.mode-card.practice').press('Enter')
+    await page.locator('.single-guide').press('Enter')
     await watch(page)
     await prepare(page)
     await page.locator('.prepare .action.primary').press('Enter')

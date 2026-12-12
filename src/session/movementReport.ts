@@ -3,13 +3,15 @@ import { MAX_FRAME_GAP_MS, PoseFilter, poseJump, type MotionSample } from '../vi
 import { emptyObservations, observeCue, type ShiftObservations } from './shiftObservations'
 import { MotionStats, type MotionStatsSnapshot } from '../vision/motionStats'
 import type { MovementAxis } from '../vision/movement'
-import { BLOCK_MS, FOCUS_MS, PRACTICE_MS } from './clock'
+import { BLOCK_MS, FOCUS_MS } from './clock'
 import type { Session } from './machine'
+import { practiceDuration, skillInfo, type Skill } from './routine'
 
 export type ReportSource = 'camera' | 'timer' | 'mixed'
 
 export interface MovementRound {
   index: number
+  skill?: Skill
   focusMs: number
   source: ReportSource
   observations?: ShiftObservations
@@ -21,8 +23,10 @@ export interface MovementRound {
 }
 
 export interface MovementReport {
+  // These describe the exercise at Start. A routine can switch each round.
   axis: MovementAxis
   twoTargets: boolean
+  routine?: true
   summary: SessionSummary
   focusMs: number
   pauses: number
@@ -33,6 +37,22 @@ export interface MovementReport {
   poseBreaks: number
   stats: MotionStatsSnapshot
   rounds: MovementRound[]
+}
+
+export function isShiftRound(practice: MovementReport, round: MovementRound) {
+  return round.skill ? skillInfo[round.skill].twoTargets : practice.twoTargets
+}
+
+// The reducer's cumulative counter spans different kinds of movement in a
+// routine. Only a measured interval can contribute a count, including zero.
+export function routineCounts(practice: MovementReport) {
+  const counts: { returns?: number, shifts?: number } = {}
+  for (const round of practice.rounds) {
+    if (round.source === 'timer' || round.stats.observedMs <= 0) continue
+    const key = isShiftRound(practice, round) ? 'shifts' : 'returns'
+    counts[key] = (counts[key] ?? 0) + round.cycles
+  }
+  return counts
 }
 
 // Use the reducer's elapsed clock. It already excludes pauses and waiting
@@ -51,7 +71,7 @@ class Round {
   private restFrom?: number
   private excludedMs = 0
 
-  constructor(readonly index: number) {
+  constructor(readonly index: number, readonly skill?: Skill) {
     this.start = index * BLOCK_MS
     this.end = this.start + FOCUS_MS
   }
@@ -85,7 +105,7 @@ class Round {
   snapshot(elapsedMs: number): MovementRound {
     const until = Math.min(this.end, this.restFrom ?? this.end, elapsedMs)
     return {
-      index: this.index,
+      index: this.index, skill: this.skill,
       source: this.camera ? this.timer ? 'mixed' : 'camera' : 'timer',
       observations: this.observations, poseBreaks: this.poseBreaks,
       focusMs: Math.max(0, until - this.start - this.excludedMs),
@@ -137,10 +157,14 @@ export class MovementRecorder {
     // created only after a deliberate continuation returns to focus.
     let round = this.rounds.at(-1)
     const index = Math.floor(s.elapsedMs / BLOCK_MS)
-    if (focus && (!round || index > round.index) && index >= 0 && index < PRACTICE_MS / BLOCK_MS) {
+    const inPlan = index >= (round?.index ?? 0) && s.elapsedMs < practiceDuration(s.routine)
+    if (focus && !inPlan) return this.interrupt()
+    if (focus && (!round || index > round.index)) {
       this.interrupt()
       this.live = false
-      round = new Round(index)
+      // Keep only exercises actually reached. A later stop or Help exit
+      // must not add unstarted skills to the report.
+      round = new Round(index, s.routine?.[index])
       this.rounds.push(round)
     }
     if (!round) return
@@ -209,6 +233,7 @@ export class MovementRecorder {
     const timed = rounds.some(r => r.source !== 'camera')
     return {
       summary, axis: this.axis, twoTargets: this.twoTargets, cameraUsed,
+      routine: rounds[0]?.skill ? true : undefined,
       source: cameraUsed ? timed ? 'mixed' : 'camera' : 'timer',
       poseBreaks: rounds.reduce((n, r) => n + r.poseBreaks, 0),
       focusMs: rounds.reduce((sum, round) => sum + round.focusMs, 0),

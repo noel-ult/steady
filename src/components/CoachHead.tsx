@@ -37,13 +37,15 @@ export function CoachHead({ pose, illustration, fixedGaze = false, compact = fal
       last = now
       const current = read()
       if (current.yaw === previous?.yaw && current.pitch === previous.pitch &&
-          current.gazeYaw === previous.gazeYaw) return
+          current.gazeYaw === previous.gazeYaw && current.gazePitch === previous.gazePitch) return
       render(current)
       previous = current
       root.dataset.yaw = String(current.yaw)
       root.dataset.pitch = String(current.pitch)
       if (current.gazeYaw !== undefined) root.dataset.gazeYaw = String(current.gazeYaw)
       else delete root.dataset.gazeYaw
+      if (current.gazePitch !== undefined) root.dataset.gazePitch = String(current.gazePitch)
+      else delete root.dataset.gazePitch
     }
 
     // SVG crops the local contact sheet without needing any canvas permission.

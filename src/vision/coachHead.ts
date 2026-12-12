@@ -1,7 +1,7 @@
 // The renderer and the fallback generator use the same local, pinned CC0 mesh.
-// Yaw and optional illustrated gaze are absolute angles in degrees, positive
-// towards the viewer's right. A camera pose never estimates the user's gaze.
-export type HeadPose = { yaw: number, pitch: number, gazeYaw?: number }
+// Illustrated angles are absolute degrees, positive towards screen-right
+// for yaw and down for pitch. A camera pose never estimates the user's gaze.
+export type HeadPose = { yaw: number, pitch: number, gazeYaw?: number, gazePitch?: number }
 export const neutral: HeadPose = { yaw: 0, pitch: 0 }
 
 // Keep a whole bust in frame. These bounds affect the picture only.
@@ -9,9 +9,10 @@ function angle(value: number, limit: number) {
   return Number.isFinite(value) ? Math.round(Math.min(limit, Math.max(-limit, value)) * 10) / 10 : 0
 }
 
-export function displayPose({ yaw, pitch, gazeYaw }: HeadPose): HeadPose {
+export function displayPose({ yaw, pitch, gazeYaw, gazePitch }: HeadPose): HeadPose {
   const pose: HeadPose = { yaw: angle(yaw, 30), pitch: angle(pitch, 20) }
   if (gazeYaw !== undefined) pose.gazeYaw = angle(gazeYaw, 30)
+  if (gazePitch !== undefined) pose.gazePitch = angle(gazePitch, 20)
   return pose
 }
 
@@ -151,7 +152,10 @@ export async function createBust(gl: WebGL2RenderingContext, model: ArrayBuffer)
     // irises towards the target. At matching head and gaze angles the eyes
     // are centred in their sockets, as they are in a plain mirror pose.
     const gazeYaw = fixedGaze ? 0 : pose.gazeYaw ?? pose.yaw
-    gl.uniform2f(eyes, (pose.yaw - gazeYaw) * radians, fixedGaze ? pose.pitch * radians : 0)
+    // Moving between opposite vertical targets can double the offset.
+    // Limit that texture shift to keep the iris inside the painted eyelid.
+    const eyePitch = fixedGaze ? pose.pitch : angle(pose.pitch - (pose.gazePitch ?? pose.pitch), 8)
+    gl.uniform2f(eyes, (pose.yaw - gazeYaw) * radians, eyePitch * radians)
     gl.uniform2f(rotation, pose.yaw * radians, pose.pitch * radians)
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0)
   }

@@ -9,6 +9,7 @@ import { MovementReport } from './screens/MovementReport'
 import { TrackingExample } from './screens/TrackingExample'
 import type { ExampleResult } from './session/trackedExample'
 import { modeFor } from './session/machine'
+import { routineCounts } from './session/movementReport'
 import { useSession } from './session/useSession'
 import { useGuidance } from './accessibility/useGuidance'
 import { strings } from './accessibility/translations'
@@ -34,6 +35,7 @@ export function App() {
   const { locale, voiceEnabled, sound, repeat } = guidance
   const t = strings[locale]
   const mode = modeFor(session.phase)
+  const totals = report?.routine && report.stats.observedMs > 0 ? routineCounts(report) : undefined
   const [contact, setContact] = useState(readContact)
   const volatileContact = useRef(false)
   useEffect(() => {
@@ -154,6 +156,7 @@ export function App() {
             back={() => setDetail(undefined)} unwell={() => send({ type: 'unwell' })} />}
           {!detailOpen && mode === 'home' && <Home t={t} choose={type => send({ type })} />}
           {!detailOpen && mode === 'practice' && <Practice t={t} familyOpen={familyOpen} history={history} reducedMotion={reducedMotion}
+            totals={session.phase === 'done' ? totals : undefined}
             measured={session.phase === 'done' ? !!report?.stats.observedMs : roundMeasured}
             openReport={report && session.phase === 'done' ? () => setDetail({ type: 'report', from: 'done' }) : undefined}
             session={session} send={send} repeat={sound ? repeat : undefined} />}
@@ -161,7 +164,7 @@ export function App() {
           {mode === 'unwell' && <Unwell t={t} contact={contact} home={() => send({ type: 'home' })} speak={sound ? repeat : undefined} quiet={guidance.quiet} />}
         </main>
         {familyOpen && <FamilyView t={t} session={session} history={history} close={() => setShowFamily(false)} unwell={() => send({ type: 'unwell' })}
-          openReport={() => setDetail({ type: 'report', from: 'home' })} measuredMs={report?.stats.observedMs}
+          openReport={() => setDetail({ type: 'report', from: 'home' })} measuredMs={report?.stats.observedMs} totals={totals}
           openExample={() => {
             guidance.stopVoice()
             setDetail({ type: 'examplePlayer', from: 'home' })

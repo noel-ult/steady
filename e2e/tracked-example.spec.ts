@@ -87,7 +87,7 @@ test('a failed model can retry or open sample data without replacing a real time
   await page.clock.install()
   await page.goto('/')
   await page.locator('.sound').press('Enter')
-  for (const selector of ['.mode-card.practice', '.taught-exercise', '.target-clear',
+  for (const selector of ['.mode-card.practice', '.single-guide', '.taught-exercise', '.target-clear',
     '.movement-option:first-child', '.prepare .primary']) await page.locator(selector).press('Enter')
   await page.clock.fastForward(4500)
   await page.locator('.blur-rest').press('Enter')

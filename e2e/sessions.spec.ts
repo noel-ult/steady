@@ -271,28 +271,34 @@ test('sample telemetry shows both pacing decisions and never records a real sess
   await expect(panel.getByRole('switch', { name: 'Demo coaching' })).not.toBeChecked()
 })
 
-for (const choice of ['Guided head and eye exercise', 'target confirmation', 'Medicine', 'Walk around']) {
+for (const [choice, destination] of [
+  ['Seated exercises', '.activity-menu'],
+  ['Repeat one exercise', '.coach-welcome'],
+  ['target confirmation', '.prepare'],
+  ['Medicine', '.seated-review'],
+  ['Walk around', '.seated-review'],
+] as const) {
   test('repeating a tap on ' + choice + ' cannot enable the camera or answer a check-in', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.locator('.sound').click()
-    const target = choice === 'target confirmation'
-    const welcome = choice === 'Guided head and eye exercise'
-    if (target) {
+    if (destination === '.prepare' || destination === '.coach-welcome') {
       await page.locator('.mode-card.practice').press('Enter')
-      await reachTargetCheck(page)
-    } else if (!welcome) await page.locator('.mode-card.standing').press('Enter')
+      if (destination === '.prepare') await reachTargetCheck(page)
+    } else if (destination === '.seated-review') await page.locator('.mode-card.standing').press('Enter')
     // At this size the new camera or confirmation button can appear under the
     // finger. Send two real clicks to one point, even after React replaces the card.
-    const button = target ? page.locator('.target-clear') : page.getByRole('button', { name: choice })
+    const button = destination === '.prepare' ? page.locator('.target-clear') : page.getByRole('button', { name: choice })
+    await button.scrollIntoViewIfNeeded()
     const box = (await button.boundingBox())!
     const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await tap()
-    const review = page.locator(target ? '.prepare' : welcome ? '.coach-welcome' : '.seated-review')
+    const review = page.locator(destination)
     await expect(review).toBeVisible()
     await page.clock.fastForward(120)
     await tap()
     await expect(review).toBeVisible()
-    await expect(review.getByRole('switch')).not.toBeChecked()
+    if (destination === '.activity-menu') await expect(review.getByRole('switch')).toHaveCount(0)
+    else await expect(review.getByRole('switch')).not.toBeChecked()
     await expect(page.getByRole('timer')).toHaveCount(0)
     // Keyboard and assistive activation must still reach Help immediately.
     await review.locator('.help-button').press('Enter')

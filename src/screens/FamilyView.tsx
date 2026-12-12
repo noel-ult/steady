@@ -17,6 +17,7 @@ import { createPacer, DEMO_THRESHOLD, SLOWER_DISPLAY_MS } from '../session/pacin
 import { slowerVisible, type Session } from '../session/machine'
 import { clockText } from '../session/clock'
 import type { SessionSummary } from '../types'
+import type { routineCounts } from '../session/movementReport'
 
 interface Props {
   t: Copy
@@ -31,6 +32,7 @@ interface Props {
   journal: Journal
   clearLog: () => void
   measuredMs?: number
+  totals?: ReturnType<typeof routineCounts>
   openReport: () => void
   openExample: () => void
   contact: Contact | null
@@ -41,7 +43,7 @@ interface Props {
   toggleVoice: () => void
 }
 
-function SessionReport({ t, last, measuredMs }: { t: Copy, last?: SessionSummary, measuredMs?: number }) {
+function SessionReport({ t, last, measuredMs, totals }: Pick<Props, 't' | 'measuredMs' | 'totals'> & { last?: SessionSummary }) {
   return (
     <section>
       <h3>{t.lastSession}</h3>
@@ -53,6 +55,8 @@ function SessionReport({ t, last, measuredMs }: { t: Copy, last?: SessionSummary
         {last.mode === 'practice' && <>
           {last.cycles !== undefined && <div><dt>{last.shifts ? t.shiftsSeen : t.turnsSeen}</dt>
             <dd>{measuredMs ? last.cycles : '—'}</dd></div>}
+          {totals?.returns !== undefined && <div><dt>{t.turnsSeen}</dt><dd>{totals.returns}</dd></div>}
+          {totals?.shifts !== undefined && <div><dt>{t.shiftsSeen}</dt><dd>{totals.shifts}</dd></div>}
           <div><dt>{t.slowerCount}</dt><dd>{last.slowerCueCount}</dd></div>
           <div><dt>{t.coverage}</dt><dd>{coveragePercent(last.activeSeconds, last.trackedSeconds)}%</dd></div>
         </>}
@@ -221,7 +225,7 @@ export function FamilyView(props: Props) {
       </section>
       <Telemetry key={session.phase === 'home' ? 'demo' : 'practice'} {...props} />
       <PracticeLog t={t} home={session.phase === 'home'} hasReport={props.measuredMs !== undefined} log={props.journal} logFailed={props.logFailed} clearLog={props.clearLog} />
-      <SessionReport t={t} last={session.last} measuredMs={props.measuredMs} />
+      <SessionReport t={t} last={session.last} measuredMs={props.measuredMs} totals={props.totals} />
       <section>
         <Switch label={t.coaching} checked={session.coaching} onToggle={props.toggleCoaching} describedBy="demo-note" />
         <p className="panel-note" id="demo-note">{t.demoNote}</p>

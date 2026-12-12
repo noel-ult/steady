@@ -6,7 +6,7 @@ import type { TurnReading } from '../src/vision/turnDetector'
 
 function setup(camera = true) {
   let state = initialSession()
-  function send(action: Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage'> | Intent, now = 0) {
+  function send(action: Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage' | 'selectSkill'> | Intent, now = 0) {
     const event = typeof action === 'string' ? { type: action } : action
     state = reduceSession(state, { ...event, now })
     return state
@@ -15,6 +15,7 @@ function setup(camera = true) {
     return send({ type: 'movement', stage, moving: stage === 'away', cycles, pairs }, now)
   }
   send('practice')
+  send('single')
   send('taught')
   send('clear')
   send('horizontal')
@@ -27,7 +28,8 @@ function setup(camera = true) {
 }
 
 it('requires deliberate training confirmation and a separate readiness check even with live preview', () => {
-  let s = reduceSession(initialSession(), { type: 'practice', now: 0 })
+  const activities = reduceSession(initialSession(), { type: 'practice', now: 0 })
+  let s = reduceSession(activities, { type: 'single', now: 0 })
   s = reduceSession(s, { type: 'camera', now: 100 })
   s = reduceSession(s, { type: 'tracking', status: 'live', now: 250 })
   for (const type of ['clear', 'start', 'horizontal', 'tick'] as const) {
@@ -154,7 +156,7 @@ it('speaks no late timed direction when resuming just before rest', () => {
 
 it('distinguishes a camera denial before Start from a camera loss during a round', () => {
   let state = initialSession()
-  for (const type of ['practice', 'taught', 'clear', 'vertical', 'camera'] as const) {
+  for (const type of ['practice', 'single', 'taught', 'clear', 'vertical', 'camera'] as const) {
     state = reduceSession(state, { type, now: 0 })
   }
   state = reduceSession(state, { type: 'tracking', status: 'timed', issue: 'denied', now: 500 })

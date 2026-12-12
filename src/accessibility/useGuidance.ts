@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { loadPreference, remember } from '../family/contact'
 import { slowerVisible, type Intent, type Session } from '../session/machine'
-import { createAudio, isShiftCue, MAX_SHIFT_DELAY_MS, REPEAT_GUARD_MS, type Cue, type Locale } from './audio'
+import {
+  createAudio, isShiftCue, MAX_CAMERA_TURN_DELAY_MS, MAX_SHIFT_DELAY_MS, MAX_TIMED_TURN_DELAY_MS,
+  REPEAT_GUARD_MS, startWindowMs, type Cue, type Locale,
+} from './audio'
 import { createCommands, supportsLocalVoice, type Command } from './commands'
 import type { Phase } from '../types'
 import { BLOCK_MS, FOCUS_MS, FOLLOW_UP_PRIVACY_MS, PRACTICE_MS } from '../session/clock'
+import { stepTime } from '../session/seated'
+import { shiftInstruction } from '../session/shiftGuide'
 
 const cueByPhase: Record<Phase, Cue> = {
+  activities: 'activitiesIntro', selectRoutine: 'pickSkills', nextSkill: 'newLetter',
+  seatedIntro: 'seatedIntro', seatedMove: 'toesCue', seatedCheck: 'seatedReview', seatedDone: 'seatedEnd',
   welcome: 'vorIntro', pattern: 'pattern', advice: 'unsure', example: 'watchTurn', target: 'targetCheck', planFirst: 'planFirst',
   home: 'home', prepare: 'guide', focus: 'focus', rest: 'rest', clarity: 'clarity',
   choose: 'standPurpose', seated: 'seated', buffer: 'choose', settle: 'settle', check: 'steady',
@@ -16,13 +23,18 @@ const cueByPhase: Record<Phase, Cue> = {
 
 export function cueFor(s: Session): Cue {
   if (slowerVisible(s)) return 'slower'
+  if (s.phase === 'seatedMove' && s.seatedStep) return `${s.seatedStep.movement}Cue`
+  if (s.phase === 'nextSkill') return s.twoTargets ? 'newPictures' : 'newLetter'
+  if (s.routine && s.phase === 'prepare') return 'setReady'
+  if (s.routine && s.phase === 'clarity') return s.twoTargets ? 'shiftReview' : 'clarity'
+  if (s.tourIndex !== undefined && s.lesson === 'watchEnd') return 'watchEnd'
   if (s.twoTargets && !s.demo) {
     switch (s.phase) {
       case 'welcome': return 'shiftIntro'
-      case 'example': return s.lesson === 'watchEnd' ? 'watchEnd' : 'shiftExample'
+      case 'example': return s.lesson === 'watchEnd' ? 'watchEnd' : s.axis === 'vertical' ? 'highLowExample' : 'shiftExample'
       case 'target': return 'shiftCheck'
       case 'prepare': return 'shiftGuide'
-      case 'focus': return s.paused ? 'restHead' : s.shift?.cue ?? 'restHead'
+      case 'focus': return s.paused ? 'restHead' : shiftInstruction(s.shift?.cue ?? 'restHead', s.axis)
       case 'clarity': return s.camera && s.elapsedMs < PRACTICE_MS ? 'shiftCameraReview' : 'shiftReview'
       case 'done': return s.last?.outcome === 'stopped' ? 'shiftStop' : 'complete'
     }
@@ -51,16 +63,34 @@ export function canStartCue(s: Session, cue: Cue, now: number) {
     const age = elapsed - s.shift.since
     return age >= 0 && age <= MAX_SHIFT_DELAY_MS && FOCUS_MS - elapsed % BLOCK_MS >= 3_450
   }
+  const windowMs = startWindowMs(cue)
+  if (windowMs !== undefined) {
+    if (cueFor(s) !== cue) return false
+    if (s.phase === 'seatedMove' && s.seatedStep) return stepTime(s.seatedStep, now) < windowMs
+    if (s.phase === 'example') return s.lessonStart !== undefined && now >= s.lessonStart && now - s.lessonStart < windowMs
+    // A single-target direction also depends on the observed response and
+    // the time remaining before rest. Check both again at playback.
+    if (s.phase !== 'focus' || s.demo || s.twoTargets) return false
+  }
   if (s.phase !== 'focus' || s.demo || cue === 'restHead' || cue === 'slower') return true
   const elapsed = Math.max(s.elapsedMs, now - (s.originMs ?? now))
   const inBlock = elapsed - Math.floor(s.elapsedMs / BLOCK_MS) * BLOCK_MS
   if (s.turn && cue === s.turn.cue) {
-    if (s.turn.responded || elapsed - s.turn.since > 1_500) return false
+    if (s.turn.responded || elapsed - s.turn.since > MAX_CAMERA_TURN_DELAY_MS) return false
     if (cue === 'returnCentre') return FOCUS_MS - inBlock >= 2_900
     if (cue === 'findCentre') return FOCUS_MS - inBlock >= 3_000
   }
-  if (cue === 'coachTurn' || cue === 'coachNod') return inBlock <= 2_500
+  if (cue === 'coachTurn' || cue === 'coachNod') return inBlock <= MAX_TIMED_TURN_DELAY_MS
   return FOCUS_MS - inBlock >= 7_500
+}
+
+// "Done" exits terminal screens only. Personal check-ins keep their own
+// distinct controls, including the separate report after standing.
+export function voiceAction(phase: Phase, type: Command) {
+  if (type === 'stop') return 'home'
+  if (type === 'reportedOkay' && (phase === 'planFirst' || phase === 'advice' || phase === 'done' || phase === 'seatedDone'))
+    return 'home'
+  return type
 }
 
 export function useGuidance(session: Session, send: (intent: Intent) => void, reportOpen = false) {
@@ -84,12 +114,12 @@ export function useGuidance(session: Session, send: (intent: Intent) => void, re
 
   const fromVoice = useEffectEvent((type: Command) => {
     if (session.phase === 'unwell' || document.hidden || (reportOpen && type !== 'unwell' && type !== 'stop')) return
-    const done = type === 'reportedOkay' && (session.phase === 'planFirst' || session.phase === 'advice' || session.phase === 'done')
-    if (type === 'unwell' || type === 'stop' || done) stopVoice()
+    const action = voiceAction(session.phase, type)
+    if (action === 'unwell' || action === 'home') stopVoice()
     // A spoken answer or resume cannot restart a released camera.
     if (session.camera && ((type === 'clear' && session.phase === 'clarity') ||
         (type === 'resume' && session.paused))) send({ type: 'cameraOff' })
-    send({ type: type === 'stop' || done ? 'home' : type })
+    send({ type: action })
   })
 
   const promptIsCurrent = useEffectEvent((request: Cue) => canStartCue(session, request, performance.now()))

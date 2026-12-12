@@ -1,4 +1,5 @@
 import { DISCONTINUITY_DEG, MAX_FRAME_GAP_MS, poseJump, STILL_SPAN_DEG, wrap, type MotionSample } from './angles'
+import type { MovementAxis } from './movement'
 
 export type ShiftStage = 'settling' | 'ready' | 'moving' | 'seen'
 
@@ -8,7 +9,7 @@ const START_MS = 500
 const END_MS = 400
 const MIN_FRAMES = 4
 const SHIFT_DEG = 4
-const PITCH_DRIFT_DEG = 4
+const CROSS_AXIS_DEG = 4
 
 interface QuietWindow {
   since: number
@@ -29,6 +30,8 @@ export class ShiftDetector {
   private start?: { yaw: number, pitch: number }
   private side = 0
   private change?: number
+
+  constructor(private readonly axis: MovementAxis = 'horizontal') {}
 
   // Only the two settled window centres contribute, never a peak along the way.
   get displacementDeg() { return this.change }
@@ -61,8 +64,10 @@ export class ShiftDetector {
 
     // Keep both estimates on the same continuous arc through ±180°.
     const yaw = previous ? previous.yaw + wrap(smoothedYawDeg - previous.yaw) : smoothedYawDeg
-    const raw = yaw + wrap(yawDeg - yaw)
-    if (previous && (Math.abs(yaw - previous.yaw) > DISCONTINUITY_DEG || poseJump(previous.sample, sample))) {
+    const rawYaw = yaw + wrap(yawDeg - yaw)
+    if (previous && (Math.abs(yaw - previous.yaw) > DISCONTINUITY_DEG ||
+        Math.abs(smoothedPitchDeg - previous.sample.smoothedPitchDeg) > DISCONTINUITY_DEG ||
+        poseJump(previous.sample, sample))) {
       this.interrupt()
       return 'settling'
     }
@@ -73,15 +78,18 @@ export class ShiftDetector {
       // settled pose. No part of that turn can earn a head shift.
       if (this.side) this.quiet = undefined
       this.side = 0
-      this.start = this.settle(sample, raw, yaw, START_MS)
+      this.start = this.settle(sample, rawYaw, yaw, START_MS)
       this.stage = this.start ? 'ready' : 'settling'
     } else if (this.start) {
-      const x = raw - this.start.yaw, dx = yaw - this.start.yaw
-      const cross = Math.max(Math.abs(pitchDeg - this.start.pitch), Math.abs(smoothedPitchDeg - this.start.pitch))
-      const side = Math.sign(x)
-      if (cross > PITCH_DRIFT_DEG || this.side * x <= -SHIFT_DEG || this.side * dx <= -SHIFT_DEG) {
+      const vertical = this.axis === 'vertical'
+      const x = rawYaw - this.start.yaw, dx = yaw - this.start.yaw
+      const y = pitchDeg - this.start.pitch, dy = smoothedPitchDeg - this.start.pitch
+      const raw = vertical ? y : x, filtered = vertical ? dy : dx
+      const cross = vertical ? Math.max(Math.abs(x), Math.abs(dx)) : Math.max(Math.abs(y), Math.abs(dy))
+      const side = Math.sign(raw)
+      if (cross > CROSS_AXIS_DEG || this.side * raw <= -SHIFT_DEG || this.side * filtered <= -SHIFT_DEG) {
         this.interrupt()
-      } else if (Math.abs(x) < SHIFT_DEG || side * dx < SHIFT_DEG) {
+      } else if (Math.abs(raw) < SHIFT_DEG || side * filtered < SHIFT_DEG) {
         // A spike, filter lag or brief excursion back to the start cannot
         // contribute to a later endpoint.
         this.quiet = undefined
@@ -91,9 +99,9 @@ export class ShiftDetector {
         if (this.side === 0) this.quiet = undefined
         this.stage = this.side === side ? 'moving' : 'ready'
         this.side = side
-        const end = this.settle(sample, raw, yaw, END_MS)
+        const end = this.settle(sample, rawYaw, yaw, END_MS)
         if (end) {
-          this.change = Math.abs(wrap(end.yaw - this.start.yaw))
+          this.change = Math.abs(vertical ? end.pitch - this.start.pitch : wrap(end.yaw - this.start.yaw))
           this.stage = 'seen'
         }
       }

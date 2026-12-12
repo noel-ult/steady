@@ -1,20 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { BLOCK_MS, FOCUS_MS } from '../src/session/clock'
 import { initialSession, reduceSession, type Intent } from '../src/session/machine'
-import { MovementRecorder } from '../src/session/movementReport'
+import { MovementRecorder, routineCounts } from '../src/session/movementReport'
+import { skillInfo, skills, type Skill } from '../src/session/routine'
 import { MotionTracker, type MotionSample } from '../src/vision/angles'
 
 const origin = 25_000
 const live = { type: 'tracking', status: 'live' } as const
 const lost = { type: 'tracking', status: 'lost' } as const
 const ready = { type: 'movement', moving: false, cycles: 0, stage: 'ready' } as const
-type Action = Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage'> | Intent
+type Action = Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage' | 'selectSkill'> | Intent
 
 // Use the same action clock as the session hook. Only the detector's inputs
 // are scripted. The reducer owns the real boundaries, totals and outcome.
-function practice(kind: 'horizontal' | 'vertical' | 'twoTargets' = 'horizontal', camera = true) {
+function practice(kind: 'horizontal' | 'vertical' | 'twoTargets' | readonly Skill[] = 'horizontal', camera = true) {
   let state = initialSession()
-  const recorder = new MovementRecorder(kind === 'vertical' ? kind : 'horizontal', kind === 'twoTargets')
+  const first = typeof kind === 'string' ? undefined : skillInfo[kind[0]]
+  const recorder = new MovementRecorder(first?.axis ?? (kind === 'vertical' ? kind : 'horizontal'),
+    first?.twoTargets ?? kind === 'twoTargets')
 
   function send(action: Action, ms = 0) {
     const intent = typeof action === 'string' ? { type: action } : action
@@ -23,9 +26,9 @@ function practice(kind: 'horizontal' | 'vertical' | 'twoTargets' = 'horizontal',
     if (!state.last) recorder.sync(state)
     return state
   }
-  function frame(ms: number, yaw = 0, speed = 0) {
+  function frame(ms: number, yaw = 0, speed = 0, pitch = 0) {
     const sample: MotionSample = {
-      timestampMs: origin + ms, yawDeg: yaw, smoothedYawDeg: yaw, pitchDeg: 0, smoothedPitchDeg: 0,
+      timestampMs: origin + ms, yawDeg: yaw, smoothedYawDeg: yaw, pitchDeg: pitch, smoothedPitchDeg: pitch,
       faceCenterX: .412, faceCenterY: .514, filteredSpeedDps: speed, totalSpeedDps: speed,
       yawSpeedDps: speed, swayDeg: 0,
     }
@@ -37,10 +40,16 @@ function practice(kind: 'horizontal' | 'vertical' | 'twoTargets' = 'horizontal',
   }
 
   send('practice')
-  if (kind === 'twoTargets') send(kind)
+  if (typeof kind === 'string') {
+    send('single')
+    if (kind === 'twoTargets') send(kind)
+  } else {
+    send('selectRoutine')
+    for (const skill of kind) send({ type: 'selectSkill', skill })
+  }
   send('taught')
   send('clear')
-  if (kind !== 'twoTargets') send(kind)
+  if (typeof kind === 'string' && kind !== 'twoTargets') send(kind)
   if (camera) {
     send('camera')
     send(live)
@@ -49,6 +58,111 @@ function practice(kind: 'horizontal' | 'vertical' | 'twoTargets' = 'horizontal',
   send('start')
   return { recorder, send, frame, finish }
 }
+
+describe('guided routine reports', () => {
+  it('keeps the four skills distinct and separates cumulative returns from picture shifts', () => {
+    const { send, frame, finish } = practice(skills)
+    for (const [i, skill] of skills.entries()) {
+      const start = i * (BLOCK_MS + 5000)
+      if (i) {
+        frame(start - 500, 30)
+        send('startSkill', start)
+        send(live, start + 200)
+      }
+      const { twoTargets, axis } = skillInfo[skill]
+      if (twoTargets) {
+        send({ type: 'shiftStage', cue: 'sunEyes', stage: 'ready' }, start + 900)
+        send('tick', start + 4000)
+      }
+      frame(start + 5100)
+      frame(start + 5200, axis === 'horizontal' ? 4 : 0, 40, axis === 'vertical' ? 4 : 0)
+      if (twoTargets) {
+        send({ type: 'shiftStage', cue: 'sunHead', stage: 'seen', displacementDeg: 9 }, start + 5500)
+        send('tick', start + 9000)
+        send({ type: 'shiftStage', cue: 'leafEyes', stage: 'ready' }, start + 9900)
+        send('tick', start + 13_000)
+        if (skill === 'sideShift') send({ type: 'shiftStage', cue: 'leafHead', stage: 'seen' }, start + 15_000)
+        send('tick', start + 18_000)
+      } else {
+        send({ ...ready, cycles: skill === 'turn' ? 3 : 5 }, start + 6000)
+      }
+      send('tick', start + BLOCK_MS)
+      send('clear', start + BLOCK_MS + 3000)
+    }
+    const report = finish()
+    expect(report).toMatchObject({
+      routine: true, source: 'camera', focusMs: 76_000, losses: 0,
+      summary: { activeSeconds: 120, outcome: 'completed' },
+      stats: { observedMs: 400, samples: 8 },
+    })
+    expect(report.summary).not.toHaveProperty('cycles')
+    expect(report.summary).not.toHaveProperty('shifts')
+    expect(report.rounds.map(r => r.skill)).toEqual(skills)
+    expect(report.rounds.map(r => r.cycles)).toEqual([3, 2, 2, 1])
+    expect(report.rounds.map(r => [r.stats.yaw?.span, r.stats.pitch?.span])).toEqual([[1, 0], [0, 1], [1, 0], [0, 1]])
+    expect(report.rounds.map(r => r.observations?.leaf.state)).toEqual([undefined, undefined, 'seen', 'notSeen'])
+    expect(routineCounts(report)).toEqual({ returns: 5, shifts: 3 })
+  })
+
+  it('does not count or label the next exercise until its separate start', () => {
+    const { send, frame, finish } = practice(['nod', 'verticalShift'])
+    frame(100)
+    frame(200)
+    send('tick', BLOCK_MS)
+    expect(send('clear', BLOCK_MS + 1000).phase).toBe('nextSkill')
+    frame(BLOCK_MS + 1200, 120)
+    send('unwell', BLOCK_MS + 20_000)
+    const report = finish()
+    expect(report.rounds).toMatchObject([{ skill: 'nod', cycles: 0, stats: { samples: 2 } }])
+    expect(report.summary).toMatchObject({ activeSeconds: 30, outcome: 'unwell' })
+    expect(routineCounts(report)).toEqual({ returns: 0 })
+  })
+
+  it('preserves a measured zero but leaves the later timer-only exercise unmeasured', () => {
+    const { send, frame, finish } = practice(['turn', 'sideShift'])
+    frame(100)
+    frame(200)
+    send('tick', BLOCK_MS)
+    send('clear', BLOCK_MS + 1000)
+    send('cameraOff', BLOCK_MS + 2000)
+    send('startSkill', BLOCK_MS + 3000)
+    frame(BLOCK_MS + 3100)
+    frame(BLOCK_MS + 3200, 30)
+    send('tick', 2 * BLOCK_MS + 3000)
+    send('clear', 2 * BLOCK_MS + 4000)
+    const report = finish()
+    expect(report.source).toBe('mixed')
+    expect(report.rounds).toMatchObject([
+      { skill: 'turn', source: 'camera', stats: { observedMs: 100 } },
+      { skill: 'sideShift', source: 'timer', stats: { observedMs: 0 } },
+    ])
+    expect(report.rounds[1].observations).toBeUndefined()
+    expect(routineCounts(report)).toEqual({ returns: 0 })
+  })
+
+  it.each([true, false])('leaves counts empty without a usable interval, camera %s', camera => {
+    const { send, frame, finish } = practice(['verticalShift'], camera)
+    frame(100)
+    send('tick', BLOCK_MS)
+    send('clear', BLOCK_MS + 500)
+    const report = finish()
+    expect(report.rounds).toMatchObject([{ skill: 'verticalShift', source: camera ? 'camera' : 'timer' }])
+    expect(report.summary).toMatchObject({ activeSeconds: 30, outcome: 'completed' })
+    expect(routineCounts(report)).toEqual({})
+  })
+
+  it('distinguishes an observed zero in a shift-only plan from a prompt never reached', () => {
+    const { send, frame, finish } = practice(['verticalShift'])
+    send({ type: 'shiftStage', cue: 'sunEyes', stage: 'ready' }, 900)
+    send('tick', 4000)
+    frame(4100)
+    frame(4200)
+    send('restNow', 5500)
+    const report = finish()
+    expect(report.rounds[0].observations).toEqual({ sun: { state: 'notSeen' }, leaf: { state: 'notPrompted' } })
+    expect(routineCounts(report)).toEqual({ shifts: 0 })
+  })
+})
 
 describe('practice movement reports', () => {
   it('counts pose breaks but excludes their intervals from speed and range', () => {

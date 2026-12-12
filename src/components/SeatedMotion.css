@@ -1,0 +1,54 @@
+.seated-motion {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+  border-radius: 1rem;
+  color: #102a43;
+  background: #e5f4f1;
+  --paper: #fff;
+  --shoe: #087276;
+  --cloth: #77c6bf;
+  --skin: #efb487;
+  --crease: #90482d;
+  --lift: #ffbd40;
+}
+
+/* Pivot at the end that stays planted. Counter-rotate the shin at the ankle. */
+.seated-motion[data-movement="toes"] { --angle: -14deg; --pivot: 93px 158px; }
+.seated-motion[data-movement="heels"] { --angle: 14deg; --pivot: 248px 158px; }
+.seated-motion .moving-foot {
+  transform-origin: var(--pivot);
+  --foot-end: var(--angle);
+}
+.seated-motion .lower-leg {
+  transform-origin: 118px 92px;
+  --foot-end: calc(var(--angle) * -1);
+}
+
+.seated-motion :is(.moving-foot, .lower-leg) { transform: rotate(var(--foot-end)); }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .seated-motion[data-animate="true"] :is(.moving-foot, .lower-leg) {
+    animation: seated-lift 4.8s ease-in-out infinite;
+  }
+  @keyframes seated-lift {
+    0%, 10%, 90%, 100% { transform: rotate(0deg); }
+    /* Use each joint's own raised position between movements. */
+    46%, 54% { transform: rotate(var(--foot-end)); }
+  }
+}
+@media (forced-colors: active) {
+  .seated-motion {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background: Canvas;
+    --paper: Canvas;
+    --skin: Canvas;
+    --cloth: Canvas;
+    --shoe: Canvas;
+    --crease: CanvasText;
+    --laces: CanvasText;
+    --anchor: CanvasText;
+    --lift: Canvas;
+  }
+}

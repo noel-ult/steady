@@ -62,7 +62,7 @@ test('MediaPipe sees two settled shifts and the report uses the measured angles'
   await page.setViewportSize({ width: 768, height: 1024 })
   const camera = await poseCamera(page)
   await page.goto('/')
-  for (const selector of ['.mode-card.practice', '.exercise-choice button:last-child', '.taught-exercise',
+  for (const selector of ['.mode-card.practice', '.single-guide', '.exercise-choice button:last-child', '.taught-exercise',
     '.target-clear', '.prepare .switch-row']) await page.locator(selector).press('Enter')
   await expect(page.locator('.prepare .mirror-portrait')).toBeVisible({ timeout: 15_000 })
   await page.locator('.prepare .primary').press('Enter')
@@ -100,6 +100,7 @@ for (const axis of ['horizontal', 'vertical'] as const) {
     const camera = await poseCamera(page)
     await page.goto('/')
     await page.locator('.mode-card.practice').press('Enter')
+    await page.locator('.single-guide').press('Enter')
     await page.locator('.coach-welcome .taught-exercise').press('Enter')
     await page.locator('.coach-target .target-clear').press('Enter')
     await page.locator('.prepare .movement-option').nth(horizontal ? 0 : 1).press('Enter')

@@ -5,7 +5,7 @@ import { initialSession, isRunning, reduceSession, type Intent } from '../src/se
 
 function practice() {
   let s = initialSession()
-  return (action: Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage'> | Intent, now = 0) => {
+  return (action: Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage' | 'selectSkill'> | Intent, now = 0) => {
     const intent = typeof action === 'string' ? { type: action } : action
     s = reduceSession(s, { ...intent, now })
     return s
@@ -14,7 +14,7 @@ function practice() {
 
 function start(camera = false) {
   const go = practice()
-  for (const step of ['practice', 'watch', 'taught', 'clear', 'horizontal'] as const) go(step)
+  for (const step of ['practice', 'single', 'watch', 'taught', 'clear', 'horizontal'] as const) go(step)
   if (camera) {
     go('camera')
     go({ type: 'tracking', status: 'live' })
@@ -26,7 +26,8 @@ function start(camera = false) {
 describe('Steady vision', () => {
   it('has a direct watch-only route from the welcome screen, releasing the mirror', () => {
     const go = practice()
-    expect(cueFor(go('practice'))).toBe('vorIntro')
+    expect(cueFor(go('practice'))).toBe('activitiesIntro')
+    expect(cueFor(go('single'))).toBe('vorIntro')
     go('camera')
     go({ type: 'tracking', status: 'live' })
     const lesson = go('watch', 200)
@@ -42,6 +43,7 @@ describe('Steady vision', () => {
     for (const direct of [false, true]) {
       const go = practice()
       go('practice')
+      go('single')
       if (!direct) go('supported')
       for (const e of ['watch', 'taught', 'clear', 'vertical', 'camera'] as const) go(e)
       expect(go('coachBack')).toMatchObject({ phase: 'target', clearRounds: 0, camera: false })
@@ -107,7 +109,7 @@ describe('Steady vision', () => {
   })
   it('ignores blur during the watch-only example and the synthetic demo', () => {
     const go = practice()
-    for (const step of ['practice', 'watch', 'demo'] as const) {
+    for (const step of ['practice', 'single', 'watch', 'demo'] as const) {
       const before = go(step)
       expect(go('blur')).toBe(before)
     }
@@ -115,7 +117,7 @@ describe('Steady vision', () => {
   it('allows a spoken negative answer before practice without opening the journal', () => {
     for (const setup of [false, true]) {
       const go = practice()
-      for (const step of ['practice', 'watch', 'taught'] as const) go(step)
+      for (const step of ['practice', 'single', 'watch', 'taught'] as const) go(step)
       if (setup) {
         go('clear')
         go('camera')

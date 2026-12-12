@@ -15,6 +15,14 @@ describe('3D guidance display', () => {
     expect(nearestStill(pose)).toBe(0)
   })
 
+  it('keeps illustrated vertical gaze independent of pitch and absent on a plain camera pose', () => {
+    const head = { yaw: 0, pitch: -12 }
+    expect(displayPose(head)).not.toHaveProperty('gazePitch')
+    expect(displayPose({ ...head, gazePitch: Infinity })).toEqual({ ...head, gazePitch: 0 })
+    expect(displayPose({ ...head, gazePitch: 23 })).toEqual({ ...head, gazePitch: 20 })
+    expect(displayPose({ ...head, gazePitch: -12.48 })).toEqual({ ...head, gazePitch: -12.5 })
+  })
+
   it('maps the entire fallback sheet to the rendered poses', () => {
     expect(stillPoses.length).toBe(sheetSize ** 2)
     for (const [index, pose] of stillPoses.entries()) {

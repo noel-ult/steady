@@ -2,9 +2,12 @@ import { expect, type Page } from '@playwright/test'
 
 type CheckScreen = (page: Page, name: string) => Promise<void>
 
-// Start on the welcome screen, regardless of how practice was opened.
+// Start on the activity menu, regardless of how practice was opened.
 // Use deliberate keyboard choices, including the non-voice exercise confirmation.
 export async function reachTargetCheck(page: Page, check?: CheckScreen) {
+  await expect(page.locator('.activity-menu')).toBeVisible()
+  await check?.(page, 'seated exercises')
+  await page.locator('.single-guide').press('Enter')
   await expect(page.locator('.coach-welcome')).toBeVisible()
   await check?.(page, 'coach welcome')
   await page.locator('.coach-begin').press('Enter')
