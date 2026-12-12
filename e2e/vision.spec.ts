@@ -13,7 +13,8 @@ test.use({
 })
 
 async function enableCamera(page: Page) {
-  await page.getByRole('button', { name: /2-minute practice/ }).click()
+  await page.getByRole('button', { name: /Guided head movements/ }).click()
+  await page.getByRole('button', { name: 'Side to side', exact: true }).click()
   const camera = page.getByRole('switch', { name: 'Camera guidance' })
   await expect(camera).not.toBeChecked()
   await camera.click()
@@ -35,9 +36,34 @@ test('declining camera access still allows timed practice', async ({ page }) => 
   await expect(page.getByRole('status')).toContainText('Camera permission declined.')
   await expect(page.getByRole('switch', { name: 'Camera guidance' })).not.toBeChecked()
   await page.getByRole('button', { name: 'Start', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Look at the letter' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Keep the X clear' })).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('Timed practice only.')
   await expect(page.getByRole('timer')).toBeVisible()
+})
+
+test('denying standing camera access keeps both check-ins usable', async ({ page }) => {
+  await page.clock.install()
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      throw new DOMException('Permission denied', 'NotAllowedError')
+    }
+  })
+  await page.goto('/')
+  await page.locator('.sound').click()
+  await page.locator('.mode-card.standing').click()
+  await page.getByRole('button', { name: 'Walk around' }).click()
+  const camera = page.getByRole('switch', { name: 'Camera feedback' })
+  await camera.click()
+  await expect(page.locator('.camera-message')).toContainText('Camera permission declined.')
+  await expect(camera).not.toBeChecked()
+  await page.getByRole('button', { name: 'I feel well' }).click()
+  await page.clock.fastForward(30_100)
+  await page.getByRole('button', { name: 'I feel steady' }).click()
+  await page.clock.fastForward(14_100)
+  await expect(page.locator('.after-rise')).toBeVisible()
+  await expect(page.getByText('Face in view')).toHaveCount(0)
+  await page.locator('.after-rise .help-button').click()
+  await expect(page.locator('.unwell-view')).toBeVisible()
 })
 
 test('a missing camera explains the switch and retries only on request', async ({ page }) => {
@@ -78,24 +104,54 @@ test('starting without the camera releases a subsequently granted track', async 
   await expect(page.getByRole('complementary').getByText('Timer only')).toBeVisible()
 })
 
-test('a sustained speed signal triggers the spoken cue and early rest only after opt-in', async ({ page }) => {
-  // Inject readings at the worker boundary. No one needs to perform fast head turns.
-  await page.addInitScript(() => {
-    class SpeedWorker {
+// Supply landmarks' derived readings at the worker boundary. Keep Chromium's
+// virtual media track so release checks still exercise the actual stream.
+async function cameraReadings(page: Page, kind: 'speed' | 'position') {
+  await page.addInitScript(profile => {
+    const media = navigator.mediaDevices
+    const open = media.getUserMedia.bind(media)
+    media.getUserMedia = async constraints => {
+      const stream = await open(constraints)
+      Object.assign(window, { testVideo: stream.getVideoTracks()[0] })
+      return stream
+    }
+    if (profile === 'position') {
+      // Synchronize frames with the test clock during the 30-second pause.
+      Object.assign(HTMLVideoElement.prototype, {
+        requestVideoFrameCallback(callback: VideoFrameRequestCallback) {
+          return window.setTimeout(() => {
+            const now = performance.now()
+            callback(now, { mediaTime: now / 1000, captureTime: now } as VideoFrameCallbackMetadata)
+          }, 100)
+        },
+        cancelVideoFrameCallback: (id: number) => clearTimeout(id),
+      })
+      Object.assign(window, { createImageBitmap: async () => ({ close() {} }) })
+    }
+    class MotionWorker {
       onmessage?: (event: MessageEvent) => void
       constructor() {
         queueMicrotask(() => this.onmessage?.(new MessageEvent('message', { data: { type: 'ready' } })))
       }
       postMessage({ bitmap, timestampMs }: { bitmap: ImageBitmap, timestampMs: number }) {
         bitmap.close()
-        const sample = { timestampMs, yawDeg: 0, pitchDeg: 0, smoothedYawDeg: 0, smoothedPitchDeg: 0,
-          swayDeg: 0, filteredSpeedDps: 60, yawSpeedDps: 60, totalSpeedDps: 60 }
+        const pose = document.documentElement.dataset.testPose
+        const yaw = pose === 'turn' ? 12 : 0
+        const pitch = pose === 'nod' ? 12 : 0
+        const speed = profile === 'speed' ? 60 : 0
+        const sample = { timestampMs, yawDeg: yaw, pitchDeg: pitch, smoothedYawDeg: yaw, smoothedPitchDeg: pitch,
+          faceCenterX: 0.5, faceCenterY: pose === 'higher' ? 0.3 : 0.5,
+          swayDeg: 0, filteredSpeedDps: speed, yawSpeedDps: speed, totalSpeedDps: speed }
         this.onmessage?.(new MessageEvent('message', { data: { type: 'result', tracked: true, sample } }))
       }
       terminate() { this.onmessage = undefined }
     }
-    Object.assign(window, { Worker: SpeedWorker })
-  })
+    Object.assign(window, { Worker: MotionWorker })
+  }, kind)
+}
+
+test('a sustained speed signal triggers the spoken cue and early rest only after opt-in', async ({ page }) => {
+  await cameraReadings(page, 'speed')
   const cues: string[] = []
   page.on('request', request => {
     const path = new URL(request.url()).pathname
@@ -115,9 +171,96 @@ test('a sustained speed signal triggers the spoken cue and early rest only after
   await expect(page.locator('.readings dd')).toContainText(['Early rest', 'Rest'])
   await expect(page.locator('.anchor-letter')).toHaveCount(0)
   await page.getByRole('main').getByRole('button', { name: 'Stop', exact: true }).click()
-  await expect(page.locator('aside').getByText('Slower cues', { exact: true })).toBeVisible()
-  await expect(page.locator('aside dl').last().locator('dd').nth(1)).toHaveText('1')
+  const row = page.locator('aside dl div').filter({ has: page.getByText('Slower cues', { exact: true }) })
+  await expect(row).toBeVisible()
+  await expect(row.locator('dd')).toHaveText('1')
 })
+
+test('the camera counts returns on the chosen axis only, then releases the stream for the clarity check', async ({ page }) => {
+  await page.clock.install()
+  await cameraReadings(page, 'position')
+  await page.goto('/')
+  await page.locator('.sound').click()
+  await enableCamera(page)
+  await expect(page.locator('#camera-help')).toHaveText('Camera · Live')
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  const count = page.locator('main .motion-count')
+  await expect(count).toContainText('0')
+  const pose = async (name: string) => {
+    await page.evaluate(value => { document.documentElement.dataset.testPose = value }, name)
+    await page.clock.runFor(400)
+  }
+  await pose('centre')
+  await pose('nod')
+  await pose('centre')
+  await expect(count).toContainText('0')
+  await pose('turn')
+  await pose('centre')
+  await expect(count).toContainText('1')
+  expect(await videoState(page)).toBe('live')
+  await page.clock.fastForward(30_100)
+  await expect(page.locator('.clarity-view .motion-count')).toContainText('1')
+  await expect.poll(() => videoState(page)).toBe('ended')
+  await page.getByRole('button', { name: 'Stop and rest' }).click()
+  await expect(page.locator('h1')).toHaveText('Rest now')
+  expect(await videoState(page)).toBe('ended')
+})
+
+async function standingCamera(page: Page) {
+  await page.clock.install()
+  await cameraReadings(page, 'position')
+  await page.goto('/')
+  await page.locator('.sound').click()
+  await page.getByRole('button', { name: /Check how you feel/ }).click()
+  await page.getByRole('button', { name: 'Water', exact: true }).click()
+  const camera = page.getByRole('switch', { name: 'Camera feedback' })
+  await expect(camera).not.toBeChecked()
+  expect(await videoState(page)).toBeUndefined()
+  await camera.click()
+  await expect(page.locator('.camera-message')).toContainText('Face in view')
+  await page.clock.runFor(400)
+  await page.evaluate(() => { document.documentElement.dataset.testPose = 'higher' })
+  await page.clock.runFor(200)
+  await expect(page.locator('.camera-message')).toContainText('Head movement seen')
+  await expect(page.getByRole('timer')).toHaveCount(0)
+  await expect(page.locator('.face-mesh, .readings')).toHaveCount(0)
+  await page.getByRole('button', { name: 'I feel well', exact: true }).click()
+}
+
+test('standing feedback cannot advance the guide and shuts off without an answer after rising', async ({ page }) => {
+  await standingCamera(page)
+  await page.clock.runFor(30_100)
+  await expect(page.getByRole('button', { name: 'I feel steady', exact: true })).toBeVisible()
+  await page.evaluate(() => { document.documentElement.dataset.testPose = 'centre' })
+  await page.clock.runFor(200)
+  await expect(page.locator('.camera-message')).toContainText('Head movement seen')
+  await page.getByRole('button', { name: 'I feel steady', exact: true }).click()
+  await page.clock.runFor(14_100)
+  await expect(page.locator('.after-rise')).toBeVisible()
+  expect(await videoState(page)).toBe('live')
+  await page.clock.runFor(30_100)
+  await expect.poll(() => videoState(page)).toBe('ended')
+  await expect(page.locator('.after-rise')).toBeVisible()
+  await expect(page.locator('.home-view')).toHaveCount(0)
+})
+
+for (const exit of ['help', 'hide']) {
+  test('standing camera stops immediately on ' + exit, async ({ page }) => {
+    await standingCamera(page)
+    expect(await videoState(page)).toBe('live')
+    if (exit === 'help') {
+      await page.locator('main .help-button').click()
+      await expect(page.locator('.unwell-view')).toBeVisible()
+    } else {
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+    }
+    await expect.poll(() => videoState(page)).toBe('ended')
+    await expect(page.getByText('Head movement seen')).toHaveCount(0)
+  })
+}
 
 test.describe('MediaPipe with a fixture camera', () => {
   test.skip(!fixture, 'Generate a Y4M using scripts/camera-fixture.mjs and set STEADY_CAMERA')

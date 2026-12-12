@@ -1,4 +1,86 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+async function observeAudio(page: Page, locale: string) {
+  await page.addInitScript(lang => {
+    localStorage.setItem('steady:locale', lang)
+    const start = AudioBufferSourceNode.prototype.start
+    const frames: number[] = []
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args)
+      frames.push(this.buffer?.length ?? 0)
+    }
+    Object.assign(window, { testFrames: frames })
+  }, locale)
+  return () => page.evaluate(() => (window as Window & { testFrames?: number[] }).testFrames ?? [])
+}
+
+for (const locale of ['en-IN', 'ml-IN']) {
+  test('Repeat replays the current offline instruction in ' + locale, async ({ page, context }) => {
+    await page.clock.install()
+    const plays = await observeAudio(page, locale)
+    const invalidRequests: string[] = []
+    page.on('request', r => {
+      if (decodeURIComponent(r.url()).includes('[object Object]')) invalidRequests.push(r.url())
+    })
+    await page.goto('/')
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+    await context.setOffline(true)
+    for (const card of ['practice', 'standing']) {
+      const response = await page.reload()
+      expect(response?.fromServiceWorker()).toBe(true)
+      await page.locator('.mode-card.' + card).click()
+      await expect.poll(plays).toHaveLength(1)
+      const [length] = await plays()
+      expect(length).toBeGreaterThan(0)
+      await page.clock.fastForward(1_600)
+      await page.locator('main .repeat').click()
+      await expect.poll(plays).toEqual([length, length])
+      await expect(page.locator('.notice')).toHaveCount(0)
+    }
+    expect(invalidRequests).toEqual([])
+  })
+}
+
+test('returning during a rise restores only the follow-up cue and describes what to do if dizzy', async ({ page }) => {
+  await page.clock.install()
+  const plays = await observeAudio(page, 'en-IN')
+  await page.goto('/')
+  // Compare real playback with the bundled recordings, including cached replays.
+  const [rise, followUp] = await page.evaluate(async () => {
+    const ctx = new AudioContext()
+    const frames = await Promise.all(['rising', 'afterRise'].map(async cue => {
+      const response = await fetch('/audio/en-IN/' + cue + '.mp3')
+      return (await ctx.decodeAudioData(await response.arrayBuffer())).length
+    }))
+    await ctx.close()
+    return frames
+  })
+  expect(rise).not.toBe(followUp)
+  await page.locator('.mode-card.standing').click()
+  await page.getByRole('button', { name: 'Water' }).click()
+  await page.getByRole('button', { name: 'I feel well', exact: true }).click()
+  await page.clock.fastForward(30_100)
+  await page.getByRole('button', { name: 'I feel steady', exact: true }).click()
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toBeFocused()
+  await expect(heading).toHaveAccessibleName(/If you choose to stand.*Rise slowly/)
+  await expect.poll(async () => (await plays()).at(-1)).toBe(rise)
+  const throughRise = await plays()
+  const setHidden = (hidden: boolean) => page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+  await setHidden(true)
+  await expect(page.locator('.after-rise')).toBeAttached()
+  await page.clock.fastForward(2_000)
+  expect(await plays()).toEqual(throughRise)
+  await setHidden(false)
+  await expect(heading).toHaveAccessibleName('If you stood up, how do you feel?')
+  await expect(heading).toHaveAccessibleDescription(/Sit back down safely and ask for help/i)
+  await expect.poll(plays).toEqual([...throughRise, followUp])
+  await page.clock.fastForward(15_000)
+  expect(await plays()).toEqual([...throughRise, followUp])
+})
 
 test('the shell, both languages and all spoken cues survive an uncached camera offline', async ({ page, context }) => {
   await page.goto('/')
@@ -17,14 +99,17 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
   await expect(page.locator('h1')).toHaveText('ഇപ്പോൾ എങ്ങനെയുണ്ട്?')
   await expect(page.getByRole('button', { name: 'ശബ്ദം ഓഫ്' })).toBeVisible()
   await page.locator('.mode-card.practice').click()
+  await page.locator('.movement-option').last().click()
   await page.locator('main .action.primary').click()
-  await expect(page.locator('h1')).toHaveText('അക്ഷരത്തിലേക്ക് നോക്കൂ')
+  await expect(page.locator('h1')).toHaveText('അക്ഷരം വ്യക്തമായി കാണൂ')
   await page.locator('main .help-button').click()
   await expect(page.getByRole('link', { name: /112/ })).toHaveAttribute('href', 'tel:112')
-  await page.locator('button.secondary').click()
+  await page.locator('.unwell-view button.secondary').press('Enter')
   await page.locator('.mode-card.standing').click()
   await page.getByRole('button', { name: 'ഒന്നു നടക്കാൻ', exact: true }).click()
   await expect(page.locator('h1')).toHaveText('നടത്തം')
+  await page.locator('.seated-review .action.primary').click()
+  await expect(page.getByRole('timer')).toBeVisible()
   await page.locator('main .action.secondary').click()
   await page.getByRole('button', { name: 'English' }).click()
   await family.click()
@@ -33,7 +118,8 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
   const durations = await page.evaluate(async () => {
     const ctx = new AudioContext()
     const cues = ['home', 'prepare', 'focus', 'rest', 'slower', 'feet', 'settle',
-      'steady', 'rise', 'complete', 'unwell', 'urgent', 'send', 'choose', 'water', 'medicine', 'restroom', 'walk']
+      'steady', 'rise', 'complete', 'unwell', 'urgent', 'send', 'choose', 'water', 'medicine', 'restroom', 'walk',
+      'guide', 'horizontal', 'vertical', 'clarity', 'seated', 'rising', 'afterRise']
     const decoded: number[] = []
     for (const language of ['en-IN', 'ml-IN']) {
       for (const cue of cues) {
@@ -45,6 +131,6 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
     await ctx.close()
     return decoded
   })
-  expect(durations).toHaveLength(36)
+  expect(durations).toHaveLength(50)
   expect(Math.min(...durations)).toBeGreaterThan(0.1)
 })

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useState, useSyncExternalStore } from 'react'
 import { startCamera } from '../vision/camera'
 import { createPacer } from './pacing'
-import { initialSession, isRunning, reduceSession, type Intent } from './machine'
+import { initialSession, isRunning, modeFor, reduceSession, type Intent } from './machine'
+import { FOLLOW_UP_MS, FOLLOW_UP_PRIVACY_MS } from './clock'
+import { MovementObserver, type MovementAxis } from '../vision/movement'
 import { MotionHistory } from '../family/summary'
 import { appendPractice, clearJournal, readJournal } from '../family/journal'
 import { useJournal } from '../family/useJournal'
@@ -27,6 +29,8 @@ export function useSession(drawerOpen: boolean) {
   const [gate] = useState(() => ({
     pacer: createPacer(), coaching: false, focusing: false, leaves: false, mesh: false,
     demo: false, filter: new BackgroundFilter(), written: undefined as SessionSummary | undefined,
+    observer: undefined as MovementObserver | undefined, key: '', observing: false,
+    standing: false, moving: false, cycles: 0,
   }))
   const send = useCallback((intent: Intent) => {
     if (intent.type === 'unwell' || intent.type === 'home') {
@@ -40,6 +44,36 @@ export function useSession(drawerOpen: boolean) {
   }, [])
 
   const { phase, last, demo } = session
+  const standing = modeFor(phase) === 'standing'
+  useLayoutEffect(() => {
+    const axis: MovementAxis | 'standing' | undefined = standing ? 'standing' : session.axis
+    const key = demo ? 'demo' : axis ?? ''
+    if (key !== gate.key) {
+      gate.observer = axis && new MovementObserver(axis)
+      gate.key = key
+      gate.cycles = 0
+      gate.moving = false
+    }
+    gate.standing = standing
+    gate.observing = (standing || phase === 'focus') && !session.paused && session.tracking === 'live'
+    if (!gate.observing) {
+      gate.observer?.interrupt()
+      gate.moving = false
+    }
+  }, [gate, demo, standing, phase, session.axis, session.paused, session.tracking])
+
+  useEffect(() => {
+    if (phase !== 'rise') return
+    const timer = window.setTimeout(() => send({ type: 'followUp' }), FOLLOW_UP_MS)
+    return () => clearTimeout(timer)
+  }, [phase, send])
+
+  useEffect(() => {
+    if (!session.camera || (phase !== 'afterRise' && phase !== 'check' && phase !== 'seated')) return
+    const timer = window.setTimeout(() => send({ type: 'cameraOff' }),
+      phase === 'afterRise' ? FOLLOW_UP_PRIVACY_MS : 60_000)
+    return () => clearTimeout(timer)
+  }, [phase, session.camera, send])
   useLayoutEffect(() => {
     // A demo never creates a new summary. When switching from the camera to
     // the demo, finish the real session before replacing its filter.
@@ -75,7 +109,7 @@ export function useSession(drawerOpen: boolean) {
     else if (!gate.coaching) gate.pacer(null)
   }, [gate, history, drawerOpen, reducedMotion, send, session.phase, session.paused, session.coaching, session.tracking, session.leaves])
 
-  const capture = session.camera && !session.paused
+  const capture = session.camera && !session.paused && phase !== 'clarity'
   useLayoutEffect(() => {
     if (!capture) return
     // Each camera instance owns its pending stream and ignores old async work after disposal.
@@ -85,12 +119,24 @@ export function useSession(drawerOpen: boolean) {
       onMesh(frame) { history.mesh = gate.mesh ? frame : null },
       onStatus(status, issue) {
         if (status !== 'live') {
+          gate.observer?.interrupt()
+          gate.moving = false
           gate.filter.interrupt()
           history.clear()
         }
         send({ type: 'tracking', status, issue })
       },
       onSample(sample) {
+        if (gate.observer && gate.observing) {
+          const { cycles, moving } = gate.observer.measure(sample)
+          if (cycles !== gate.cycles || moving !== gate.moving) {
+            gate.cycles = cycles
+            gate.moving = moving
+            send({ type: 'movement', cycles, moving })
+          }
+        }
+        // The standing view gets a short factual status, never a trace or score.
+        if (gate.standing) return
         history.push(sample)
         if (gate.focusing) history.updateBackground(gate.filter.measure(sample, gate.leaves))
         if (!gate.coaching) return

@@ -2,9 +2,14 @@ import type { Locale } from './audio'
 import type { Intention } from '../types'
 
 export type Command = Intention | 'practice' | 'standing' | 'unwell' | 'stop' | 'start' | 'pause' | 'resume'
+  | 'horizontal' | 'vertical' | 'clear' | 'reportedOkay'
 
 // Only whole utterances can navigate. In particular, "don't stand up" is not a command.
 const phrases: Record<Command, string[]> = {
+  horizontal: ['side to side', 'horizontal', 'ഇരുവശത്തേക്കും', 'വശങ്ങളിലേക്ക്'],
+  vertical: ['up and down', 'vertical', 'മുകളിലേക്കും താഴേക്കും'],
+  clear: ['clear and comfortable', 'വ്യക്തമായി കണ്ടു സുഖമാണ്'],
+  reportedOkay: ['done', 'finished', 'കഴിഞ്ഞു'],
   water: ['water', 'drink water', 'വെള്ളം', 'വെള്ളം കുടിക്കണം'],
   medicine: ['medicine', 'medication', 'മരുന്ന്', 'മരുന്ന് കഴിക്കണം'],
   restroom: ['restroom', 'rest room', 'bathroom', 'toilet', 'ശുചിമുറി', 'ടോയ്ലറ്റ്', 'ടോയ്‌ലറ്റ്'],
@@ -23,6 +28,9 @@ const phrases: Record<Command, string[]> = {
     'എഴുന്നേൽക്കണം', 'എനിക്ക് എഴുന്നേൽക്കണം', 'എഴുന്നേൽക്കാം', 'എഴുന്നേൽക്കുക', 'എഴുന്നേൽക്കാൻ പോകുന്നു',
   ],
   unwell: [
+    'help', 'help me', 'i need help', 'i feel faint', 'i feel unsteady', 'im unsteady',
+    'i feel lightheaded', 'i feel light headed', 'im not sure', 'im not steady', 'im not okay',
+    'സഹായിക്കൂ', 'സഹായം വേണം', 'ബാലൻസ് തെറ്റുന്നു', 'ബോധം പോകുന്നു',
     'dizzy', 'i feel dizzy', 'im dizzy', 'i am dizzy', 'feeling dizzy', 'i feel unwell',
     'unwell', 'i feel dizzy or unwell', 'i feel sick', 'i dont feel well', 'വയ്യ', 'എനിക്ക് വയ്യ',
     'തല ചുറ്റുന്നു', 'തലചുറ്റുന്നു', 'തലചുറ്റൽ',

@@ -20,6 +20,7 @@ async function checkScreen(page: Page, name: string) {
 
 for (const language of ['en', 'ml']) {
   test('large text, touch targets and automated accessibility checks in ' + language, async ({ page }) => {
+    await page.clock.install()
     await page.setViewportSize({ width: 320, height: 568 })
     const client = await page.context().newCDPSession(page)
     await client.send('Page.setFontSizes', { fontSizes: { standard: 32 } })
@@ -38,15 +39,28 @@ for (const language of ['en', 'ml']) {
     await page.keyboard.press('Escape')
     await page.locator('.mode-card.practice').click()
     await checkScreen(page, 'prepare')
+    await page.locator('.movement-option').first().click()
     await page.locator('main .action.primary').click()
     await checkScreen(page, 'focus')
+    await page.clock.fastForward(30_100)
+    await expect(page.locator('.clarity-view')).toBeVisible()
+    await checkScreen(page, 'clarity')
     await page.locator('main .help-button').click()
     await checkScreen(page, 'help with contact')
     await page.locator('button.secondary').click()
     await page.locator('.mode-card.standing').click()
     await checkScreen(page, 'intentions')
     await page.getByRole('button', { name: language === 'en' ? 'Walk around' : 'ഒന്നു നടക്കാൻ' }).click()
+    await checkScreen(page, 'seated self-check')
+    await page.locator('.seated-review .action.primary').click()
     await checkScreen(page, 'standing')
+    await page.clock.fastForward(30_100)
+    await checkScreen(page, 'readiness')
+    await page.locator('.standing-choice button').click()
+    await checkScreen(page, 'rise')
+    await page.clock.fastForward(14_100)
+    await expect(page.locator('.after-rise')).toBeVisible()
+    await checkScreen(page, 'after rising')
   })
 }
 
@@ -83,6 +97,9 @@ test('phone controls stay in view during practice and on help', async ({ page })
   await page.keyboard.press('Escape')
   await page.locator('.language').click()
   await page.locator('.mode-card.practice').click()
+  // The centre of this option is under the previous tap on a short phone.
+  // Tap near its direction icon to make the new choice deliberate.
+  await page.locator('.movement-option').last().click({ position: { x: 38, y: 24 } })
   await page.locator('main .action.primary').click()
   await page.evaluate(() => document.fonts.ready)
   const help = page.locator('main .help-button')

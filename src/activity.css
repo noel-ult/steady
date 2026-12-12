@@ -101,24 +101,85 @@
 .switch::before { content: ""; height: 100%; aspect-ratio: 1; background: white; border-radius: 50%; }
 .switch-row[aria-checked=true] .switch { background-color: var(--color-teal); justify-content: end; }
 .prepare { gap: clamp(.7rem,1.55svh,1.3rem); }
-.intro-icon {
-  width: clamp(5rem,min(30cqi, 16svh),10rem);
-  aspect-ratio: 1;
+.practice-nav {
   display: grid;
-  place-items: center;
-  align-self: center;
-  color: var(--color-teal);
-  background: #d9efed;
-  border-radius: 50%;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .65rem;
 }
-.intro-icon svg { width: 68%; height: 68%; }
-.prepare .switch-row {
+.practice-nav h1 { font-size: clamp(1.8rem,min(6.6cqi,5.5svh),3rem); }
+.prepare:lang(ml) h1 { font-size: clamp(1.3rem,min(5.3cqi,4.5svh),2rem); }
+.practice-nav .tool { padding: .5rem; }
+.movement-choices {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .8rem;
+  margin-top: .9rem;
+}
+.movement-option {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .35rem;
+  border: 2px solid var(--color-teal);
+  color: var(--color-ink);
+  border-radius: 1rem;
+  padding: .7rem .35rem;
+  min-height: max(64px,12svh);
+  font-size: clamp(1.18rem,min(4.7cqi,3.2svh),1.8rem);
+  font-weight: 750;
+  line-height: 1.35;
+}
+.movement-option .axis-icon { color: var(--color-teal); width: 1.55em; height: 1.55em; }
+.movement-option[aria-pressed=true] { background: #d7f1ec; box-shadow: inset 0 0 0 2px var(--color-teal); }
+.chosen { position: absolute; right: .6rem; top: .6rem; width: 1.25em; height: 1.25em; color: var(--color-teal); }
+.movement-option:lang(ml) { line-height: 1.55; font-size: clamp(1.05rem,min(4.7cqi,2.6svh),1.5rem); }
+.action.primary:disabled { color: #485765; background: #e1e7ea; cursor: default; }
+.camera-choice .switch-row {
   border-radius: 1rem;
   font-size: clamp(1.15rem, 4.6cqi, 1.55rem);
   padding: .75rem 1.15rem;
   border: 1.5px solid #8295a6;
 }
 .camera-choice .detail { margin-top: .5rem; }
+.camera-message {
+  display: flex;
+  gap: .55em;
+  justify-content: center;
+  align-items: center;
+  min-height: 48px;
+  font-size: clamp(1.05rem,4.4cqi,1.35rem);
+  font-weight: 670;
+  color: #24435c;
+  line-height: 1.42;
+}
+.camera-message svg { width: 1.25em; height: 1.25em; }
+.camera-message button { display:grid; place-items:center; min-width:48px; min-height:48px; border-radius:1rem; border: 1px solid currentColor; }
+.review-kicker, .round-label, .motion-axis {
+  font-weight: 710;
+  font-size: clamp(1.13rem,min(5.25cqi,3.2svh),1.7rem);
+  color: var(--color-teal);
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  justify-content: center;
+}
+.motion-axis { min-height: 1.5em; line-height: 1.5; }
+.motion-axis svg { width: 1.4em; height: 1.4em; }
+.movement-report { padding: 1rem; background: #ebf5f4; border-radius: 1rem; }
+.motion-count { font-size: clamp(1.07rem,min(4.7cqi,3svh),1.6rem); color: #1e4055; font-weight: 620; }
+.motion-count strong { font-variant-numeric: tabular-nums; font-size: 1.17em; margin-inline-start: .25em; }
+.seated-review, .rising-view, .after-rise { justify-content: center; }
+.seated-review .action-stack, .clarity-view .action-stack { margin-top: .4rem; }
+.stand-view:is(.rising-view,.after-rise) .intention-title { color: var(--color-forest); font-size: clamp(1.35rem,6cqi,2rem); }
+.if-standing { display:block; font-size:.62em; margin-bottom:.4em; font-weight:590; letter-spacing:normal; }
+.seated-timer:has(.camera-message) .intention-icon { width:clamp(3rem,min(25cqi,12svh),8rem); }
+@media (max-width: 67.99rem) {
+  .practice-view.guided { padding-block: min(2svh,1rem); gap:min(1svh,.65rem); }
+  .practice-view.guided:lang(ml) h1 { font-size: clamp(1.38rem,min(5.7cqi,4.7svh),2.1rem); }
+  .practice-view.guided:lang(ml) .anchor-letter { font-size:clamp(6rem,min(42cqi,24svh),14rem); }
+}
 .finish { gap: 2rem; }
 .finish-check { width: 6rem; height: 6rem; align-self: center; color: var(--color-teal); }
 .practice-view {
@@ -144,6 +205,11 @@
   display: grid;
   place-content: center;
 }
+.practice-view.guided { grid-template-rows: auto auto auto 1fr auto auto; }
+.practice-view.guided h1 { min-height: 1.3em; }
+.practice-view.guided:lang(ml) h1 { min-height: 1.6em; }
+.practice-view.guided .cue-slot { gap: .3rem; min-height: 4.7rem; }
+.guided .cue-slot:has(.motion-count) .leaf-control { min-height: 48px; font-size: 1.1rem; }
 .practice-view:lang(ml) h1 { min-height: 3.2em; }
 .anchor-slot {
   display: grid;
@@ -303,12 +369,9 @@
   .action.help-button:hover { background: #fff1f4; }
 }
 @media (max-height: 880px) {
-  .prepare .intro-icon { width: min(6rem, 11svh); }
   .prepare { padding-top: .8rem; }
-  .prepare:lang(ml) .intro-icon { display: none; }
 }
 @media (max-height: 800px) {
-  .prepare .intro-icon { display: none; }
   .prepare .camera-choice .detail { margin-top: .3rem; }
   .unwell-view { padding-top: 1rem; gap: .7rem; }
   .unwell-view:lang(ml) h1 { font-size: clamp(1.5rem, 5.7cqi, 2.15rem); line-height: 1.4; }
@@ -339,7 +402,7 @@
 }
 @container (max-width: 20rem) {
   .action { padding-inline: .35em; }
-  .action svg, .intro-icon { display: none; }
+  .action svg { display: none; }
   .intention-icon svg { display: block; }
   .activity h1, .activity:lang(ml) h1 { font-size: 1.47rem; }
   .activity .instruction { font-size: 1.1rem; }
@@ -383,6 +446,62 @@
 }
 @media (max-height: 580px) and (max-width: 26rem) {
   .practice-view:lang(ml) .anchor-letter { font-size: 6rem; }
+}
+@container (max-width: 31rem) {
+  .movement-choices:lang(ml) { grid-template-columns: minmax(0,1fr); gap: .5rem; }
+  .movement-option:lang(ml) { display:flex; align-items:center; gap:.65rem; min-height:55px; padding:.4rem .65rem; }
+  .movement-option:lang(ml) .chosen { position:static; margin-left:auto; }
+  .prepare .camera-choice .switch-row, .seated-review .camera-choice .switch-row { padding: .4rem .7rem; }
+}
+@container (max-width: 19rem) {
+  .movement-choices { grid-template-columns: minmax(0,1fr); gap:.5rem; }
+  .movement-option { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; }
+  .movement-option .chosen { position:static; }
+  .practice-nav { display:flex; flex-wrap:wrap; justify-content:space-between; }
+  .practice-nav h1 { order:1; width:100%; }
+  .camera-message { flex-wrap:wrap; }
+}
+@media (max-height: 760px) {
+  .prepare, .seated-review, .clarity-view, .rising-view, .after-rise { gap: .65rem; padding-block: .7rem; }
+  .prepare .instruction, .seated-review .instruction { font-size: clamp(1.1rem,5.5cqi,1.5rem); }
+  .prepare .detail, .seated-review .detail { font-size: clamp(1rem,4cqi,1.15rem); }
+  .movement-choices { margin-top: .6rem; }
+  .movement-option { min-height: 60px; padding: .45rem .25rem; }
+  .prepare .action, .clarity-view .action { min-height: 56px; }
+  .practice-view.guided .cue-slot { min-height: 3rem; }
+  .practice-view.guided .anchor-letter { font-size: clamp(5rem,min(42cqi,22svh),13rem); }
+}
+@media (max-height: 650px) {
+  .prepare, .seated-review, .clarity-view, .rising-view, .after-rise, .seated-timer { gap: .4rem; padding-block:.45rem; }
+  .seated-review .action-stack,.clarity-view .action-stack, .prepare .action-stack { gap:.43rem; margin-top:0; }
+  .prepare .action, .seated-review .action, .clarity-view .action { min-height: 50px; padding-block: .32em; }
+  .prepare .instruction, .prepare .detail, .seated-review .instruction, .seated-review .detail { line-height:1.35; }
+  .camera-choice .switch-row { min-height:48px; }
+  .camera-choice .detail { margin-top:.22rem; }
+  .camera-message { min-height: 1.65em; }
+  .seated-timer .intention-top .intention-icon { width: 3rem; }
+  .practice-view.guided .cue-slot { min-height:2rem; }
+  .prepare .practice-nav h1:lang(ml) { font-size: 1.2rem; line-height: 1.45; }
+  .prepare:lang(ml) .instruction { font-size: 1.03rem; line-height: 1.4; }
+  .prepare .movement-option:lang(ml) { min-height: 48px; padding: .25rem .35rem; }
+  .prepare:lang(ml) .movement-choices { gap:.35rem; margin-top:.35rem; }
+  .guided .motion-axis { font-size: 1.04rem; line-height: 1.35; }
+  .guided .motion-axis:lang(ml) { font-size:1rem; line-height: 1.42; }
+  .guided .motion-axis:lang(ml) svg { display:none; }
+  .practice-view.guided .action { min-height: 50px; padding-block: .25em; }
+  .practice-view.guided h1:lang(ml) { font-size:1.18rem; line-height:1.45; }
+  .practice-view.guided h1:lang(en) { min-height:1.28em; }
+  .practice-view.guided .anchor-letter { font-size: min(37cqi,18svh); }
+  .practice-view.guided .anchor-slot { min-height: 5rem; }
+  .practice-view.guided .motion-count { font-size: 1rem; }
+  .rising-view .stand-prompt, .after-rise .stand-prompt { gap:.45rem; }
+  .rising-view .instruction:lang(ml), .after-rise .instruction:lang(ml) { font-size: 1.12rem; }
+  .finish { gap:1rem; }
+}
+@container (min-width: 19rem) and (max-width: 26rem) {
+  .practice-view.guided .action-row { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .guided .action-row .action { padding-inline:.25em; font-size:clamp(1.12rem,5.35cqi,1.38rem); }
+  .guided .action-row .action:lang(ml) svg { display:none; }
 }
 @media (forced-colors: active) {
   .switch { outline: 2px solid ButtonText; }

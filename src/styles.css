@@ -244,3 +244,10 @@ main { container-type: inline-size; min-width: 0; flex: 1; }
   .header-controls { row-gap: .5rem; }
   .header-wrap { flex-wrap: wrap; }
 }
+@media (max-height: 660px) and (max-width: 460px) {
+  .header-wrap { padding-block: max(.43rem, env(safe-area-inset-top)) .43rem; }
+  .home-view { padding-block: .72rem; }
+  .home-view h1 { margin-bottom: .75rem; font-size: clamp(1.44rem,7.4cqi,1.9rem); }
+  .choices { gap: .68rem; }
+  .mode-card { min-height: 6.45rem; padding-block: .48em; }
+}
