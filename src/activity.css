@@ -160,7 +160,12 @@
   line-height: 1.42;
 }
 .camera-message svg { width: 1.25em; height: 1.25em; }
-.camera-message button { display:grid; place-items:center; min-width:48px; min-height:48px; border-radius:1rem; border: 1px solid currentColor; }
+.camera-message button, .camera-button-space { display:grid; place-items:center; width:48px; height:48px; flex:none; }
+.camera-message button { border-radius:1rem; border: 1px solid currentColor; }
+.camera-copy { display:grid; grid-template-columns:minmax(0,1fr); align-items:center; min-width:0; }
+.camera-copy > * { grid-area:1/1; }
+.camera-copy [data-size] { visibility:hidden; user-select:none; }
+.camera-copy [data-size]::before { content:attr(data-size); }
 .review-kicker, .round-label, .motion-axis {
   font-weight: 710;
   font-size: clamp(1.13rem,min(5.25cqi,3.2svh),1.7rem);
@@ -180,7 +185,7 @@
 .seated-review .action-stack, .clarity-view .action-stack { margin-top: .4rem; }
 .stand-view:is(.rising-view,.after-rise) .intention-title { color: var(--color-forest); font-size: clamp(1.35rem,6cqi,2rem); }
 .if-standing { display:block; font-size:.62em; margin-bottom:.4em; font-weight:590; letter-spacing:normal; }
-.seated-timer:has(.camera-message) .intention-icon { width:clamp(3rem,min(25cqi,12svh),8rem); }
+.seated-timer .intention-icon { width:clamp(3rem,min(25cqi,12svh),8rem); }
 @media (max-width: 67.99rem) {
   .practice-view.guided { padding-block: min(2svh,1rem); gap:min(1svh,.65rem); }
   .practice-view.guided:lang(ml) h1 { font-size: clamp(1.38rem,min(5.7cqi,4.7svh),2.1rem); }
@@ -376,6 +381,7 @@
 }
 @media (max-height: 880px) {
   .prepare { padding-top: .8rem; }
+  .stand-view:not(.choose-view) { padding-block:.75rem; gap:.7rem; }
 }
 @media (max-height: 800px) {
   .prepare .camera-choice .detail { margin-top: .3rem; }
@@ -465,7 +471,8 @@
   .movement-option .chosen { position:static; }
   .practice-nav { display:flex; flex-wrap:wrap; justify-content:space-between; }
   .practice-nav h1 { order:1; width:100%; }
-  .camera-message { flex-wrap:wrap; }
+  .camera-message { gap:.4rem; }
+  .camera-message > svg { display:none; }
 }
 @media (max-height: 760px) {
   .prepare, .seated-review, .clarity-view, .rising-view, .after-rise { gap: .65rem; padding-block: .7rem; }
@@ -485,6 +492,10 @@
   .camera-choice .switch-row { min-height:48px; }
   .camera-choice .detail { margin-top:.22rem; }
   .camera-message { min-height: 1.65em; }
+  .stand-view:not(.choose-view) { gap:.4rem; padding-block:.4rem; }
+  .seated-review .camera-message { font-size:1rem; line-height:1.3; }
+  .stand-view .stand-prompt { gap:.45rem; }
+  .stand-view:is(.after-rise,.rising-view) .action { min-height:50px; }
   .seated-timer .intention-top .intention-icon { width: 3rem; }
   .practice-view.guided .cue-slot { min-height:2rem; }
   .prepare .practice-nav h1:lang(ml) { font-size: 1.2rem; line-height: 1.45; }

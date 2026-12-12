@@ -308,6 +308,75 @@ async function standingCamera(page: Page) {
   await page.getByRole('button', { name: 'I feel well', exact: true }).click()
 }
 
+for (const [width, height, size, language, timeout] of [
+  [360, 640, 32, 'en', false],
+  [320, 568, 16, 'ml', false],
+  [640, 360, 16, 'en', false],
+  [844, 390, 16, 'en', true],
+] as const) {
+  test('camera changes cannot move a standing confirmation under another control at ' +
+    width + 'px, ' + language + ' ' + size, async ({ page }) => {
+    await page.clock.install()
+    await page.setViewportSize({ width, height })
+    const client = await page.context().newCDPSession(page)
+    await client.send('Page.setFontSizes', { fontSizes: { standard: size } })
+    await cameraReadings(page, 'position')
+    await page.goto('/')
+    const press = (selector: string) => page.locator(selector).first().press('Enter')
+    const pose = async (value: string, ms: number) => {
+      await page.evaluate(name => { document.documentElement.dataset.testPose = name }, value)
+      await page.clock.runFor(ms)
+    }
+    const actions = () => page.locator('.stand-view .action-stack button').evaluateAll(items =>
+      items.map(el => {
+        const {x, y, width, height} = el.getBoundingClientRect()
+        return {x, y, width, height}
+      }))
+    const bottom = () => page.evaluate(() => window.scrollTo(0,document.body.scrollHeight))
+    if (language === 'ml') await press('.language')
+    await press('.mode-card.standing')
+    await page.locator('.intention').last().press('Enter')
+    await page.evaluate(() => document.fonts.ready)
+    await bottom()
+    const seated = await actions()
+    await press('.seated-review .switch-row')
+    const face = language === 'en' ? 'Face in view' : 'മുഖം കാണാം'
+    await expect(page.locator('.camera-message')).toContainText(face)
+    await pose('centre', 450)
+    await bottom()
+    expect(await actions(), 'camera enabled').toEqual(seated)
+    await pose('lost', 2700)
+    await expect(page.locator('.seated-review .switch-row')).not.toBeChecked()
+    expect(await actions(), 'seated camera timeout').toEqual(seated)
+    await pose('centre', 200)
+    await press('.seated-review .switch-row')
+    await expect(page.locator('.camera-message')).toContainText(face)
+    await pose('centre', 450)
+    await press('.seated-review .action.primary')
+    await page.clock.runFor(30_100)
+    await expect(page.locator('.standing-choice button')).toBeVisible()
+    await expect(page.locator('.camera-message button')).toBeVisible()
+    await bottom()
+    const ready = await actions()
+    const off = (await page.locator('.camera-message button').boundingBox())!
+    if (timeout) {
+      await page.clock.runFor(60_100)
+      await page.mouse.click(off.x + off.width / 2, off.y + off.height / 2)
+    } else {
+      await pose('lost', 300)
+      expect(await actions(), 'temporary loss').toEqual(ready)
+      await page.clock.runFor(2200)
+    }
+    await expect.poll(() => videoState(page)).toBe('ended')
+    await expect(page.locator('.standing-choice button')).toBeVisible()
+    expect(await actions(), 'camera off at readiness').toEqual(ready)
+    const stay = ready[1]
+    await page.mouse.click(stay.x + stay.width / 2, stay.y + stay.height / 2)
+    await expect(page.locator('.home-view')).toBeVisible()
+    await expect(page.locator('.rising-view')).toHaveCount(0)
+  })
+}
+
 test('standing feedback cannot advance the guide and shuts off without an answer after rising', async ({ page }) => {
   await standingCamera(page)
   await page.clock.runFor(30_100)
