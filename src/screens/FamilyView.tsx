@@ -111,6 +111,10 @@ function Telemetry({ t, session, history, reducedMotion }: Props) {
   }, [replay])
 
   const live = tracking === 'live' && !paused && !replay
+  // Keep the renderer warm while waiting for a fresh reading. Recreating a
+  // GPU context on every missed frame can cause more gaps on slower devices.
+  const showHead = !reducedMotion && phase === 'focus' && session.camera && !paused && !replay
+  const mesh = live ? readings.mesh : null
   const values = replay ? replay.slice(0, cursor) : live ? readings.samples : []
   const background = live && phase === 'focus' ? readings.background : null
   const opacity = session.leaves && !reducedMotion ? Math.round((background?.opacity ?? 0) * 100) : 0
@@ -147,10 +151,10 @@ function Telemetry({ t, session, history, reducedMotion }: Props) {
         {session.issue && (!demo || tracking === 'timed') &&
           <p className="panel-note">{demo ? t.demoError : t[session.issue]}</p>}
         {replay && <p className="sample-label" role="status">{t.simulated}</p>}
-        {live && readings.mesh && <div className="face-pair">
-          <FaceMesh frame={readings.mesh} label={t.mesh} />
-          {!reducedMotion && phase === 'focus' && <div className="model-box" role="img" aria-label={demo ? t.guideModel : t.liveModel}>
-            <CoachHead pose={() => mirrorPose(history.latest(), performance.now())} />
+        {(mesh || showHead) && <div className="face-pair" hidden={!mesh}>
+          {mesh && <FaceMesh frame={mesh} label={t.mesh} />}
+          {showHead && <div className="model-box" role="img" aria-label={demo ? t.guideModel : t.liveModel}>
+            <CoachHead compact pose={() => mirrorPose(history.latest(), performance.now())} />
           </div>}
         </div>}
         {current && <dl className="angles">

@@ -84,7 +84,7 @@
 .setup-instruction figcaption { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .setup-instruction .coach-portrait { min-width:30%; margin:0; }
 .setup-instruction .detail { text-align:start; }
-.face-pair:has(.model-box) { display:grid; align-items:center; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:.5rem; }
+.face-pair:not([hidden]):has(.model-box) { display:grid; align-items:center; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:.5rem; }
 .face-pair .model-box { width:100%; border-radius:.75rem; }
 .face-pair:has(.model-box) .face-mesh { height:100%; object-fit:cover; }
 .rest-support { border-color:#567484; color:var(--color-teal); min-height:52px; font-size:clamp(1.1rem,4.5cqi,1.4rem); }

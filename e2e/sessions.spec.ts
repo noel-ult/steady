@@ -175,7 +175,9 @@ test('a walk needs no destination and stays selected through language change and
   await page.locator('.mode-card.standing').click()
   await page.getByRole('button', { name: 'Walk around', exact: true }).click()
   await expect(page.locator('h1')).toHaveText('A walk')
-  await page.getByRole('button', { name: 'I feel well', exact: true }).click()
+  // The two button centres can be within the cross-screen double-tap guard.
+  // Pick a distinct location for a deliberate second action.
+  await page.getByRole('button', { name: 'I feel well', exact: true }).click({ position: { x: 40, y: 25 } })
   await expect(page.getByRole('timer')).toContainText('30')
   await page.clock.fastForward(16_000)
   await page.locator('.language').click()

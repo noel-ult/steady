@@ -56,7 +56,8 @@ export function Practice({ t, session, send, repeat, history, reducedMotion }: {
           {repeat && <Repeat label={t.repeat} onClick={repeat} />}
         </div>
         <div className="setup-instruction">
-          <Mirror t={t} history={history} live={tracking === 'live' && !reducedMotion} />
+          <Mirror t={t} history={history} enabled={session.camera && !reducedMotion}
+            live={tracking === 'live' && !reducedMotion} />
           <p className="detail">{t.prepare}</p>
         </div>
         <div className="move-select" role="group" aria-labelledby="movement-question">

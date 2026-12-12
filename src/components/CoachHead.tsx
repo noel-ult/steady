@@ -5,8 +5,8 @@ const assets = import.meta.env.BASE_URL + 'coach/'
 
 // The parent supplies either an example pose or estimated head orientation.
 // Read it locally so the page and its visual target stay off the frame loop.
-export function CoachHead({ pose, illustration, fixedGaze = false }: {
-  pose?: () => HeadPose, illustration?: HeadPose, fixedGaze?: boolean
+export function CoachHead({ pose, illustration, fixedGaze = false, compact = false }: {
+  pose?: () => HeadPose, illustration?: HeadPose, fixedGaze?: boolean, compact?: boolean
 }) {
   const container = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -62,7 +62,7 @@ export function CoachHead({ pose, illustration, fixedGaze = false }: {
 
     async function load() {
       if (signal.aborted) return
-      gl = surface.getContext('webgl2', { alpha: false, antialias: true })
+      gl = surface.getContext('webgl2', { alpha: false, antialias: !compact })
       if (!gl || typeof createImageBitmap !== 'function') return
       surface.addEventListener('webglcontextlost', showStills, { signal })
       const response = await fetch(assets + 'head.glb', { signal })
@@ -92,14 +92,15 @@ export function CoachHead({ pose, illustration, fixedGaze = false }: {
       controller.abort()
       gl?.getExtension('WEBGL_lose_context')?.loseContext()
     }
-  }, [active, fixedGaze, sheet])
+  }, [active, fixedGaze, sheet, compact])
 
   return (
     <div className="coach-head relative block h-full w-full overflow-hidden" ref={container}
       key={active ? (fixedGaze ? 'example' : 'mirror') : 'portrait'} data-fixed-gaze={fixedGaze}
       data-renderer="still" data-yaw={0} data-pitch={0} aria-hidden="true">
       <img className="block h-full w-full" src={assets + 'centre.webp'} width={600} height={480} alt="" />
-      {active && <canvas className="absolute inset-0 h-full w-full" width={600} height={480} hidden ref={canvas} />}
+      {active && <canvas className="absolute inset-0 h-full w-full" width={compact ? 320 : 600}
+        height={compact ? 256 : 480} hidden ref={canvas} />}
       <svg className="absolute inset-0 block! h-full! w-full!" viewBox="0 0 400 320" aria-hidden="true">
         <image ref={image} width={400 * sheetSize} height={320 * sheetSize}
           href={tile ? sheet : undefined} x={-(tile % sheetSize) * 400} y={-Math.floor(tile / sheetSize) * 320} />

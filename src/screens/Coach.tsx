@@ -29,11 +29,13 @@ const choices = {
   unsure: { Icon: CircleEllipsis, label: 'different' },
 } as const
 
-export function Mirror({ history, t, live }: { history: MotionHistory, t: Copy, live: boolean }) {
+export function Mirror({ history, t, enabled, live }: {
+  history: MotionHistory, t: Copy, enabled: boolean, live: boolean
+}) {
   return (
     <figure className={'coach-portrait' + (live ? ' mirror-portrait' : '')}>
       <div className="model-box">
-        <CoachHead pose={live ? () => mirrorPose(history.latest(), performance.now()) : undefined} />
+        <CoachHead pose={enabled ? () => mirrorPose(history.latest(), performance.now()) : undefined} />
       </div>
       <figcaption>{live && <ScanFace aria-hidden="true" />}{live ? t.liveModel : t.guideModel}</figcaption>
     </figure>
@@ -84,7 +86,7 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
       : live ? t.cameraOnly : t.mirrorHint
     return <div className="activity coach coach-welcome beside">
       {heading(t.seatTitle, 'seat-copy')}
-      <Mirror history={history} t={t} live={live && !reducedMotion} />
+      <Mirror history={history} t={t} enabled={camera && !reducedMotion} live={live && !reducedMotion} />
       <div className="coach-body">
         <p id="seat-copy" className="instruction">{t.seatCue}</p>
         {!reducedMotion && <div className="camera-choice">
