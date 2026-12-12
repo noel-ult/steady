@@ -15,3 +15,6 @@ test-results/
 public/fonts/
 public/notices/
 public/vision/v1/wasm/
+
+# Optional local demo slide
+/steady-qr.svg

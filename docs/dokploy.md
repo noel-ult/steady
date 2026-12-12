@@ -23,3 +23,13 @@ curl -fsSI http://127.0.0.1:8080/sw.js
 ```
 
 Open [the local app](http://127.0.0.1:8080/) in a browser. To run the same browser tests as CI, install the Node dependencies with `npm ci`, run `npx playwright install chromium`, then run `STEADY_URL=http://127.0.0.1:8080 npm run test:e2e`. Stop the container with `docker stop steady-local`.
+
+## Make a code for the demo
+
+After the HTTPS site is live, replace the example host below with your site's hostname. Run the command locally from the repository after `npm ci`.
+
+```sh
+npm run qr -- https://your-host.example/
+```
+
+This writes `steady-qr.svg` for a slide or printout. The generator runs locally and accepts an HTTPS site root without credentials, query parameters or a fragment. Scan it on the intended phone and allow the offline files to finish downloading before disconnecting.
