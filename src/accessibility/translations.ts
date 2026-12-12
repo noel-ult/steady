@@ -2,8 +2,10 @@ import type { Locale } from './audio'
 import { coachEn, coachMl } from './coachCopy'
 import { shiftEn, shiftMl } from './shiftCopy'
 import { reportEn, reportMl } from './reportCopy'
+import { routineEn, routineMl } from './routineCopy'
 
 const en = {
+  ...routineEn,
   ...coachEn,
   ...shiftEn,
   ...reportEn,
@@ -11,7 +13,7 @@ const en = {
   unwell: 'I feel dizzy or unwell',
   help: 'Get help',
   practice: 'I’m feeling okay',
-  practiceTime: coachEn.practiceOn,
+  practiceTime: routineEn.seatedTitle,
   standing: 'I’m about to stand up',
   standingTime: 'Check before and after standing',
   soundOn: 'Sound on',
@@ -21,7 +23,7 @@ const en = {
   listening: 'Listening.',
   voiceWaiting: 'Microphone on hold.',
   voiceError: 'Voice commands are unavailable. Use the buttons.',
-  voiceHelp: 'Between prompts say “Practice”, “Stand up” or “I feel dizzy”. For advice say “Dizziness advice”, then “After getting up”, “Turning in bed” or “Other or unsure”. Choose “One target” or “Two targets”. Say “Show me” to watch, “Finish here” to stop watching, or “Done” to return from advice. Exercise confirmation requires a tap. You can say “Side to side”, “Up and down”, “Start”, “Pause”, “Resume”, “Clear and comfortable”, “X is blurry”, “Picture is blurry” or “Stop”.',
+  voiceHelp: 'Between prompts say “Practice”, “Stand up” or “I feel dizzy”. Say “Feet and hands”, “Choose my exercises”, “Watch all four” or “Repeat one exercise”. For advice say “Dizziness advice”, then “After getting up”, “Turning in bed” or “Other or unsure”. Choose “One target” or “Two targets”. Say “Show me” to watch, “Finish here” to stop watching, or “Done” to return from advice. Exercise confirmation requires a tap. You can say “Side to side”, “Up and down”, “Start”, “Pause”, “Resume”, “Clear and comfortable”, “X is blurry”, “Picture is blurry” or “Stop”.',
   family: 'Family & technology',
   back: 'Back',
   close: 'Close',
@@ -204,6 +206,7 @@ const en = {
 
 export type Copy = typeof en
 const ml: Copy = {
+  ...routineMl,
   ...coachMl,
   ...shiftMl,
   ...reportMl,
@@ -211,7 +214,7 @@ const ml: Copy = {
   unwell: 'തല ചുറ്റുന്നു / വയ്യ',
   help: 'സഹായം തേടാം',
   practice: 'എനിക്ക് സുഖമാണ്',
-  practiceTime: coachMl.practiceOn,
+  practiceTime: routineMl.seatedTitle,
   standing: 'എഴുന്നേൽക്കാൻ പോകുന്നു',
   standingTime: 'എഴുന്നേൽക്കുന്നതിന് മുമ്പും ശേഷവും',
   soundOn: 'ശബ്ദം ഓൺ',
@@ -221,7 +224,7 @@ const ml: Copy = {
   listening: 'ശ്രദ്ധിക്കുന്നു.',
   voiceWaiting: 'മൈക്ക് താൽക്കാലികമായി ഓഫാണ്.',
   voiceError: 'ശബ്ദ നിർദേശങ്ങൾ ലഭ്യമല്ല. ബട്ടണുകൾ ഉപയോഗിക്കൂ.',
-  voiceHelp: 'നിർദേശം കഴിഞ്ഞ് “പരിശീലനം”, “എഴുന്നേൽക്കണം”, “തല ചുറ്റുന്നു” എന്നിവ പറയാം. “തലകറക്കത്തെക്കുറിച്ച്” എന്നു പറഞ്ഞശേഷം “എഴുന്നേൽക്കുമ്പോൾ”, “കിടക്കയിൽ തിരിയുമ്പോൾ” അല്ലെങ്കിൽ “മറ്റൊരു സമയത്ത്” എന്നു പറയാം. “ഒരു ചിത്രം”, “രണ്ടു ചിത്രങ്ങൾ”, “മാതൃക കാണൂ”, “ഇവിടെ നിർത്താം”, “കഴിഞ്ഞു” എന്നിവയും പറയാം. പരിശീലനം പഠിച്ചിട്ടുണ്ടെന്ന് ബട്ടൺ അമർത്തി ഉറപ്പാക്കണം. “ഇരുവശത്തേക്കും”, “മുകളിലേക്കും താഴേക്കും”, “തുടങ്ങൂ”, “കാത്തിരിക്കൂ”, “തുടരൂ”, “വ്യക്തമായി കണ്ടു, സുഖമാണ്”, “അക്ഷരം മങ്ങി”, “ചിത്രം മങ്ങി”, “നിർത്തൂ” എന്നിവ പറയാം.',
+  voiceHelp: 'നിർദേശം കഴിഞ്ഞ് “പരിശീലനം”, “എഴുന്നേൽക്കണം”, “തല ചുറ്റുന്നു” എന്നിവ പറയാം. “കാലും കൈയും”, “വ്യായാമം തിരഞ്ഞെടുക്കാം”, “നാലും കാണാം”, “ഒരു വ്യായാമം ആവർത്തിക്കാം” എന്നിവ പറയാം. “തലകറക്കത്തെക്കുറിച്ച്” എന്നു പറഞ്ഞശേഷം “എഴുന്നേൽക്കുമ്പോൾ”, “കിടക്കയിൽ തിരിയുമ്പോൾ” അല്ലെങ്കിൽ “മറ്റൊരു സമയത്ത്” എന്നു പറയാം. “ഒരു ചിത്രം”, “രണ്ടു ചിത്രങ്ങൾ”, “മാതൃക കാണൂ”, “ഇവിടെ നിർത്താം”, “കഴിഞ്ഞു” എന്നിവയും പറയാം. പരിശീലനം പഠിച്ചിട്ടുണ്ടെന്ന് ബട്ടൺ അമർത്തി ഉറപ്പാക്കണം. “ഇരുവശത്തേക്കും”, “മുകളിലേക്കും താഴേക്കും”, “തുടങ്ങൂ”, “കാത്തിരിക്കൂ”, “തുടരൂ”, “വ്യക്തമായി കണ്ടു, സുഖമാണ്”, “അക്ഷരം മങ്ങി”, “ചിത്രം മങ്ങി”, “നിർത്തൂ” എന്നിവ പറയാം.',
   family: 'കുടുംബവും സാങ്കേതിക വിവരങ്ങളും',
   back: 'തിരികെ',
   close: 'അടയ്ക്കുക',

@@ -10,7 +10,11 @@ import { SessionControls } from '../components/SessionControls'
 import { Switch } from '../components/Switch'
 import { Repeat } from '../components/Repeat'
 import { CameraHint, Coach, Mirror } from './Coach'
-import { BLOCK_MS, clockText, PRACTICE_MS, remainingSeconds } from '../session/clock'
+import { BLOCK_MS, clockText, remainingSeconds } from '../session/clock'
+import { practiceDuration, skillInfo } from '../session/routine'
+import { shiftInstruction } from '../session/shiftGuide'
+import { ExerciseMenu, SelectRoutine, NextSkill, FeetAndHands, PlanReview } from './SeatedExercises'
+import type { routineCounts } from '../session/movementReport'
 import { slowerVisible, type Session, type Intent } from '../session/machine'
 
 // Subscribe within the decorative layer so changes do not repaint the letter.
@@ -24,28 +28,38 @@ function PeripheralLeaves({ history }: { history: MotionHistory }) {
   )
 }
 
-export function Practice({ t, session, send, repeat, history, reducedMotion, familyOpen, openReport, measured }: {
+export function Practice({ t, session, send, repeat, history, reducedMotion, familyOpen, openReport, measured, totals }: {
   history: MotionHistory, reducedMotion: boolean, familyOpen?: boolean
   t: Copy, session: Session, send: (event: Intent) => void, repeat?: () => void
   openReport?: () => void, measured: boolean
+  totals?: ReturnType<typeof routineCounts>
 }) {
   // Keep the user's choice across pauses, tracking gaps and round check-ins.
   const [hidden, setHidden] = useState(false)
   const { phase, elapsedMs, tracking, paused, issue } = session
+  const props = { t, session, send, repeat }
+  if (phase === 'activities') return <ExerciseMenu {...props} />
+  if (phase === 'selectRoutine') return <SelectRoutine {...props} />
+  if (phase === 'nextSkill') return <NextSkill {...props} />
+  if (phase === 'seatedIntro' || phase === 'seatedMove' || phase === 'seatedCheck' || phase === 'seatedDone')
+    return <FeetAndHands {...props} />
   const vertical = session.axis === 'vertical'
-  const { turn, twoTargets, shift } = session
+  const { turn, twoTargets, shift, routine } = session
+  const total = practiceDuration(routine)
+  const rounds = total / BLOCK_MS
   const blurText = twoTargets ? t.pictureBlur : t.blurRest
   const countLabel = twoTargets ? t.shiftsSeen : t.turnsSeen
-  const title = twoTargets ? t.shiftReady : t.ready
+  const title = twoTargets ? vertical ? t.highAndLow : t.shiftReady : t.ready
   const first = vertical ? t.downFirst : t.sideFirst
   const other = vertical ? t.upNext : t.sideNext
-  const directions = twoTargets ? [t.sunEyes, t.sunHead, t.leafEyes, t.leafHead, t.shiftObserved, t.restStill]
+  const directions = twoTargets ? [t.sunEyes, t[shiftInstruction('sunHead', session.axis)], t.leafEyes,
+    t[shiftInstruction('leafHead', session.axis)], t.shiftObserved, t.restStill]
     : [first, other, t.gentlePace, t.returnPrompt, t.turnAgain, t.continueTurns,
     t.frontPrompt, t.backAtCentre, t.restStill]
   const cue = session.secondCue ?? turn?.cue
   const holding = (tracking === 'lost' && !shift) || turn?.cue === 'restHead' || shift?.cue === 'restHead'
   const movementLabel = holding ? t.restStill
-    : shift ? shift.stage === 'seen' ? t.shiftObserved : t[shift.cue]
+    : shift ? shift.stage === 'seen' ? t.shiftObserved : t[shiftInstruction(shift.cue, session.axis)]
     : cue === 'comfortablePace' ? t.gentlePace
     : turn?.stage === 'away' ? t.returnPrompt
     : turn?.responded ? t.backAtCentre
@@ -57,7 +71,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
   const Direction = shift ? shift.cue.endsWith('Eyes') ? Eye : shift.stage === 'seen' ? Check : ScanFace
     : turn?.stage === 'away' || turn?.responded || cue === 'findCentre'
     ? ScanFace : vertical ? ArrowUpDown : ArrowLeftRight
-  const round = Math.min(PRACTICE_MS / BLOCK_MS, Math.floor(elapsedMs / BLOCK_MS) + 1)
+  const round = Math.min(rounds, Math.floor(elapsedMs / BLOCK_MS) + 1)
   const roundCount = session.cycles - (session.roundStart?.cycles ?? 0)
   const count = (n: number) => (
     <span className="motion-count">{countLabel} <strong>{n}</strong></span>
@@ -81,12 +95,12 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
     const hint = tracking === 'lost' ? t.lost : pending ? t.waiting : issue ? t[issue] + ' ' + t.timed
       : tracking === 'live' ? t.camera + ' · ' + t.live : t.privacy
     return (
-      <div className="activity prepare">
+      <div className={'activity prepare' + (routine ? ' routine-prepare' : '')}>
         <div className="practice-nav">
           <button className="tool square" aria-label={t.back} onClick={() => send({ type: 'coachBack' })}>
             <ArrowLeft aria-hidden="true" />
           </button>
-          <h1 tabIndex={-1}>{title}</h1>
+          <h1 tabIndex={-1}>{routine ? t.routineTitle : title}</h1>
           {repeat && <Repeat label={t.repeat} onClick={repeat} />}
         </div>
         <div className="setup-instruction">
@@ -94,7 +108,8 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
             live={tracking === 'live' && !reducedMotion} />
           <p className="detail">{t.prepare}</p>
         </div>
-        {twoTargets ? <div className="move-select"><p className="instruction">{t.shiftGuide}</p>
+        {routine ? <PlanReview t={t} routine={routine} /> :
+        twoTargets ? <div className="move-select"><p className="instruction">{t.shiftGuide}</p>
           <p className="detail">{t.shiftNote}</p></div> :
         <div className="move-select" role="group" aria-labelledby="movement-question">
           <p id="movement-question" className="instruction">{t.personal}</p>
@@ -127,11 +142,11 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
     )
   }
   if (phase === 'clarity') {
-    const hint = elapsedMs >= PRACTICE_MS ? t.finalCheck : session.camera ? t.checkNext : t.clarityHint
+    const hint = elapsedMs >= total ? t.finalCheck : routine ? t.nextCheck : session.camera ? t.checkNext : t.clarityHint
     return (
       <div className="activity clarity-view">
         <div className="review-kicker">
-          <span>{t.round} {elapsedMs / BLOCK_MS} / {PRACTICE_MS / BLOCK_MS}</span>
+          <span>{routine ? t[skillInfo[routine[(elapsedMs / BLOCK_MS) - 1]].label] : t.round} {elapsedMs / BLOCK_MS} / {rounds}</span>
           {repeat && <Repeat label={t.repeat} onClick={repeat} />}
         </div>
         <h1 tabIndex={-1}>{twoTargets ? t.bothClear : t.clarityTitle}</h1>
@@ -154,13 +169,17 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
         {session.demo && <p className="demo-label">{t.demoVideo}</p>}
         <FinishIcon className="finish-check" aria-hidden="true" />
         <h1 tabIndex={-1}>{stopped ? t.restTitle : t.complete}</h1>
-        <p className="instruction">{stopped ? twoTargets ? t.shiftRest : t.restHint : t.takeTime}</p>
+        <p className="instruction">{stopped ? routine ? t.routineRest : twoTargets ? t.shiftRest : t.restHint : t.takeTime}</p>
         {!session.demo && <div className="practice-summary">
           <dl>
             <div><dt>{t.sessionTime}</dt><dd>{clockText(Math.floor(elapsedMs / 1000))}</dd></div>
             <div><dt>{t.clearRounds}</dt><dd className="clear-count">{session.clearRounds}</dd></div>
           </dl>
           {session.last?.cycles !== undefined && (measured ? report(session.last.cycles) : <p className="detail">{t.reportNoData}</p>)}
+          {routine && totals && <div className="motion-totals">
+            {totals.returns !== undefined && <span>{t.turnsSeen} <strong>{totals.returns}</strong></span>}
+            {totals.shifts !== undefined && <span>{t.shiftsSeen} <strong>{totals.shifts}</strong></span>}
+          </div>}
           {openReport && <button className="action secondary open-report" type="button" onClick={openReport}>
             <FileChartColumn aria-hidden="true" />{t.viewReport}
           </button>}
@@ -178,13 +197,14 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
     : tracking === 'timed' && issue ? session.demo ? t.demoError : holding ? t.lost : t.timed : ''
   const LeafIcon = session.leaves ? EyeOff : Leaf
   return (
-    <div className={'activity practice-view' + (session.demo ? '' : ' guided') + (twoTargets ? ' dual' : '')}
+    <div className={'activity practice-view' + (session.demo ? '' : ' guided') + (twoTargets ? ' dual' : '') + (twoTargets && vertical ? ' dual-vertical' : '')}
+      data-skill={routine?.[round - 1]}
       data-shift-cue={shift?.cue} data-shift-stage={tracking === 'live' ? shift?.stage : undefined}
       data-turn-stage={tracking === 'live' ? turn?.stage : undefined}>
       <div className="practice-caption">
         {session.demo ? <span className="demo-label">{t.demoVideo}</span> :
-          <span className="round-label">{t.round} {round} / {PRACTICE_MS / BLOCK_MS}</span>}
-        <p className="clock" role="timer">{clockText(remainingSeconds(PRACTICE_MS, elapsedMs))}</p>
+          <span className="round-label">{routine ? t.exerciseWord : t.round} {round} / {rounds}</span>}
+        <p className="clock" role="timer">{clockText(remainingSeconds(total, elapsedMs))}</p>
       </div>
       <h1 tabIndex={-1} aria-live="polite">
         {slower ? <span role="status" className="text-berry">{t.slower}</span>
@@ -199,7 +219,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
       </div>}
       <div className={'anchor-slot' + (session.previewSlot ? ' with-preview' : '')}>
         {session.demo && canShowMotion && session.leaves && <PeripheralLeaves history={history} />}
-        {!paused && phase === 'focus' && (twoTargets ? <ShiftTargets t={t} cue={shift?.cue} /> : <VisualAnchor />)}
+        {!paused && phase === 'focus' && (twoTargets ? <ShiftTargets t={t} cue={shift?.cue} vertical={vertical} /> : <VisualAnchor />)}
         {session.previewSlot && canShowMotion && !familyOpen &&
           <PracticeMesh t={t} history={history} demo={session.demo} hidden={hidden} toggle={() => setHidden(value => !value)} />}
       </div>

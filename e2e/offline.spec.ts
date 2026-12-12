@@ -61,7 +61,7 @@ test('offline two-target narration follows the example, then the eyes and head, 
   const lengths = await page.evaluate(async () => {
     const ctx = new AudioContext()
     const frames: Record<string, number> = {}
-    for (const cue of ['vorIntro', 'shiftIntro', 'shiftExample', 'watchEnd', 'shiftCheck', 'shiftGuide',
+    for (const cue of ['activitiesIntro', 'vorIntro', 'shiftIntro', 'shiftExample', 'watchEnd', 'shiftCheck', 'shiftGuide',
       'sunEyes', 'sunHead', 'leafEyes', 'leafHead', 'restHead', 'shiftReview', 'shiftStop']) {
       const response = await fetch('/audio/ml-IN/' + cue + '.mp3')
       frames[cue] = (await ctx.decodeAudioData(await response.arrayBuffer())).length
@@ -76,7 +76,8 @@ test('offline two-target narration follows the example, then the eyes and head, 
     expected.push(lengths[cue])
     await expect.poll(plays).toEqual(expected)
   }
-  await step('.mode-card.practice', 'vorIntro')
+  await step('.mode-card.practice', 'activitiesIntro')
+  await step('.single-guide', 'vorIntro')
   await step('.exercise-choice button:last-child', 'shiftIntro')
   await step('.live-start', 'shiftExample')
   await step(12_100, 'watchEnd')
@@ -184,8 +185,10 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
       'vorIntro', 'vorStop', 'vorCheck', 'standPurpose',
       'findCentre', 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
       'pattern', 'gettingUp', 'rolling', 'unsure', 'quietRest',
-      'shiftIntro', 'shiftExample', 'shiftCheck', 'shiftGuide', 'sunEyes', 'sunHead', 'leafEyes', 'leafHead',
-      'shiftReview', 'shiftCameraReview', 'shiftStop']
+      'shiftIntro', 'shiftExample', 'shiftCheck', 'shiftGuide', 'sunEyes', 'sunHead', 'leafEyes', 'leafHead', 'sunHigh', 'leafLow',
+      'shiftReview', 'shiftCameraReview', 'shiftStop',
+      'activitiesIntro', 'pickSkills', 'setReady', 'highLowExample', 'newLetter', 'newPictures',
+      'seatedIntro', 'toesCue', 'heelsCue', 'handsCue', 'seatedReview', 'seatedEnd']
     const decoded: number[] = []
     for (const language of ['en-IN', 'ml-IN']) {
       for (const cue of cues) {
@@ -200,6 +203,6 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
     await ctx.close()
     return decoded
   })
-  expect(durations).toHaveLength(126)
+  expect(durations).toHaveLength(154)
   expect(Math.min(...durations)).toBeGreaterThan(0.1)
 })

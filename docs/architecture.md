@@ -2,19 +2,19 @@
 
 **Track 01 · Software-Based Solutions** · [Open Steady](https://steady.noelbiju.in/) · [Run the demo](../README.md#show-the-judges) · [Docker and Dokploy](dokploy.md)
 
-Steady offers two seated eye and head exercises, symptom check-ins before and after getting up and a direct route to help. No account is required. Camera and microphone access are optional.
+Steady offers a choice of seated exercises, check-ins before and after getting up and a direct route to help. It requires no account. Camera and microphone access are optional.
 
 **Quick demo.** On Home, use the chart button → **Watch two-target tracking** → **View model report**. This uses the local face tracker on an illustrated head with the camera off.
 
-**For an older adult.** Choose **I’m feeling okay → Two targets → Show me the exercise**. Keep your head still and watch the 3D example. For a live preview, enable **Mirror my head** on the welcome screen. A wireframe and portrait appear together. To demonstrate tracking without a webcam or any personal exercise, open the chart on Home, enable **Demo video**, then close the drawer to see the live mesh beside the X.
+**For an older adult.** Choose **I’m feeling okay → Watch all four** to see each movement with the camera off. The viewer stays still. **Move my feet and hands** opens a separate seated activity for someone feeling well. **Repeat one exercise → Mirror my head** opens the optional live preview. To demonstrate tracking without a webcam or personal exercise, use **Home → chart → Demo video**, then close the drawer to see the mesh beside the X.
 
 | Design question | What the prototype does | What a judge can verify |
 | --- | --- | --- |
-| What can I do before I have an exercise plan? | Watch the seated 3D example or use Dizziness advice to review a past episode. | Pause, replay and finish in either language with the camera off. Watching never starts a practice round. |
+| What can I do before I have an exercise plan? | Watch four examples, review an earlier episode in Dizziness advice or explore the seated feet and hands activity. | Watching never starts practice. The feet and hands activity waits for a personal answer after every step and never prompts standing. |
 | What does my camera see? | Draw a live wireframe beside a generic 3D head, with yaw and pitch underneath. | Turn on Mirror my head. The main screen follows the camera with the drawer closed. Loss of tracking clears the readings. |
 | What does the X do? | It stays still while a person practises a head movement already taught by a therapist. The person reports whether the X stayed clear. | The mesh follows the head without moving the X. A blur report ends practice. No number of turns starts another round. |
-| Why have two pictures? | The sun and leaf illustrate a change in gaze followed by a head movement. | Watch the eyes and then the head turn to the sun and to the leaf. The guide cannot check the viewer’s gaze. |
-| What did the camera measure? | Summarize movement during live focus and show how much of that time the camera observed. | On a fresh page, open Family and select **View sample report**. Check the simulated data label before printing or downloading. |
+| Why have two pictures? | The model moves its eyes before its head between pictures on the left and right or above and below. | In the last two examples the pictures stay fixed while the model changes direction. The camera cannot check the viewer’s gaze. |
+| What did the camera measure? | Show observed time and separate counts for returns to centre and shifts between settled head positions. | A report lists only exercises started. The Family drawer offers a labelled sample when no personal report is available. |
 | Why pause before getting up? | Keep the plan visible and check for symptoms while seated and after a possible rise. | Choose Walk around. Check that after 30 seconds the question waits. Head movement, tracking loss and silence must never trigger a rise cue. |
 | What day is it, and how do I get help? | Show local time of day, stationary guidance and the shortest available route to family or emergency help. | Interrupt a practice. Observe the timer, camera, commands and drawer disappear. |
 
@@ -26,19 +26,26 @@ Each row is a text wireframe, read from top to bottom. The persistent header con
 
 | Screen | Reading order | Action or transition |
 | --- | --- | --- |
-| Home | How are you feeling? → I feel dizzy or unwell → I’m feeling okay → I’m about to stand up | Help first, then Guided head and eye exercise and Check before and after standing. No automatic sitting detection. |
-| Head and eyes | Back and repeat → One target / Two targets → still head and target illustration → exercise description → optional Mirror my head → Show me the exercise / My therapist taught me this / Dizziness advice / Help | One target opens by default. Selecting a different exercise, leaving the screen, hiding the app or waiting a minute releases the camera preview. |
+| Home | How are you feeling? → I feel dizzy or unwell → I’m feeling okay → I’m about to stand up | Help first, then Seated exercises and Check before and after standing. No automatic sitting detection. |
+| Seated exercises | Head and eye routine → Choose my exercises / Watch all four → After sitting → Move my feet and hands → Repeat one exercise / Dizziness advice / Help | Opens without a timer or permission request. The activities have independent start and stop controls. |
+| Watch all four | Just watch → keep still → model and targets → step number, name and caption → Previous / Pause or Resume / Next → Finish here / Help | The four demonstrations last 12 seconds each. At the end, Watch again or Choose my exercises becomes available. Finish here returns to Seated exercises. |
+| Choose my exercises | Four toggle buttons with a short explanation each → count and duration → I was taught these / Watch all four / Help | Start empty. The user chooses one to four movements already taught by a therapist. Confirmation stays disabled until a selection exists. No timer or voice command can confirm prior instruction. |
+| Feet and hands | Purpose → three illustrated steps → seated setup and stop instructions → I feel well • Start / Help | Open from After sitting or from advice about getting up. Back returns to the previous screen. Starting requires a button press. |
+| Seated movement | Step number and time left → movement name → illustration → spoken and written cue → Pause or Resume / Stop / Help | Toe lifts, heel lifts and opening and closing the hands each get 10 seconds. The timer ends at a check-in. No camera, practice report or standing cue. |
+| Seated movement check | Do you still feel well? → rest reminder → next step if any → I feel well • Continue or Finish / Stop / Help | Wait indefinitely for a button press. Stop and Finish lead to rest advice and Done. Help immediately replaces the activity. |
+| Head and eyes | Back and repeat → One target / Two targets → still head and target illustration → exercise description → optional Mirror my head → Show me the exercise / My therapist taught me this / Dizziness advice / Help | Repeat one exercise opens here with One target selected. Selecting a different exercise, leaving the screen, hiding the app or waiting a minute releases the camera preview. |
 | Previous episode | When have you felt dizzy? → After getting up / Turning in bed / Other or unsure → Watch a 3D example / Help | Ask about the past while seated. The user can skip the question. No symptom is inferred. |
-| Seated advice | Previous choice → portrait → spoken and written guidance → Done / Watch a 3D example / Help | Discuss a blood pressure check, a positional assessment or the timing and duration of symptoms. No movement or test is requested. |
-| 3D example | Just watch → model and targets → Keep your own head still → description and Pause example / Resume example / Watch again → Finish here / My therapist taught me this / Help | The character turns and nods beside the X or shifts its eyes then head between the sun and leaf. Finish here leads to rest and advice to seek assessment. Watching starts no exercise. |
+| Seated advice | Previous choice → portrait → spoken and written guidance → Done / Feet and hands for After getting up / Watch a 3D example / Help | Discuss a blood pressure check, a positional assessment or the timing and duration of symptoms. Any activity is a separate choice. |
+| Single exercise example | Just watch → model and targets → Keep your own head still → description and Pause example / Resume example / Watch again → Finish here / My therapist taught me this / Help | The character turns and nods beside the X or shifts its eyes then head between the sun and leaf. Finish here leads to rest and advice to seek assessment. Watching starts no exercise. |
 | Rest here | Portrait → stay seated and seek advice → Done / Help | No time limit, tracking or practice record. |
-| Before moving | Stationary X or two pictures → question about feeling well and seeing the targets clearly at rest → Clear and comfortable / Stop and rest / Help | My therapist taught me this opens the check from either Head and eyes or the example and closes the preview. Back returns to the entry screen. No voice command or timer can confirm prior instruction. |
-| Practice setup | Back and repeat → portrait and seated setup → taught direction or eye and head sequence → Camera guidance → Start → Help | One target requires a choice of Side to side or Up and down. Two targets uses the horizontal axis. The camera starts off. The user can start without waiting for a pending camera. |
+| Before moving | Stationary X or two pictures → question about feeling well and seeing the targets clearly at rest → Clear and comfortable / Stop and rest / Help | Opens after I was taught these or My therapist taught me this. Any mirror preview closes. Back allows a change of selection. |
+| Practice setup | Back and repeat → seated setup → numbered selection or single exercise → Camera guidance → Start / Help | A selected routine fixes each direction in advance. Repeat one exercise offers a direction for the X or horizontal pictures. The camera starts off. Start without camera proceeds even if permission is pending. |
 | Focus | Round and time left → exercise and current cue → targets and optional mesh and angles → estimated returns or shifts → blur, Pause, Stop and Help controls | Hide live view keeps both pictures or the X still. Opening Family moves the preview into the drawer. **X is blurry** and **Picture is blurry** end practice and release capture. Demo coaching may cue Slower or start rest early. |
 | Rest | Time left → Relax and rest → empty target space → Pause / Stop / Help | Each block includes 20 seconds of focus and 10 seconds of rest. Rest suspends counting, adaptation and coaching. If selected, capture continues until the check-in. |
-| Clarity | Round → Did the X or both pictures stay clear? → Do you feel as well as before? → optional returns and pairs or head shifts → Clear and comfortable / Stop and rest / Help | Stop capture and wait for a response. A positive answer starts the next round or finishes the fourth. A tap can restart tracking if previously enabled. A spoken answer continues without the camera. The synthetic demo runs continuously. |
-| Paused practice | Frozen time → Paused → cleared target → Resume / Stop → Help | Pause releases the source. Resume starts a fresh capture if enabled. Stop returns Home. |
-| Finish | All done or Rest now → time including rests → rounds reported clear and comfortable → optional returns and pairs or shifts → View movement report → Done / Help | Reporting blur or choosing Stop and rest leads here early. Capture is off. Done clears clarity and pair counts and returns Home. |
+| Clarity | Exercise or round just finished → did the targets stay clear? → do you feel as well as before? → optional counts → Clear and comfortable / Stop and rest / Help | Capture stops. A positive answer finishes the last round, opens the next exercise check or continues a repeated exercise. No answer leaves the screen in place. |
+| Next exercise | Exercise number and name → new stationary targets → question about feeling well and seeing them clearly → Clear • Start with camera if still opted in / Clear • Start without camera / Stop and rest / Help | Only a fresh button press starts this exercise. Dismissing the camera, speaking the previous answer or hiding the page removes the camera option. |
+| Paused practice | Frozen time → Paused → cleared target → Resume / Stop → Help | Pause releases the source. A Resume button press can reopen an enabled camera. A spoken Resume keeps it off. Stop returns Home. |
+| Finish | All done or Rest now → time including rests → rounds reported clear and comfortable → available return and shift totals → View movement report → Done / Help | Reporting blur or choosing Stop and rest leads here early. Capture is off. Done clears clarity and pair counts and returns Home. |
 | Tracked example | Home → Family → Watch two-target tracking → model and wireframe → Pause / Stop / Help → Watch again / View model report | Camera and microphone stay off. Only measured model shifts appear. On failure, offer Try again and a clearly labelled sample. |
 | Movement report | Exercise and outcome → measured time, angles, speed and rounds when available → Print or save PDF / Download CSV | Open from Finish or from Family on Home. A fresh page offers a labelled simulation. Back closes the report. Help remains available. |
 | Choose an intention | What are you getting up for? → Water / Medicine / Restroom / Walk around → Stay seated → Help | A tap or a spoken intention, including one from Home, opens the seated check. |
@@ -57,7 +64,23 @@ The [reducer](../src/session/machine.ts) owns the activity. [useSession](../src/
 
 ```mermaid
 flowchart TD
-    H[Home] -->|Feeling okay| L[One target or Two targets with optional mirror]
+    H[Home] -->|Feeling okay| MENU[Seated exercises]
+    MENU -->|Watch all four| TOUR[Four watch-only examples]
+    TOUR -->|Finish here| MENU
+    TOUR -->|Choose my exercises| PICK[Select taught movements]
+    MENU -->|Choose my exercises| PICK
+    PICK -->|Watch all four| TOUR
+    PICK -->|I was taught these| Y
+    MENU -->|Move my feet and hands| STEPS[Feet and hands]
+    N -->|Feet and hands from After getting up| STEPS
+    STEPS -->|I feel well and choose Start| MOVE[One seated step]
+    MOVE -->|10 seconds| FEEL{Still feeling well?}
+    FEEL -->|Continue to next step| MOVE
+    FEEL -->|Finish or Stop| ENDSTEP[Rest seated]
+    MOVE -->|Stop| ENDSTEP
+    ENDSTEP -->|Done| H
+    MENU -->|Dizziness advice| E
+    MENU -->|Repeat one exercise| L[One target or Two targets with optional mirror]
     L -->|Show me the exercise, release camera| X[3D illustration only]
     L -->|Dizziness advice| E[Previous episode]
     E -->|Choose one| N[Seated advice]
@@ -70,12 +93,15 @@ flowchart TD
     X -->|My therapist taught me this| Y
     Y -->|Stop| Z
     Y -->|Yes| P[Prepare]
-    P -->|Start the selected exercise| F[Focus]
+    P -->|Start with camera or timer| F[Focus]
     F -->|Target blurs| D[Finish and review]
     F -->|20 seconds or early rest| R[Rest]
-    R -->|At the block boundary| C{Targets clear and feeling as well as before?}
-    C -->|Yes and more rounds| F
-    C -->|Fourth round or stop and rest| D
+    R -->|Release camera at 30 seconds| C{Targets clear and feeling as well as before?}
+    C -->|Yes and repeating same exercise| F
+    C -->|Yes and another exercise selected| NEW{Well and new targets clear?}
+    NEW -->|Explicit start with or without camera| F
+    NEW -->|Stop and rest| D
+    C -->|Last round or stop and rest| D
     D --> H
     D -->|View movement report| J[Local report with PDF or CSV export]
     V -->|From Home only| J
@@ -96,17 +122,35 @@ flowchart TD
     T[Home or practice] -.->|Chart or Shift+D| V[Family and technology]
     V -.->|Close or Escape| T
     V -->|Demo video on| M[Continuous synthetic example]
+    V -->|Watch two-target tracking from Home| MODEL[Measure the illustrated head]
+    MODEL -->|View model report| J
 ```
 
-- **Head and eyes.** [Coach](../src/screens/Coach.tsx) offers the example, a direct path for people taught the exercise and separate advice about past dizziness. Each releases the welcome preview. The example never issues a movement instruction. The person confirms prior instruction and checks how they feel and see the selected targets at rest. [Practice](../src/screens/Practice.tsx) begins only after a positive answer, a direction choice for the X and Start. Camera guidance needs a fresh opt-in in setup.
-- **Clarity.** A user report after a round adds one to the count of rounds reported clear and comfortable. The initial target check and camera readings cannot increase the count. Reporting blur stops the timer, releases capture and opens the rest summary without crediting the current round. Silence never starts another round.
-- **Timed practice.** Active seconds come from `performance.now()` minus a monotonic origin. Callbacks recalculate the next boundary. The clock clamps delayed ticks and camera coverage at the next check-in. The four blocks total two active minutes. Waiting at questions does not consume active time. An early rest shortens only the current focus interval.
-- **Illustration.** The [3D guide](coach-head.md) uses two 12-second steps for the X or one for the pictures, then awaits the user indefinitely. Hiding the page pauses the example. Resume starts the current step again, including its narration. The seated advice, mirror, illustration and first clarity question contribute no practice time or journal entry.
-- **Interruptions.** Pause or a hidden tab freezes timed practice, stops capture and cancels speech. Resume restores the elapsed offset. Back during preparation returns to the prior check. Stop during timed practice and Stay seated return Home. Hidden preparation cancels camera setup. Before selection, no standing timer runs. Once selected, other intentions are ignored until exit.
+### Seated activities
+
+[SeatedExercises](../src/screens/SeatedExercises.tsx) presents the choices. [The routine list](../src/session/routine.ts) fixes display order and maps each choice to one detector and one axis. A user can select any of the 15 nonempty subsets. Selecting in a different order gives the same sequence. Back from the first check returns to the selection. Watching from the picker retains the selection when returning via Back or Choose my exercises.
+
+| Selected exercise | Fixed display | Camera observation | CSV activity |
+| --- | --- | --- | --- |
+| Side turns | X | Yaw departure and return to centre | `one_target_horizontal` |
+| Nods | X | Pitch departure and return to centre | `one_target_vertical` |
+| Side-by-side targets | Sun left, leaf right | Change in settled yaw | `two_targets_horizontal` |
+| High and low targets | Sun above, leaf below | Change in settled pitch | `two_targets_vertical` |
+
+- **Choosing a routine.** `activities → selectRoutine → target → prepare` requires a manual affirmation of prior instruction, a check at rest and Start. The camera starts off. A routine includes each selected movement once. No measurement changes the selection.
+- **Repeating one exercise.** [Coach](../src/screens/Coach.tsx) offers a mirror, an example of the selected exercise and advice on past episodes. Confirming prior instruction from the welcome screen or its example opens the same stationary target check. [Practice](../src/screens/Practice.tsx) requires a direction for the X. This path repeats one task for up to four rounds.
+- **Feet and hands.** `seatedIntro → seatedMove → seatedCheck` runs separately from both head practice and standing. [The step clock](../src/session/seated.ts) caps even a late tick at the current 10-second boundary. Pause or a hidden page freezes the step. Resume uses the time remaining. Each manual response starts just the next step or ends at `seatedDone`. The [illustrations](../src/components/SeatedMotion.tsx) remain still when motion is reduced. A Stop button ends at seated rest. Spoken Stop returns Home. No movement or symptom is measured.
+
+### Timing and interruptions
+
+- **Clarity.** A positive answer at `clarity` credits only the round just completed. The first stationary check, `nextSkill` and camera observations never increase that count. In a selected routine the next task waits for a fresh start at `nextSkill`, even after a positive answer. In repeated practice a positive answer continues the same task if another round remains. Reporting blur ends practice without crediting an unfinished round.
+- **Timed practice.** Each selected exercise uses a 30-second block, including up to 20 seconds of focus. The display therefore offers 30, 60, 90 or 120 seconds. The clock uses `performance.now()` and clamps delayed ticks and camera coverage at the next check-in. Pauses and time spent answering questions do not use active time. Early rest shortens only the focus interval. The synthetic video demo skips the check-ins.
+- **Illustration.** The [3D guide](coach-head.md) advances through the four examples, then waits. The separate single-exercise example has two steps for the X or one for the pictures. Each step lasts 12 seconds. Hiding the page pauses the illustration and disables stepping. Resume replays the current step with narration. Neither example records practice.
+- **Interruptions.** Pause or a hidden tab freezes timed practice, stops capture and cancels speech. Resume restores the elapsed offset. Back during preparation returns to the prior check. Hiding the page during preparation cancels camera setup. Stop during head practice and Stay seated in the standing guide return Home. The standing timer starts only after an intention and a positive seated check. Once selected, the intention stays fixed until exit.
 - **Help.** The unwell action wins over every activity. It discards the intention, stops media, the worker and commands, and replaces pending speech with the help cue if enabled. A session-storage flag restores Help on reload when available. A family or emergency link silences playback. External navigation cannot restart a routine.
 - **Drawer.** Home and practice allow opening and closing without changing elapsed time. The shortcut ignores text editing, key repeats and modifier combinations. Entering standing or Help closes the drawer. At narrow widths the panel follows the main task, with a direct Help exit. Starting or reopening the synthetic demo on a phone brings the face and mesh into view and closing the panel shows the target. In personal practice the target keeps its position when the drawer opens or closes mid-session.
 - **Sources.** Turning on Demo video ends a running real practice and starts a labelled two-minute demo. Turning it off returns Home. Demo sessions never replace the last real summary, save a baseline or add to daily totals. The separate ten-second sample is available only on Home. Ending it restores the real readings.
-- **Voice.** A local pack, explicit opt-in and actual microphone capture are required. Recognition pauses while prompts play. The commands in [English and Malayalam](../README.md#sound-and-hands-free-controls) let users open the example, pause, report blur and ask for help. A spoken Resume or Clear and comfortable at a round check continues without reopening the camera. Help, returning Home, changing language and hiding the page end opt-in. Commands cannot grant camera access, confirm prior instruction or standing, send or dial. Large touch controls remain available.
+- **Voice.** Local recognition needs an available language pack, explicit opt-in and microphone access. Listening pauses while prompts play. [English and Malayalam commands](../README.md#sound-and-hands-free-controls) open the activities, examples and advice, pause practice, report blur and request Help. A spoken Resume or Clear and comfortable at a round check leaves capture off. Voice cannot confirm prior instruction, start the next selected exercise, answer a feet and hands check, confirm standing readiness, call or send. Returning Home, Help, a language change and hiding the page end opt-in.
 - **Control stability.** A second pointer press within 450 ms and 22 CSS pixels of a tap that just changed screens cannot activate a new action beneath it. Help and keyboard or assistive activations remain immediate. Distinct buttons prevent a held Stop press from becoming a positive answer as the follow-up appears. The seated setup reserves space for the portrait and camera notices. During practice the targets, Pause, Stop and Help stay fixed across tracking loss and recovery. The standing guide reserves the longest status message and the camera button’s space, including after automatic shutdown. Neither a lost face nor a timeout can put the readiness button under the previous exit.
 
 ## Interpreting camera feedback
@@ -130,7 +174,7 @@ The detector drops partial movements and unpaired sides when it loses the face, 
 
 During the same capture, recovery requires a new quiet window within ±2° of the original reference on both axes. A held turn cannot become the new centre. After a pause, a hidden page or a round break, the next capture establishes a fresh reference.
 
-[useSession](../src/session/useSession.ts) carries forward only confirmed totals. The reducer ignores observations after the focus boundary, including delayed callbacks. Under-sampling or continuous motion may miss the return window. For a tracked session with no confirmed return, the check-in and summary explain that the camera could not confirm one. Family shows a dash. Timer-only sessions have no measured count. **Returns seen** and **Pairs seen** are estimates. The thresholds filter noise and do not prescribe a range of motion. There is no repetition goal.
+[useSession](../src/session/useSession.ts) carries forward only confirmed totals. A fresh detector starts on each new capture, so a partial turn or unpaired side cannot carry over. The reducer ignores observations after the focus boundary, including delayed callbacks. Under-sampling or continuous motion may miss a return. The check-in can explain that the camera could not confirm one. A measured zero is distinct from an unmeasured count. **Returns seen** and **Pairs seen** are estimates. The thresholds filter noise and do not prescribe a range of motion. There is no repetition goal.
 
 ### Choosing a cue for one target
 
@@ -141,16 +185,16 @@ During the same capture, recovery requires a new quiet window within ±2° of th
 
 ### Eye and head shifts between two targets
 
-[ShiftTargets](../src/components/ShiftTargets.tsx) keeps a sun on the left and a leaf on the right. [The guide](../src/session/shiftGuide.ts) changes the highlighted picture and gives a separate eyes cue and head cue for each one. With a timer alone, the usual order is sun eyes at 0 s, sun head at 4 s, leaf eyes at 9 s, leaf head at 13 s and rest at 18 s. The regular rest screen begins at 20 s. These intervals leave room for speech in both languages. There is no speed or angle goal.
+[ShiftTargets](../src/components/ShiftTargets.tsx) keeps both pictures still. Side-by-side targets use a sun on the left and a leaf on the right. High and low targets put the sun above the leaf. The selected axis is yaw for the first arrangement and pitch for the second. [The guide](../src/session/shiftGuide.ts) changes the highlighted picture and gives a separate eyes cue and head cue for each one. With a timer alone, the usual order is sun eyes at 0 s, sun head at 4 s, leaf eyes at 9 s, leaf head at 13 s and rest at 18 s. The regular rest screen begins at 20 s. These intervals leave room for speech in both languages. There is no speed or angle goal.
 
 With camera guidance, [ShiftDetector](../src/vision/shiftDetector.ts) starts a fresh observation for each picture.
 
 | Cue | What the camera looks for | Next step |
 | --- | --- | --- |
 | Eyes | Four or more frames spanning at least 500 ms. The combined raw and smoothed yaw span and pitch span must each stay within 2.5°. The midpoint of each range is the reference. | After at least four seconds, a settled reference permits the head cue if five seconds remain. No reference after six seconds leads to rest. |
-| Head | Raw and smoothed yaw must move at least 4° to the same side of the reference. A second qualifying frame indicates motion. A settled endpoint requires the same 2.5° bound over at least four frames and 400 ms away. | Record at most one shift per picture. After at least five seconds, a shift during the sun cue permits the leaf sequence only if at least 9.5 seconds remain. Otherwise the guide waits briefly for a shift or rests. Rest follows the final head cue. |
+| Head | Both raw and smoothed angles on the selected axis must move at least 4° to the same side of the reference. A second qualifying frame indicates motion. A settled endpoint requires the same 2.5° bound over at least four frames and 400 ms away. | Record at most one shift per picture. After at least five seconds, a shift during the sun cue permits the leaf sequence only if at least 9.5 seconds remain. Otherwise the guide waits briefly for a shift or rests. Rest follows the final head cue. |
 
-The detector rejects stale timestamps, gaps over 250 ms, invalid samples and single-frame yaw jumps over 45°. A pitch excursion over 4° from the reference or a switch to the opposite side during a shift clears the pending observation. A brief tracking gap during the opening four-second eyes-only window clears the reference. A new quiet observation is required before the head cue and the timer never extends. A later interruption, a disconnected camera, a pause or a Slower cue cancels further movement prompts for this round. A new round requires a positive check-in. The detector cannot tell whether the user saw the indicated picture, moved the eyes first or turned toward the correct side. It never counts returns or pairs in this exercise.
+The detector rejects stale timestamps, gaps over 250 ms, invalid samples and single-frame pose jumps over 45°. Moving more than 4° on the other axis or crossing 4° to the opposite side of the reference clears the pending observation. A brief tracking gap during the opening four-second eyes-only window clears the reference. A new quiet observation is required before the head cue and the timer never extends. A later interruption, a disconnected camera, a pause or a Slower cue cancels further movement prompts for this round. Every new round requires a positive check-in. The detector cannot tell whether the user saw the indicated picture, moved the eyes first or turned toward the correct side. It never counts returns or pairs in this exercise.
 
 ### Standing check
 
@@ -216,8 +260,9 @@ The factor 4/s puts the spread term on the same numerical scale as velocity. It 
 ### Capture, demonstration and recovery
 
 - Capture aims for 15 fps with one image in flight. The worker closes every bitmap. It returns numeric readings and, when requested, the latest 478 landmark pairs. [FaceMesh](../src/components/FaceMesh.tsx) draws MediaPipe’s topology. [LivePortrait](../src/components/LivePortrait.tsx) and [PracticeMesh](../src/components/PracticeMesh.tsx) subscribe directly to the latest frame. They work with Family closed. The plots retain at most 160 samples or 10 seconds and refresh at 10 Hz.
-- Missing matrices and gaps over 250 ms break continuity. A stale result or lost face clears the mesh, readings and any demo leaves. After two seconds without recovery the source closes. The X or both pictures stay fixed and the clock continues. The interrupted guide holds the rest cue. No movement is inferred during the gap.
-- Missing APIs, denial, a disconnected stream, model failure or a startup timeout allow use without the camera. Choosing Start without camera while a prompt is pending releases even a late grant. Permission, playback and a warm worker start each have a 12-second timeout. A cold model download gets up to 45 seconds. These deadlines only apply to technical setup.
+- Missing matrices and gaps over 250 ms break continuity. A stale result or lost face clears the mesh, readings and any demo leaves. After two seconds without recovery the source closes. The X or both pictures stay fixed and the clock continues. A lost reference can lead to a rest cue for the rest of that round. No movement is inferred during the gap.
+- The mirror and preparation each have a one-minute camera timeout. Changing the exercise in the mirror, Back, hiding the page, Pause, blur, Help and exiting release capture. During practice the stream can remain open through timed rest. At `clarity` and `nextSkill` it is closed. Starting the next selected exercise with the camera requires a new button press and a fresh reference.
+- Missing APIs, denial, a disconnected stream, model failure or a startup timeout allow use without the camera. Choosing Start without camera while permission is pending releases even a late grant. Permission, playback and a warm worker start each have a 12-second timeout. A cold model download gets up to 45 seconds. These deadlines only apply to technical setup.
 - **Demo video** uses the [bundled 16-second 3D loop](demo-video.md) in WebM or MP4. A local blob avoids offline range requests. A monotonic callback timestamp survives loop boundaries. The same worker, tracker, filter and charts run on the decoded frames. No webcam is opened. After a brief stall, leaves can return only with renewed steady tracking and an existing opt-in. A chosen Hide setting, reduced motion and fallback to the timer keep them off.
 - **Replay sample** is the last fallback if video decoding or inference is unavailable. It runs deterministic synthetic matrices through the tracker and pacer. The graph marks the sample as simulated. Slower occurs at 2.5 and 7.5 seconds, then early rest at 8.4 seconds.
 - **Demo coaching** starts off. With it enabled during live focus, sustained smoothed speed above 45°/s for 300 ms requests Slower. It takes 500 ms below 36°/s and at least five seconds since the last cue to rearm. Two seconds above 45°/s starts rest for the remainder of the current block. These example constants are unrelated to a personal safety assessment. A demo exit clears demo coaching.
@@ -232,7 +277,7 @@ The worker finishes each frame before another is sent. Slow inference extends wa
 
 ## Movement report
 
-[MovementRecorder](../src/session/movementReport.ts) starts at the first focus interval of a real practice. It maintains one [MotionStats](../src/vision/motionStats.ts) accumulator for the session and one per entered round, at most four. The report uses the reducer’s accepted returns or shifts, pause transitions, tracking losses during live focus, Slower cues and early rests. The mirror, watch-only examples, standing checks and Demo video cannot add samples to it. The independent ten-second live chart can clear without losing the session totals. A separate copy of the same pose filter starts at the first eligible raw pose in each segment. This prevents movement while positioning the camera from registering in the report.
+[MovementRecorder](../src/session/movementReport.ts) starts at the first focus interval of a real practice. It maintains one [MotionStats](../src/vision/motionStats.ts) accumulator for the session and one per entered round, at most four. The report uses the reducer’s accepted returns or shifts, pause transitions, tracking losses during live focus, Slower cues and early rests. The mirror, watch-only examples, feet and hands, standing checks and Demo video cannot add samples to it. The independent ten-second live chart can clear without losing the session totals. A separate copy of the same pose filter starts at the first eligible raw pose in each segment. This prevents movement while positioning the camera from registering in the report.
 
 | Measure | Calculation and interpretation |
 | --- | --- |
@@ -248,9 +293,11 @@ For example, if a camera records 12 seconds of valid intervals in 18 seconds of 
 
 After capture stops, **View movement report** opens the summary at Finish. **Stop** returns directly to Home, where the latest practice report is available through the Family drawer. On a fresh page, **View sample report** uses [synthetic matrices](../src/vision/sampleTrace.ts) and carries a simulation label. **Print or save PDF** uses the browser’s print dialog. **Download CSV** creates a local file of aggregates. The report sends no measurements to the host or family contact. Exported copies remain under the user’s control after page data is cleared.
 
-At each check-in the count covers just the round that ended. The finish screen shows the total. A two-target observation stores the prompt and the absolute shortest yaw change between the midpoints of the two settled yaw windows. It never infers gaze, intended direction or improvement from that angle. Each measured round distinguishes `seen`, `not_seen` and `not_prompted`. A timer-only round leaves those fields empty.
+Each round stores the exercise actually started. Stopping on a new target check leaves that exercise out. The check-in describes the round just completed. Finish, Family and the detailed report show separate totals for returns and picture shifts. [The count function](../src/session/movementReport.ts) includes only rounds with a measured interval. A measured zero stays zero. A category with no readings has no total.
 
-[The CSV exporter](../src/session/reportValues.ts) labels the source of each row as `camera`, `timer`, `mixed` or `simulated`. A mixed session combines camera and timer guidance, for instance after a spoken check-in. Camera selection alone does not prove a usable frame interval. Fields for unavailable movement counts stay blank. The first data row holds totals, followed by one row per entered practice round. Empty cells represent unavailable or inapplicable values. The CSV omits individual answers, check-in totals, contact details, frame timestamps and raw traces.
+A two-picture observation stores the prompt and the absolute difference between the two settled midpoints on the selected axis. Horizontal changes use the shortest yaw arc and vertical changes use pitch. The observation establishes neither gaze nor direction toward the intended target. For measured picture prompts the CSV distinguishes `seen`, `not_seen` and `not_prompted`. Timer-only and X rounds leave these fields empty.
+
+[The CSV exporter](../src/session/reportValues.ts) labels the source of each row as `camera`, `timer`, `mixed` or `simulated`. A mixed session combines camera and timer guidance, for instance after a spoken check-in. Camera selection alone does not prove a usable frame interval. Fields for unavailable movement counts stay blank. The first data row holds totals, followed by one row per entered practice round. A selected routine uses `guided_routine` for the total and the [axis-specific activities](#seated-activities) for its rounds. The repeat path keeps its existing `one_target_horizontal`, `one_target_vertical` or `two_targets` label. `returns_seen` and `shifts_seen` stay in separate columns. Empty cells represent unavailable or inapplicable values. The CSV omits individual answers, check-in totals, contact details, frame timestamps and raw traces.
 
 ## Project layout
 
@@ -285,15 +332,16 @@ steady/
 │   └── qr.mjs                       Generate a code for the deployed URL
 ├── src/
 │   ├── main.tsx, App.tsx, types.ts, vite-env.d.ts
-│   ├── styles.css, activity.css, family.css, coach.css, live.css, shifts.css, report.css, example.css
+│   ├── styles.css, activity.css, family.css, coach.css, live.css, shifts.css, report.css, example.css, routine.css
 │   ├── offline.ts, sw.ts            Registration, core and camera caches
 │   ├── accessibility/
 │   │   ├── audio.ts, coachCopy.ts, commands.ts, spokenText.ts
-│   │   └── translations.ts, shiftCopy.ts, reportCopy.ts, useGuidance.ts
+│   │   └── translations.ts, shiftCopy.ts, routineCopy.ts, reportCopy.ts, useGuidance.ts
 │   ├── components/
 │   │   ├── Header.tsx, ModeCard.tsx, Switch.tsx
 │   │   ├── Repeat.tsx, SessionControls.tsx, UnwellButton.tsx
 │   │   ├── Horizon.tsx, VisualAnchor.tsx, ShiftTargets.tsx
+│   │   ├── SeatedMotion.tsx, SeatedMotion.css
 │   │   ├── ContactForm.tsx, PracticeLog.tsx
 │   │   ├── CoachHead.tsx, FaceMesh.tsx, LivePortrait.tsx
 │   │   └── PracticeMesh.tsx, PracticeMesh.css, VelocityChart.tsx
@@ -302,10 +350,10 @@ steady/
 │   │   ├── journal.ts, useJournal.ts  Local totals and expiry
 │   │   └── summary.ts               Bounded motion history and coverage
 │   ├── screens/
-│   │   ├── Home.tsx, Coach.tsx, Practice.tsx, Standing.tsx
+│   │   ├── Home.tsx, Coach.tsx, Practice.tsx, SeatedExercises.tsx, Standing.tsx
 │   │   └── Unwell.tsx, FamilyView.tsx, MovementReport.tsx, TrackingExample.tsx
 │   ├── session/
-│   │   ├── clock.ts, lesson.ts, shiftLesson.ts, machine.ts
+│   │   ├── clock.ts, lesson.ts, shiftLesson.ts, machine.ts, routine.ts, seated.ts
 │   │   ├── movementReport.ts, reportValues.ts, shiftObservations.ts, trackedExample.ts
 │   │   └── pacing.ts, turnGuide.ts, shiftGuide.ts, useSession.ts
 │   └── vision/
@@ -325,19 +373,21 @@ steady/
 │   ├── guidance.test.ts, journal.test.ts, machine.test.ts, movement.test.ts
 │   ├── motionStats.test.ts, movementReport.test.ts, reportValues.test.ts
 │   ├── shiftDetector.test.ts, shiftGuide.test.ts, shiftLesson.test.ts
-│   ├── pacing.test.ts, turnDetector.test.ts, turnGuide.test.ts
+│   ├── pacing.test.ts, routine.test.ts, turnDetector.test.ts, turnGuide.test.ts
 │   └── visionAssets.test.ts, vor.test.ts
 └── e2e/                             Playwright and axe
     ├── cameraReadings.ts, coachFlow.ts, mockVoice.ts
     ├── accessibility.spec.ts, coach.spec.ts, cold-camera.spec.ts, commands.spec.ts
     ├── demo.spec.ts, family.spec.ts, install.spec.ts, offline.spec.ts
     ├── movement-report.spec.ts, round-sources.spec.ts, tracked-example.spec.ts
-    ├── sessions.spec.ts, shifts.spec.ts
+    ├── routine.spec.ts, seated-moves.spec.ts, sessions.spec.ts, shifts.spec.ts
     └── turns.spec.ts, vision.spec.ts, vor.spec.ts
 ```
 
 ### Regression checks
 
+- [Routine tests](../tests/routine.test.ts) cover all 15 selections, the two distinct checks between exercises, delayed clocks, pauses and exits. [Browser tests](../e2e/routine.spec.ts) cover the offline tour, timer-only exports in both languages, mixed axes, camera release and separate totals. [Feet and hands tests](../e2e/seated-moves.spec.ts) check manual transitions and confirm the activity requests no video and writes no journal.
+- [Audio tests](../tests/audio.test.ts) and [guidance tests](../tests/guidance.test.ts) check grouped requests, playback deadlines and voice command boundaries. [Offline tests](../e2e/offline.spec.ts) decode the recordings in both languages.
 - [Detector tests](../tests/turnDetector.test.ts) cover drift, isolated outliers, wraparound, agreement between raw and smoothed poses, missed returns, non-overlapping pairs and recovery at the original centre. [Standing tests](../tests/movement.test.ts) cover the separate visible movement signal.
 - [Guide tests](../tests/turnGuide.test.ts) exercise the two entry checks, cue timing, repeated loss, delayed rest, fresh calibration and suppression of late directions on resume or language changes.
 - [Shift detector tests](../tests/shiftDetector.test.ts) and [cue tests](../tests/shiftGuide.test.ts) check the settled endpoints, eye and head ordering, clock boundaries, lost references, one count per cue and no counts in timed practice.
@@ -356,19 +406,20 @@ The [Google Face Landmarker float16 v1 bundle](https://storage.googleapis.com/me
 
 | Where | Contents | Lifetime |
 | --- | --- | --- |
+| Memory | Current selection, progress through the illustrations or seated steps | Discarded on exit. The previous selection survives a trip to the four-part preview and back to the picker. |
 | Memory | Reported clear and comfortable rounds, observed pairs | Current practice and its finish screen only. Leaving practice or reloading discards these counts. |
 | Memory | Aggregate round and session measurements, exercise type and observed returns or shifts | Available for the latest practice in this page. A new session summary replaces the old one. Reloading or clearing history removes it. |
-| Memory | Latest mesh with angles, up to ten seconds of numeric readings, one past symptom choice or intention, the last timed practice or standing summary and command opt-in | Stopping capture drops the live readings. The past choice clears on leaving advice and the intention clears on exit. Reload drops the last report and command opt-in. |
+| Memory | Latest mesh with angles, up to ten seconds of numeric readings, one past symptom choice or intention, the last timed practice or standing summary and command opt-in | Stopping capture drops the live readings. After getting up is retained only for Back from the feet and hands introduction. Starting the steps or leaving that flow discards it. An intention clears on exit. Reload drops the last report and command opt-in. |
 | Session storage | `steady:help` return flag | Until explicit Home or the tab session ends |
 | Local storage | `steady:locale`, `steady:sound` and optional `steady:family:v1` name, international number and channel | This browser until changed or cleared. Family contact is visible to anyone who can use the browser. |
 | Local storage | `steady:journal:v1` with calendar day, practice count, active seconds, tracked seconds, background reductions and one learned baseline with its own day | Today and six preceding local dates. Prune on app launch, read, write, midnight and page return. Clear history and baseline on Home requires confirmation. |
 | Cache Storage | Static versioned app files, both languages, synthetic demo clips and optional inference runtime | Until updated, cleared or evicted by the browser |
 
-Only real timed practice lasting at least one second contributes to the seven-day log. It counts once on completion, interruption or stop, assigned to its local end date. The log excludes clarity and comfort reports, returns, shifts, pairs, angle and speed summaries, demos, raw sensor data, contact and intentions. Camera coverage is tracked seconds divided by active seconds, excluding setup and pauses. A background reduction counts a UI event only. A shared browser cannot distinguish different people. Clearing history also clears the in-memory last session on that page. If storage is blocked, the session can still run. A contact saved only in memory is lost on reload.
+Only real head and eye practice lasting at least one second contributes to the seven-day log. It counts once on completion, interruption or stop, assigned to its local end date. The log excludes clarity and comfort reports, returns, shifts, pairs, angle and speed summaries, demos, raw sensor data, contact and intentions. Camera coverage is tracked seconds divided by active seconds, excluding setup and pauses. A background reduction counts a UI event only. A shared browser cannot distinguish different people. Clearing history also clears the in-memory last session on that page. If storage is blocked, the session can still run. A contact saved only in memory is lost on reload.
 
 The [English and Malayalam recordings](voice.md) play through Web Audio. Repeating the same instruction within 1.5 seconds is ignored. A different or urgent prompt can interrupt immediately. When a recording fails, speech synthesis may use a matching local device voice. Written guidance remains if both paths fail.
 
-[audio.ts](../src/accessibility/audio.ts) requests related clips in a fixed order and plays only the selected one, including before the service worker takes control. Groups cover intentions, past symptoms, exercise introductions, demonstrations, setup, direction names, timed directions, endings, check-ins and movement or rest prompts. All 63 clips per language are in the core cache. This limits what a single filename reveals. The host can still log asset requests.
+[audio.ts](../src/accessibility/audio.ts) requests related clips in a fixed order and plays only the selected one, including before the service worker takes control. Groups cover intentions, past symptoms, exercise introductions, demonstrations, setup, direction names, timed directions, endings, check-ins and movement or rest prompts. The core cache holds 77 clips per language, including the watch-only tour and feet and hands instructions. This limits what a single filename reveals. The host can still log asset requests.
 
 ### Family handoff
 
@@ -378,13 +429,13 @@ Only an explicit tap opens a composer or dialer. The [WhatsApp click-to-chat lin
 
 People who feel well can watch the seated example without an exercise plan. For current dizziness, Help is always available. The advice route covers past episodes and questions to discuss with a clinician. An [Epley maneuver](https://www.hopkinsmedicine.org/health/treatment-tests-and-therapies/home-epley-maneuver) depends on clinical findings, the affected ear and whether the maneuver is appropriate for the person. The app never selects one from a reported trigger or a camera reading.
 
-[Gaze stabilization (VOR ×1)](https://careguides-videos.med.umich.edu/media/t/1_nayn8lb1) uses a fixed target during a head movement a clinician has already taught. The [ANPT exercise handout](https://www.neuropt.org/docs/default-source/cpgs/vorx1-2-5-20.pdf) illustrates the aim of keeping a target clear while the head moves. The [2022 APTA guideline](https://pmc.ncbi.nlm.nih.gov/articles/PMC8920012/) supports supervised vestibular rehabilitation for confirmed peripheral vestibular hypofunction. It describes shifting the eyes before the head between two targets as a substitution exercise. Its findings may not apply to undiagnosed dizziness. The four brief rounds are a prototype timing choice. A clinician determines whether to practise, which direction to use and for how long. The app cannot test the vestibulo-ocular reflex, diagnose dizziness or prescribe treatment.
+[Gaze stabilization (VOR ×1)](https://careguides-videos.med.umich.edu/media/t/1_nayn8lb1) uses a fixed target during a head movement a clinician has already taught. The [ANPT exercise handout](https://www.neuropt.org/docs/default-source/cpgs/vorx1-2-5-20.pdf) illustrates the aim of keeping a target clear while the head moves. The [2022 APTA guideline](https://pmc.ncbi.nlm.nih.gov/articles/PMC8920012/) supports supervised vestibular rehabilitation for confirmed peripheral vestibular hypofunction. It describes shifting the eyes before the head between two targets as a substitution exercise. Its findings may not apply to undiagnosed dizziness. The prototype allows up to four short rounds. Neither their timing nor the choice of tasks is a clinical recommendation. A clinician determines whether to practise, which direction to use and for how long. The app cannot test the vestibulo-ocular reflex, diagnose dizziness or prescribe treatment.
 
 An [inner-ear evaluation](https://www.nidcd.nih.gov/health/balance-disorders) may involve specialized tests. Dizziness on rising can also be related to a [drop in blood pressure](https://www.guysandstthomas.nhs.uk/health-information/postural-hypotension). Camera motion and timing cannot distinguish these causes. The follow-up interval only separates voice prompts, with no assumption that the user stood or recovered.
 
 The X, sun, leaf and static horizon give visual references. Moving scenery can be uncomfortable for people with vestibular problems. Steady limits decorative moving leaves to the synthetic demo, offers Hide live view during practice and respects [reduced motion](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html) and forced colors. There is no instruction to perform fast turns. The baseline and demonstration thresholds have no clinical validation. Review any movement, the pace and both translations with the intended user and a qualified clinician before participant use.
 
-The seated pause borrows pacing ideas from the [CDC STEADI guide](https://www.cdc.gov/steadi/pdf/steadi-brochure-postural-hypotension-508.pdf). No timer or sensor gives clearance to stand. Medicine is a chosen reminder word only. No dosage or medication advice is given. Orientation comes from the device clock, with morning from 05:00, afternoon from 12:00, evening from 17:00 and night from 21:00. There is no assertion that the user is home or safe.
+The separate feet and hands activity draws on the [CDC STEADI guide for postural hypotension](https://www.cdc.gov/steadi/pdf/steadi-brochure-postural-hypotension-508.pdf) and the seated movements in [Cambridge University Hospitals’ guidance](https://www.cuh.nhs.uk/patient-information/postural-hypotension/). These sources discuss changes in blood pressure on rising. The prototype’s three short steps do not establish a cause, treat an inner-ear disorder or lead into the standing guide. No timer or sensor gives clearance to stand. Medicine is a chosen reminder word only. No dosage or medication advice is given. Orientation comes from the device clock, with morning from 05:00, afternoon from 12:00, evening from 17:00 and night from 21:00. There is no assertion that the user is home or safe.
 
 [NHS dizziness advice](https://www.nhs.uk/symptoms/dizziness/) informs the rest prompt. Sudden dizziness or loss of balance can be a [stroke warning sign](https://www.cdc.gov/stroke/signs-symptoms/). The emergency action uses [112 in India](https://www.mha.gov.in/emergency-response-support-system-erss). Localize the number, warning and recordings before use elsewhere. Do not test-call emergency services.
 
@@ -395,16 +446,16 @@ This schedule assumes the local audio, illustrations, model and licensed demo cl
 | Hour | Build in this order | Acceptance check |
 | --- | --- | --- |
 | 1 | Create the Vite, React, TypeScript and Tailwind shell. Add the three bilingual cards, large controls, shared reducer and immediate Help exit. | Keyboard and touch can enter and leave each path. No permission prompts at launch. |
-| 2 | Add One target and Two targets, watch-only examples and advice. Require prior instruction and the initial clarity and comfort check. | A seated user can watch, pause, replay and finish without any camera or head movements. |
-| 3 | Build timed practice for the taught X direction and the sun–leaf sequence, rest, round checks, blur exits and a summary. | Allow up to four rounds in 120 active seconds. A blur report stops immediately. No timer answers a check-in. |
+| 2 | Build Seated exercises, the four-part illustration, the selection screen and advice. Require prior instruction and an initial stationary check. | Watch, pause, replay and finish without capture. Selecting no exercises keeps confirmation disabled. |
+| 3 | Add both axes for the X and pictures, the repeat path, rest, clarity and next-exercise checks, blur exits and a summary. | Each chosen task runs once. Four tasks total 120 active seconds. A delayed tick stops at the next question. |
 | 4 | Add explicit camera opt-in, a worker and the local model. Validate matrices and compute yaw, pitch, roll, velocity and spread. | A known mixed rotation matches the math. The timed path still works if permission is denied. |
-| 5 | Draw the wireframe and portrait on Head and eyes. During focus, show the mesh, detect returns or shifts and collect round statistics. | Losing a face clears the angles and partial movement. The targets stay put. Pause, blur, Help and round checks release the camera. |
-| 6 | Add Family, the movement report, the tracked 3D example, a sample and the local video demo. Wire the speed plot and adaptive leaves. | Show the sample report and live demo without a webcam. Check that the demo writes no history. |
-| 7 | Add the four intentions, seated check, 30-second pause, explicit readiness tap and follow-up. | Wait beyond 30 seconds with no rise cue. Movement alone never advances the guide. |
+| 5 | Draw the wireframe and portrait. During focus, show the mesh, detect returns or shifts on the selected axis and collect per-round statistics. | Losing a face clears the angles and partial movement. Targets stay put. Pause, blur, Help and both checks release capture. |
+| 6 | Add Family, the report, the tracked 3D example, a sample and the local video demo. Wire the speed plot and adaptive leaves. | Show a sample without a webcam. Confirm measured returns and shifts stay separate and demos write no history. |
+| 7 | Build the feet and hands activity independently of the four standing intentions, seated question, 30-second pause, readiness tap and follow-up. | Each illustrated step waits for an answer. Only the standing path can offer a rise cue, and only after a tap. |
 | 8 | Finish Help with local orientation, a family form, draft links, emergency action, reload protection and empty-contact handling. | Interrupt both modes. Check draft URLs without sending, and verify the emergency button is reachable. |
 | 9 | Wire bilingual recordings, grouped requests, repeat guard, local synthesis fallback and opt-in commands. | Say Show me and Finish here. No phrase can confirm prior instruction or readiness, call or send. Help interrupts speech. |
 | 10 | Add seven-day totals, baseline expiry and clearing, report printing and CSV, the core installer and camera cache. | Reload offline in both languages. Remove the optional model and confirm that the 3D example and timed practice still work. |
-| 11 | Run unit, virtual camera, keyboard, 200% text, contrast and screen-size checks. Build the non-root Docker image. | Check both exercises, denied permissions, reports with gaps, PDF and CSV, reduced motion, correct MIME types and `/healthz`. |
+| 11 | Run unit, virtual camera, keyboard, 200% text, contrast and screen-size checks. Build the non-root Docker image. | Check all four exercises and feet and hands, denied permissions, partial reports, PDF and CSV, reduced motion, MIME types and `/healthz`. |
 | 12 | Verify the pull request, merge after checks pass, allow Dokploy to deploy and rehearse over HTTPS. | Check live assets, offline reload, both demo fallbacks, QR and the escape path. Use no real recipient or emergency call. |
 
 If time slips, preserve the watch-only route, taught-movement confirmation, fixed targets, blur exit, live mesh, camera-free path, Help, standing check-ins, report and labelled demo. Defer extra plots and decorative leaves before cutting accessibility or error handling.

@@ -47,6 +47,7 @@ test('first-use tracking shares slow downloads before the service worker takes c
     await expect.poll(() => binaries.length).toBe(2)
     expect(await track()).toBeUndefined()
     await page.locator('.mode-card.practice').click()
+    await page.locator('.single-guide').press('Enter')
     const toggle = page.locator('.coach-welcome .switch-row')
     await toggle.click()
     await expect.poll(track).toBe('live')

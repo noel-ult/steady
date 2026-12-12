@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowLeftRight, ArrowUpDown, Download, Leaf, MoveDiagonal, Printer, Sun } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import { UnwellButton } from '../components/UnwellButton'
-import type { MovementReport as PracticeReport } from '../session/movementReport'
+import { isShiftRound, routineCounts, type MovementReport as PracticeReport } from '../session/movementReport'
+import { skillInfo, type Skill } from '../session/routine'
 import { axes, coverageText, hasVisibleSpan, reportCsv, reportData, seconds, widestAxis, type ReportData } from '../session/reportValues'
 import type { ExampleResult } from '../session/trackedExample'
 import type { ShiftObservations } from '../session/shiftObservations'
@@ -29,6 +30,11 @@ function Reading({ label, children }: { label: string, children: ReactNode }) {
   return <div><dt>{label}</dt><dd>{children}</dd></div>
 }
 
+function roundLabel(t: Copy, index: number, skill?: Skill) {
+  const round = t.round + ' ' + (index + 1)
+  return skill ? round + ' · ' + t[skillInfo[skill].label] : round
+}
+
 function PromptReadings({ t, values }: { t: Copy, values: ShiftObservations }) {
   return <dl>
     {(['sun', 'leaf'] as const).map(key => {
@@ -45,12 +51,13 @@ function PromptReadings({ t, values }: { t: Copy, values: ShiftObservations }) {
 
 function PromptSummary({ t, data }: { t: Copy, data: ReportData }) {
   const { practice, example } = data
-  if (!example && !practice?.rounds.some(r => r.observations && r.stats.observedMs > 0)) return null
+  const rounds = practice?.rounds.filter(r => isShiftRound(practice, r))
+  if (!example && !rounds?.some(r => r.observations && r.stats.observedMs > 0)) return null
   return <section className="prompt-summary">
     <h2>{t.shiftResults}</h2>
     {example && <PromptReadings t={t} values={example.observations} />}
-    {practice?.rounds.map(r => <div className="prompt-line" key={r.index}>
-      <h3>{t.round} {r.index + 1}</h3>
+    {rounds?.map(r => <div className="prompt-line" key={r.index}>
+      <h3>{roundLabel(t, r.index, r.skill)}</h3>
       {r.source === 'timer' ? <p>{t.timedStatus}</p>
         : !r.observations || !r.stats.observedMs ? <p>{t.reportNoData}</p>
           : <PromptReadings t={t} values={r.observations} />}
@@ -108,22 +115,25 @@ function Rounds({ t, practice }: { t: Copy, practice: PracticeReport }) {
   return <section className="rounds-section">
     <h2>{t.reportRounds}</h2>
     <ol className="report-rounds">
-      {practice.rounds.map(({ index, focusMs, stats, cycles, source, earlyRest, slowerCueCount }) =>
-        <li key={index}>
-          <h3>{t.round} {index + 1} · {source === 'timer' ? t.timedStatus : source === 'mixed' ? t.reportMixed : t.camera}
+      {practice.rounds.map(round => {
+        const { index, skill, focusMs, stats, cycles, source, earlyRest, slowerCueCount } = round
+        return <li key={index}>
+          <h3>{roundLabel(t, index, skill)} · {source === 'timer' ? t.timedStatus : source === 'mixed' ? t.reportMixed : t.camera}
             {earlyRest && ' · ' + t.earlyRest}</h3>
           <dl>
             {source !== 'timer' ? <>
               <Reading label={t.reportTrackingTime}>{seconds(stats.observedMs)} / {seconds(focusMs)} s</Reading>
-              <Reading label={practice.twoTargets ? t.shiftsSeen : t.turnsSeen}>{stats.observedMs > 0 ? cycles : '—'}</Reading>
+              <Reading label={isShiftRound(practice, round) ? t.shiftsSeen : t.turnsSeen}>
+                {stats.observedMs > 0 ? cycles : '—'}
+              </Reading>
               <Reading label={t.reportMean}>{metric(stats.meanSpeed)}</Reading>
               <Reading label={t.reportPeak}>{metric(stats.peakSpeed)}</Reading>
               {axes.map(key => <Reading key={key} label={labels[key]}>{metric(stats[key]?.span, '°')}</Reading>)}
               <Reading label={t.slowerCount}>{slowerCueCount}</Reading>
             </> : <Reading label={t.reportFocus}>{seconds(focusMs)} s</Reading>}
           </dl>
-        </li>,
-      )}
+        </li>
+      })}
     </ol>
   </section>
 }
@@ -144,14 +154,15 @@ export function MovementReport({ t, practice, example, clearRounds, pairs, fromF
   const { stats, focusMs } = data
   const measured = stats.observedMs > 0
   const summary = practice?.summary
-  const count = practice?.twoTargets ? t.shiftsSeen : t.turnsSeen
-  const activity = practice?.twoTargets ? t.twoTargets + ' · ' + t.shiftTitle
+  const counts = practice?.routine ? routineCounts(practice) : undefined
+  const activity = practice?.routine ? t.routineTitle
+    : practice?.twoTargets ? t.twoTargets + ' · ' + t.shiftTitle
     : t.oneTarget + ' · ' + (practice?.axis === 'vertical' ? t.upDown : t.sideToSide)
   const outcome = summary?.outcome === 'unwell' ? t.interrupted : summary ? t[summary.outcome] : t.simulated
   const backLabel = fromFamily ? t.reportFamily : t.reportEnd
   const missing = Math.max(0, focusMs - stats.observedMs)
   return <article aria-labelledby="report-title" className="session-report"
-    data-detailed={measured && !!practice}>
+    data-detailed={measured && !!practice} data-routine={practice?.routine}>
     <div className="report-nav">
       <button type="button" className="tool square" aria-label={backLabel} onClick={back}>
         <ArrowLeft aria-hidden="true" />
@@ -170,15 +181,19 @@ export function MovementReport({ t, practice, example, clearRounds, pairs, fromF
         {(measured || practice?.cameraUsed) && <>
           <Reading label={example ? t.modelCoverage : t.reportCoverage}>{coverageText(stats.observedMs, focusMs)}</Reading>
           {example && <Reading label={t.shiftsSeen}>{example.shifts}</Reading>}
-          {summary && measured && <Reading label={count}>{summary.cycles ?? '—'}</Reading>}
+          {summary && measured && !counts &&
+            <Reading label={practice?.twoTargets ? t.shiftsSeen : t.turnsSeen}>{summary.cycles ?? '—'}</Reading>}
+          {counts?.returns !== undefined && <Reading label={t.turnsSeen}>{counts.returns}</Reading>}
+          {counts?.shifts !== undefined && <Reading label={t.shiftsSeen}>{counts.shifts}</Reading>}
           {!practice && <Reading label={t.reportSamples}>{stats.samples}</Reading>}
         </>}
-        {practice && !practice.twoTargets && measured && pairs !== undefined &&
+        {practice && !practice.routine && !practice.twoTargets && measured && pairs !== undefined &&
           <Reading label={t.reportPairs}>{pairs}</Reading>}
       </dl>
       {practice && clearRounds !== undefined && <p className="check-answers">
         <span>{t.clearRounds}</span> <strong>{clearRounds}</strong>
       </p>}
+      {counts?.returns !== undefined && counts.shifts !== undefined && <p>{t.reportCountHint}</p>}
       {practice?.source === 'mixed' && <p>{t.mixedNote}</p>}
       <p>{example ? t.modelLimit : measured ? t.reportLimit : practice?.cameraUsed ? t.reportNoData : t.reportNoCamera}</p>
     </div>

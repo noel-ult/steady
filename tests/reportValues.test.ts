@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { MovementRecorder } from '../src/session/movementReport'
 import { reportCsv, reportData, seconds, widestAxis, coverageText } from '../src/session/reportValues'
 import { initialSession } from '../src/session/machine'
+import { BLOCK_MS } from '../src/session/clock'
+import { skills, skillSettings } from '../src/session/routine'
 import { sampleTrace } from '../src/vision/sampleTrace'
 
 function csv() {
@@ -14,7 +16,59 @@ function csv() {
   return reportCsv(reportData(report))
 }
 
+function routineRows(frameCounts: number[]) {
+  const recorder = new MovementRecorder('horizontal', false)
+  const frames = sampleTrace()
+  let cycles = 0
+  for (const [index, count] of frameCounts.entries()) {
+    const settings = skillSettings(skills[index])
+    const elapsedMs = index * BLOCK_MS
+    const camera = count > 0
+    if (count > 1) cycles += settings.twoTargets ? 1 : index === 0 ? 2 : 0
+    recorder.sync({
+      ...initialSession(), ...settings, routine: skills, phase: 'focus', originMs: 0,
+      elapsedMs, camera, tracking: camera ? 'live' : 'timed', cycles,
+      shift: settings.twoTargets ? { cue: 'sunHead', stage: 'seen', since: elapsedMs, displacementDeg: 8.5 } : undefined,
+    })
+    for (const frame of frames.slice(0, count)) recorder.observe({ ...frame, timestampMs: elapsedMs + frame.timestampMs })
+  }
+  const report = recorder.finish({
+    mode: 'practice', outcome: 'stopped', activeSeconds: frameCounts.length * BLOCK_MS / 1000,
+    trackedSeconds: frameCounts.filter(Boolean).length * BLOCK_MS / 1000, slowerCueCount: 0,
+  })
+  const [headers, ...rows] = reportCsv(reportData(report)).trim().split('\r\n').map(line => line.split(','))
+  return rows.map(row => Object.fromEntries(headers.map((key, i) => [key, row[i]])))
+}
+
 describe('report values', () => {
+  it('exports separate routine totals and identifies the axis, movement and prompts of each skill', () => {
+    const rows = routineRows([2, 2, 2, 2])
+    expect(rows).toMatchObject([
+      { period: 'total', activity: 'guided_routine', returns_seen: '2', shifts_seen: '2', sun_prompt: '' },
+      { period: 'round_1', activity: 'one_target_horizontal', returns_seen: '2', shifts_seen: '', sun_prompt: '' },
+      { period: 'round_2', activity: 'one_target_vertical', returns_seen: '0', shifts_seen: '', sun_prompt: '' },
+      { period: 'round_3', activity: 'two_targets_horizontal', returns_seen: '', shifts_seen: '1',
+        sun_prompt: 'seen', sun_change_deg: '8.500', leaf_prompt: 'not_prompted' },
+      { period: 'round_4', activity: 'two_targets_vertical', returns_seen: '', shifts_seen: '1',
+        sun_prompt: 'seen', sun_change_deg: '8.500', leaf_prompt: 'not_prompted' },
+    ])
+    expect(JSON.stringify(rows)).not.toMatch(/timestamp|answer|face|landmark|clear|NaN|Infinity|undefined/)
+  })
+
+  it('leaves unobserved routine counts and prompts blank and omits unstarted rounds', () => {
+    expect(routineRows([2, 2, 1, 0])).toMatchObject([
+      { source: 'mixed', returns_seen: '2', shifts_seen: '' },
+      { source: 'camera', returns_seen: '2' },
+      { source: 'camera', returns_seen: '0' },
+      { source: 'camera', samples: '1', shifts_seen: '', sun_prompt: '', sun_change_deg: '' },
+      { source: 'timer', samples: '0', shifts_seen: '', sun_prompt: '', sun_change_deg: '' },
+    ])
+    expect(routineRows([0])).toMatchObject([
+      { source: 'timer', activity: 'guided_routine', returns_seen: '', shifts_seen: '' },
+      { source: 'timer', activity: 'one_target_horizontal', returns_seen: '', shifts_seen: '' },
+    ])
+  })
+
   it('never substitutes sample data for a timed practice', () => {
     const recorder = new MovementRecorder('vertical', false)
     recorder.sync({ ...initialSession(), phase: 'focus', originMs: 1000, tracking: 'timed' })

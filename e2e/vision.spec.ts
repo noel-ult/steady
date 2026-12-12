@@ -15,7 +15,7 @@ test.use({
 })
 
 async function enableCamera(page: Page) {
-  await page.getByRole('button', { name: /Guided head and eye exercise/ }).click()
+  await page.getByRole('button', { name: /Seated exercises/ }).click()
   await reachPracticeSetup(page)
   await page.getByRole('button', { name: 'Side to side', exact: true }).click()
   const camera = page.getByRole('switch', { name: 'Camera guidance' })

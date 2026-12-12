@@ -7,24 +7,26 @@ const stages = ['exampleSunEyes', 'exampleSunHead', 'exampleLeafEyes', 'exampleL
 const starts = [0, 3500, 6400, 9400]
 
 export function useExampleStep(start?: number) {
-  const [index, setIndex] = useState(0)
+  const [current, setCurrent] = useState({ start, step: 0 })
   useEffect(() => {
     if (start === undefined) return
     const timers = starts.map((at, step) => window.setTimeout(
-      () => setIndex(step), Math.max(0, start + at - performance.now()),
+      () => setCurrent({ start, step }), Math.max(0, start + at - performance.now()),
     ))
     return () => timers.forEach(id => window.clearTimeout(id))
   }, [start])
-  return stages[index]
+  // After switching axes, never flash the previous lesson's last target.
+  return stages[current.start === start ? current.step : 0]
 }
 
-export function ShiftTargets({ t, cue, children }: {
+export function ShiftTargets({ t, cue, children, vertical = false }: {
   t: Copy
+  vertical?: boolean
   cue?: ShiftGuide['cue'] | typeof stages[number]
   children?: ReactNode
 }) {
   const active = cue?.toLowerCase()
-  return <div className="shift-targets" aria-hidden="true">
+  return <div className={'shift-targets' + (vertical ? ' stacked-targets' : '')} aria-hidden="true">
     {(['sun', 'leaf'] as const).map(name => {
       const Icon = name === 'sun' ? Sun : Leaf
       return <div className={'picture ' + name} key={name} data-active={!!active?.includes(name)}>

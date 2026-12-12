@@ -6,43 +6,44 @@ Steady is a bilingual, offline-first web app for older adults. It opens directly
 
 **Track 01 · Software-Based Solutions** · [Live app](https://steady.noelbiju.in/) · [Screen flow, architecture and 12-hour plan](docs/architecture.md)
 
-Steady supports attention and orientation with one or two stationary targets, a [3D example](docs/coach-head.md) that can be watched without moving, a reminder of why the person is getting up and a direct route to help.
+The [3D guide](docs/coach-head.md) demonstrates how to keep a target clear during a head movement and how to shift attention between pictures. A separate illustrated activity lets people move their feet and hands after sitting. Help stays available throughout.
 
 | Choice | What happens |
 | --- | --- |
 | **I feel dizzy or unwell** | Stops the routine, camera and commands. Shows a static horizon, the local weekday, family contact options and India's emergency link. With sound enabled it reads the emergency warning. **Guide me while I rest** adds quiet, seated guidance. |
-| **I’m feeling okay** | **Guided head and eye exercise** offers a fixed X or a sun and a leaf. Watch a 3D example while seated or get advice about past dizziness. People already taught the selected exercise can practise with optional live head tracking. |
+| **I’m feeling okay** | **Seated exercises** offers a four-part 3D preview, a choice of familiar head and eye exercises, a separate feet and hands activity and advice about past symptoms. |
 | **I’m about to stand up** | **Check before and after standing** gives you time to pause, remember your plan and notice symptoms before getting up or walking. The camera is optional. |
 
 This is a hackathon prototype. It cannot measure balance, check eye fixation, diagnose dizziness or decide when it is safe to stand. Follow only head movements already taught by a qualified therapist. The [safety notes and design rationale](docs/architecture.md#safety-boundaries) describe the limits of the demo.
 
 ## When there is no exercise plan
 
-If you feel dizzy now, choose **I feel dizzy or unwell**. When you feel well, sit with your back supported to watch the example.
+If you feel dizzy now, choose **I feel dizzy or unwell**. Stay seated or lie down somewhere safe. Get medical advice for [dizziness that keeps coming back](https://www.nhs.uk/symptoms/dizziness/).
 
-1. Choose **I’m feeling okay → One target** or **Two targets**. **Mirror my head** is an optional camera preview. You can leave it off.
-2. Choose **Show me the exercise**. This turns off the camera. Keep your own head still. With one target, the model turns and nods while looking at the X. With two, watch the model’s eyes move to the sun, then the head follow. The sequence repeats for the leaf.
-3. You can pause, replay or choose **Finish here**. The example never starts a practice round. Ask a clinician what is appropriate for your symptoms before trying the exercise.
+When you feel well, choose **I’m feeling okay**. The following options do not need a camera.
 
-For guidance about an earlier episode, choose **I’m feeling okay → Dizziness advice**. Select **After getting up**, **Turning in bed** or **Other or unsure**. Each answer suggests what to discuss with a clinician. The app discards your choice when you leave the advice screen.
+- **Watch all four** plays a 3D demonstration. Keep your own head still. The model turns, nods, then shows how the eyes move before the head toward two pictures, first side by side and then above and below. Pause, step back or forward, replay or finish here. Watching never starts practice or creates a movement report.
+- **Move my feet and hands** shows toe lifts, heel lifts and opening and closing the hands. The guide gives each movement 10 seconds. Sit supported, move only if comfortable and stop for pain, discomfort or dizziness. Every step ends in a rest and waits for an answer. This activity ends seated. [CDC STEADI](https://www.cdc.gov/steadi/pdf/steadi-brochure-postural-hypotension-508.pdf) and [Cambridge University Hospitals](https://www.cuh.nhs.uk/patient-information/postural-hypotension/) describe movements that can help circulation before rising. This does not treat an inner-ear disorder.
+- **Dizziness advice** helps you describe a previous episode to a clinician. Choose **After getting up**, **Turning in bed** or **Other or unsure**. The answer stays in memory only while navigating those screens. If the dizziness occurred after rising, the seated feet and hands option is available here too.
 
 ## How guided practice works
 
-The [2022 APTA guideline](https://pmc.ncbi.nlm.nih.gov/articles/PMC8920012/) describes two different exercises in supervised rehabilitation for diagnosed peripheral vestibular hypofunction. [Dizziness has many causes](https://www.nidcd.nih.gov/health/balance-disorders). Steady cannot choose an exercise for you or predict symptom relief.
+[Dizziness has many causes](https://www.nidcd.nih.gov/health/balance-disorders). The [APTA guideline](https://pmc.ncbi.nlm.nih.gov/articles/PMC8920012/) describes gaze stability and eye–head coordination exercises as part of supervised rehabilitation for diagnosed peripheral vestibular hypofunction. Steady demonstrates two exercise types in two directions each. It cannot determine which exercises are suitable, set a clinical dose or predict symptom relief.
 
-| Exercise | What it practises | What the camera can observe |
+| Exercise | What it practises | What the optional camera can observe |
 | --- | --- | --- |
-| **One target** | [Gaze stabilization (VOR ×1)](https://www.neuropt.org/docs/default-source/cpgs/vorx1-2-5-20.pdf) practises keeping the X clear as the head moves. Choose the direction you learned, **Side to side** or **Up and down**. | Steady looks for a stable starting position, a turn or nod, and a return to centre. A return from each direction makes one pair. |
-| **Two targets** | Eye and head coordination practises shifting attention between two pictures. The eyes move first, then the head follows. The guide cues the sun and then the leaf. | Steady looks for a sideways head shift between two settled positions. The camera cannot verify eye movement or which picture you looked at. |
+| **Side turns** | Keeping a fixed X clear while turning the head and returning to centre, an example of [gaze stabilization (VOR ×1)](https://www.neuropt.org/docs/default-source/cpgs/vorx1-2-5-20.pdf). | A sideways departure and return using yaw. |
+| **Nods** | Keeping the X clear during an up or down movement and return. | A vertical departure and return using pitch. |
+| **Side-by-side targets** | Shifting the eyes first and letting the head follow toward the sun on the left and the leaf on the right. | A sideways change between two settled head positions. |
+| **High and low targets** | The same eyes-first sequence with the sun above and the leaf below. | A vertical change between two settled head positions. |
 
-1. Choose only the exercise you were taught. Select **My therapist taught me this** on the welcome screen or in its 3D example. Either route closes the camera preview.
-2. At **Before moving**, sit with support and keep your head still. Continue only if you feel well and can see the X or both pictures clearly.
-3. **Camera guidance** is optional. Wait for the live view before pressing **Start** for movement feedback. **Hide live view** hides the preview. Without a camera the timer supplies cues and leaves out the movement counts.
-4. Follow your therapist’s limits. **X is blurry** or **Picture is blurry** ends practice. **I feel dizzy or unwell** opens Help. If tracking stops, the targets stay in place and Steady prompts rest.
+1. Open **I’m feeling okay → Choose my exercises**. Select only movements you have been taught. Nothing is preselected. **I was taught these** opens the first stationary target check.
+2. Sit with support and keep your head still. Continue only if you feel well and can see the X or both pictures clearly. Review the exercises in order. Skip or stop the session if it does not match your instructions.
+3. **Camera guidance** is optional. To use tracking, wait for the live preview before **Start**. **Hide live view** hides the display while tracking continues. The timer-only path gives directions without movement counts.
+4. Each exercise has up to 20 seconds of focus and 10 seconds of rest. These are interface timings. Stay within the limits you were given. **X is blurry** or **Picture is blurry** ends practice. **I feel dizzy or unwell** opens Help and stops tracking.
+5. The camera releases at the clarity check. Steady asks if the target stayed clear and if you feel as well as before. **Stop and rest** ends the session. **Clear and comfortable** records your answer. Before the next exercise, check the new target while still. Choose whether to start again with the camera or continue without it. There is no countdown through a check-in.
 
-Steady allows up to four rounds of 20 seconds of focus and 10 seconds of rest. These are interface timings. Your therapist sets the duration, pace and direction appropriate for you. You can stop early.
-
-After each rest, capture stops. Steady asks whether the targets stayed clear and whether you feel as well as before. **Stop and rest** ends practice. If you choose to continue, tapping **Clear and comfortable** can restart an enabled camera. Speaking the answer continues without the camera. The fourth answer ends the session.
+Selecting all four gives two minutes of activity including short rests. A single selection gives one 30-second round. To repeat the same exercise for up to four rounds, open **Repeat one exercise** and choose **One target** or **Two targets**. This path retains **Mirror my head**, **Show me the exercise** and the prior single-exercise setup. Here a tap on **Clear and comfortable** can restart an enabled camera. A spoken answer continues without it.
 
 ## Reading a movement report
 
@@ -50,7 +51,7 @@ Choose **View movement report** at the end of practice. If **Stop** took you str
 
 - The summary separates the rounds you reported clear and comfortable from camera estimates. There is no target count. A missed observation can reflect a tracking gap. Avoid changing your movement to make a number appear.
 - The report shows how much focus time the camera actually measured. It summarizes turning side to side (yaw), nodding (pitch), tilting (roll), speed and the individual rounds. Pauses, check-ins and breaks contribute no movement measurements.
-- For **Two targets**, each round lists the sun and leaf prompts separately. A shift gives the estimated angle between two settled head positions. A prompt with no recorded shift is different from a prompt the app never gave. Neither result tells where you looked.
+- The report names each exercise that actually started. It totals returns and picture shifts separately. For picture exercises it lists the sun and leaf prompts separately. A shift gives the estimated angle between two settled head positions. A prompt with no recorded shift is different from a prompt the app never gave. Neither result tells where you looked.
 - **Camera and timer** means part of the session used timed guidance alone. A dash means no measurement. A measured zero means the tracker saw no completed movements. The report separates sudden jumps between frames from the continuous readings.
 - Choose **Print or save PDF** to open the device’s print dialog or **Download CSV** for a spreadsheet. The app holds the detailed report in this page’s memory. Export before refreshing. A saved file can be seen by anyone with access to it. Steady never includes a report in a family message.
 
@@ -81,9 +82,9 @@ Calls and messages require an appropriate device, app and service. WhatsApp need
 
 - **Offline first.** Open the HTTPS site online once. Check **Activities and audio saved** in the family panel. Wait for **Camera files saved** if you want offline camera inference. Disconnect, reload and switch languages. A browser can evict cached files, so recheck on the demo device.
 - **See real tracking without a camera.** Open the chart on Home and choose **Watch two-target tracking**. Keep still as the model turns. MediaPipe measures the illustrated face on this device. Compare the face mesh with the 3D head, pause and resume, then select **View model report**. The example takes about 18 seconds on a fast device. Download the simulated CSV or print the report. The example leaves the last practice and the journal alone.
-- **Show the seated guide.** Follow the [watch-only path](#when-there-is-no-exercise-plan). **Mirror my head** shows a live wireframe, generic 3D portrait and estimated yaw and pitch. The preview stops when you leave the welcome screen, hide the app or wait a minute. The model cannot tell where someone is looking. Reduced motion and forced colors use still illustrations.
+- **Show the seated guide.** Choose **Watch all four** to compare tasks without asking the audience to move. Show the separate illustrated feet and hands path. In **Repeat one exercise**, **Mirror my head** shows a live wireframe, generic 3D portrait and estimated yaw and pitch. The preview stops when you leave the welcome screen, hide the app or wait a minute. The model cannot tell where someone is looking. Reduced motion and forced colors use still illustrations.
 - **Show the face and tracking.** Tap the chart or press **Shift+D**, then enable **Demo video**. The [local 3D clip](docs/demo-video.md) runs through MediaPipe without opening the webcam. On phones the panel keeps the mesh and 3D face in view. Close the panel to see the mesh and angles beside the target. The eye button hides the preview while keeping the target fixed. The character turns about six seconds into each 16-second loop. The leaves fade and recover while the X remains still. Reduced motion and forced colors keep the moving model and leaves off. Demo sessions never enter the journal.
-- **Explain guided practice.** Compare the two watch-only examples. In [guided rounds](#how-guided-practice-works), the camera checks for a return to centre or a shift between settled positions. At each check-in capture stops and the app waits for an answer. Both targets stay put if tracking drops. Only the synthetic demo shows moving leaves in the background.
+- **Explain guided practice.** Open **Choose my exercises** to show the four choices and their combined time. Leave the training confirmation to someone already taught those exercises. In [guided rounds](#how-guided-practice-works), the camera checks for a return to centre or a shift between settled positions. At each check-in capture stops and the app waits for an answer. Both targets stay put if tracking drops. Only the synthetic demo shows moving leaves in the background.
 - **Show the sample report.** On a fresh page, open **Family & technology → View sample report**. Use the [sample report](#reading-a-movement-report) to explain head angles, speed and coverage without asking anyone to perform a movement or confirm prior instruction.
 - **If video or model loading fails**, use **Replay sample** on Home. The synthetic trace shows Slower and an early rest without asking anyone to make rapid head movements. **Demo coaching** separately enables the illustrative rule during a tracked focus block.
 - **Show the standing and help paths.** Remain seated for the walkthrough. Choose **I’m about to stand up** and **Walk around**. Optional **Camera feedback** can show a face in view, a change in head position or loss of tracking. Choose **I feel well** to start the seated timer. At the readiness question, **Stay seated** exits. A separate **I feel steady** tap reveals conditional guidance. After 14 seconds the app asks how the person feels, without assuming they stood. Help stops capture at every stage. Inspect contact options without sending messages or placing calls.
@@ -96,7 +97,11 @@ Use the speaker button to mute or unmute. The language button changes the text a
 
 | Action | English | മലയാളം |
 | --- | --- | --- |
-| Open the seated guide | Practice | പരിശീലനം |
+| Open seated exercises | Practice | പരിശീലനം |
+| Preview the four movements | Watch all four | നാലും കാണാം |
+| Open the selection screen | Choose my exercises | വ്യായാമം തിരഞ്ഞെടുക്കാം |
+| Open the illustrated sitting activity | Feet and hands | കാലും കൈയും |
+| Open the single exercise guide | Repeat one exercise | ഒരു വ്യായാമം ആവർത്തിക്കാം |
 | Choose an exercise on Head and eyes | One target, Two targets | ഒരു ചിത്രം, രണ്ടു ചിത്രങ്ങൾ |
 | Open the advice path | Dizziness advice | തലകറക്കത്തെക്കുറിച്ച് |
 | Describe a past episode | After getting up, Turning in bed, Other or unsure | എഴുന്നേൽക്കുമ്പോൾ, കിടക്കയിൽ തിരിയുമ്പോൾ, മറ്റൊരു സമയത്ത് |
@@ -110,7 +115,7 @@ Use the speaker button to mute or unmute. The language button changes the text a
 | Finish advice or end the follow-up | Done | കഴിഞ്ഞു |
 | Control practice | Start, Pause, Resume, Stop | തുടങ്ങൂ, കാത്തിരിക്കൂ, തുടരൂ, നിർത്തൂ |
 
-Confirming a therapist-taught exercise, starting the standing timer and revealing the rise cue require deliberate button activation. Steady’s built-in commands cannot grant camera access, make these confirmations, place calls or send messages. Silence never counts as an answer. If [on-device speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API) is unavailable, the buttons and recorded prompts still work. Supported devices can also use [Android Voice Access](https://support.google.com/accessibility/android/answer/6151854?hl=en).
+Choosing individual movements, confirming prior training, starting a new movement after a change of exercise, advancing the feet and hands steps, starting the standing timer and revealing the rise cue require deliberate button activation. Steady’s built-in commands cannot grant camera access, make these confirmations, place calls or send messages. Silence never counts as an answer. If [on-device speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API) is unavailable, the buttons and recorded prompts still work. Supported devices can also use [Android Voice Access](https://support.google.com/accessibility/android/answer/6151854?hl=en).
 
 ## Run locally
 

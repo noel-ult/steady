@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_FRAME_GAP_MS, MotionTracker, type MotionSample } from '../src/vision/angles'
+import type { MovementAxis } from '../src/vision/movement'
 import { ShiftDetector, type ShiftStage } from '../src/vision/shiftDetector'
 
-function fixture() {
-  const detector = new ShiftDetector()
+function fixture(axis?: MovementAxis) {
+  const detector = new ShiftDetector(axis)
   let time = 0
   function read(phase: 'eyes' | 'head', yaw: number, overrides: Partial<MotionSample> = {}, gap = 100, cueStart = 0) {
     return detector.measure({
@@ -158,6 +159,69 @@ describe('two-target head shift', () => {
   })
 })
 
+describe('vertical two-target head shift', () => {
+  const pitch = (value: number) => ({ pitchDeg: value, smoothedPitchDeg: value })
+
+  it.each([-1, 1])('uses settled pitch in direction %i and allows small yaw changes through ±180°', sign => {
+    const { detector, read } = fixture('vertical')
+    for (const yaw of [179, -179, 179, -179, 179]) expect(read('eyes', yaw, pitch(2))).toBe('settling')
+    expect(read('eyes', -179, pitch(2))).toBe('ready')
+    const to = 2 + sign * 9
+    // A short overshoot should not be mistaken for the endpoint.
+    expect(read('head', 179, pitch(to + sign * 4))).toBe('ready')
+    for (const delta of [-1, 0, 1, 0]) expect(read('head', -179, pitch(to + delta))).toBe('moving')
+    expect(detector.displacementDeg).toBeUndefined()
+    expect(read('head', -179, pitch(to))).toBe('seen')
+    expect(detector.displacementDeg).toBe(9)
+    expect(read('head', -179, pitch(2))).toBe('seen')
+    detector.interrupt()
+    expect(detector.displacementDeg).toBeUndefined()
+    expect(read('head', -179, pitch(to))).toBe('settling')
+  })
+
+  it('rejects yaw-only turns and loses the reference on diagonal movement', () => {
+    for (const drift of [{ yawDeg: -5 }, { smoothedYawDeg: 5 }, { yawDeg: 6, smoothedYawDeg: 6 }]) {
+      const { prepare, read, detector } = fixture('vertical')
+      prepare()
+      for (let n = 0; n < 8; n++) expect(read('head', 4)).toBe('ready')
+      expect(read('head', 6)).toBe('settling')
+      prepare()
+      read('head', 0, pitch(8))
+      expect(read('head', 0, { ...pitch(8), ...drift })).toBe('settling')
+      for (let n = 0; n < 6; n++) expect(read('head', 0, pitch(8))).toBe('settling')
+      expect(detector.displacementDeg).toBeUndefined()
+    }
+  })
+
+  it('waits for the head cue and agreement of both pitch readings', () => {
+    const { prepare, read, detector } = fixture('vertical')
+    prepare()
+    // The first nod was captured before the head cue at 850 ms.
+    expect(read('head', 0, pitch(-7), 100, 850)).toBe('settling')
+    for (let n = 0; n < 8; n++) expect(read('head', 0, pitch(-7))).toBe('settling')
+    prepare()
+    for (let n = 0; n < 8; n++) {
+      expect(read('head', 0, { pitchDeg: 9, smoothedPitchDeg: 3 })).toBe('ready')
+      expect(read('head', 0, { pitchDeg: 3, smoothedPitchDeg: 9 })).toBe('ready')
+    }
+    expect(detector.displacementDeg).toBeUndefined()
+    read('head', 0, pitch(7))
+    expect(read('head', 0, pitch(-7))).toBe('settling')
+  })
+
+  it.each([
+    { pitchDeg: 60 }, { smoothedPitchDeg: 60 }, { pitchDeg: NaN }, { pitchDeg: -90 },
+    { rollDeg: -51 }, { yawDeg: 60 }, { timestampMs: 1_200 },
+  ])('does not cross a lost or discontinuous sample %j', bad => {
+    const { prepare, read, detector } = fixture('vertical')
+    prepare()
+    read('head', 0, { ...pitch(8), rollDeg: 1 })
+    expect(read('head', 0, { ...pitch(8), ...bad })).toBe('settling')
+    for (let n = 0; n < 6; n++) expect(read('head', 0, pitch(8))).toBe('settling')
+    expect(detector.displacementDeg).toBeUndefined()
+  })
+})
+
 function rotation(yaw: number, pitch: number) {
   const y = yaw * Math.PI / 180, p = pitch * Math.PI / 180
   const cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(p), sp = Math.sin(p)
@@ -166,10 +230,10 @@ function rotation(yaw: number, pitch: number) {
   ] }
 }
 
-describe.each([8, 10, 15])('tracked shifts at %i fps', fps => {
-  function run(pose: (t: number) => [number, number]) {
+describe.each([5, 8, 10, 15])('tracked shifts at %i fps', fps => {
+  function run(pose: (t: number) => [number, number], axis?: MovementAxis) {
     const tracker = new MotionTracker()
-    const detector = new ShiftDetector()
+    const detector = new ShiftDetector(axis)
     const stages = new Set<ShiftStage>()
     let firstSeen = Infinity
     for (let frame = 0; frame <= 8 * fps; frame++) {
@@ -180,8 +244,22 @@ describe.each([8, 10, 15])('tracked shifts at %i fps', fps => {
       stages.add(stage)
       if (stage === 'seen') firstSeen = Math.min(t, firstSeen)
     }
-    return { stages: [...stages], firstSeen }
+    return { stages: [...stages], firstSeen, change: detector.displacementDeg }
   }
+
+  it('detects gradual changes in pitch despite small background noise, only on the requested axis', () => {
+    const rise = (t: number) => Math.min(1, Math.max(0, (t - 4.2) / 1.2))
+    for (const sign of [-1, 1]) {
+      const nod = run(t => [1 + .4 * Math.cos(t), sign * (8 - 16 * rise(t)) + .2 * Math.sin(4 * t)], 'vertical')
+      expect(nod.stages).toEqual(['settling', 'ready', 'moving', 'seen'])
+      expect(nod.firstSeen).toBeGreaterThan(5.4)
+      expect(nod.firstSeen).toBeLessThan(7.5)
+      expect(nod.change).toBeGreaterThan(14)
+      expect(nod.change).toBeLessThan(17)
+    }
+    expect(run(t => [16 * rise(t), 1], 'vertical').firstSeen).toBe(Infinity)
+    expect(run(t => [1, t === 5 ? 25 : 1], 'vertical').firstSeen).toBe(Infinity)
+  })
 
   it('recognizes a gradual displacement after a stable endpoint, in either direction', () => {
     for (const sign of [1, -1]) {

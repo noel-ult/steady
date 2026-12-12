@@ -45,7 +45,7 @@ function reading(cue: ShiftCue, stage: ShiftStage) {
 
 function session() {
   let state = initialSession()
-  return (action: Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage'> | Intent, now = 0) => {
+  return (action: Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage' | 'selectSkill'> | Intent, now = 0) => {
     const intent = typeof action === 'string' ? { type: action } : action
     state = reduceSession(state, { ...intent, now })
     return state
@@ -54,7 +54,7 @@ function session() {
 
 function start(camera = true) {
   const go = session()
-  for (const action of ['practice', 'twoTargets', 'taught', 'clear'] as const) go(action)
+  for (const action of ['practice', 'single', 'twoTargets', 'taught', 'clear'] as const) go(action)
   if (camera) {
     go('camera')
     go(live)
@@ -115,10 +115,11 @@ describe('two-target sessions', () => {
     expect([...changes]).toEqual(['sunEyes', 'sunHead', 'leafEyes', 'leafHead', 'restHead'])
     expect(state.phase).toBe('rest')
   })
-  it('only switches at welcome, shows one lesson and keeps both readiness steps', () => {
+  it('switches targets at welcome, shows one lesson and keeps both readiness steps', () => {
     const go = session()
     expect(go('twoTargets').twoTargets).toBeFalsy()
     go('practice')
+    go('single')
     go('camera')
     go(live)
     expect(go('twoTargets')).toMatchObject({ twoTargets: true, camera: false, tracking: 'off' })
@@ -275,7 +276,7 @@ describe('two-target sessions', () => {
 
   it('keeps single-target camera counts and their summary separate', () => {
     const go = session()
-    for (const step of ['practice', 'twoTargets', 'oneTarget', 'taught', 'clear', 'vertical', 'camera'] as const) go(step)
+    for (const step of ['practice', 'single', 'twoTargets', 'oneTarget', 'taught', 'clear', 'vertical', 'camera'] as const) go(step)
     go(live)
     expect(go('start').shift).toBeUndefined()
     expect(go(reading('sunHead', 'seen'), 5000).cycles).toBe(0)

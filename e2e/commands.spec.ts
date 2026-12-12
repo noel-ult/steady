@@ -31,6 +31,31 @@ test('spoken Stop dismisses the sample report and releases the microphone on Hom
 })
 
 test.describe('voice in the gaze exercise', () => {
+  test('a spoken target opens its guide and Back returns through the seated menu', async ({ page }) => {
+    await mockVoice(page)
+    await page.locator('.sound').press('Enter')
+    await page.locator('#toggle-family').press('Enter')
+    await page.getByRole('switch', { name: 'Local voice commands' }).press('Enter')
+    await beginCapture(page, 'en-IN')
+    await page.locator('#toggle-family').press('Enter')
+    await speak(page, 'Practice')
+    const menu = page.locator('.activity-menu h1')
+    await expect(menu).toHaveText('Seated exercises')
+    const back = page.locator('.practice-nav').getByRole('button', { name: 'Back', exact: true })
+    for (const name of ['Two targets', 'One target']) {
+      await speak(page, name)
+      const welcome = page.locator('.coach-welcome')
+      await expect(welcome.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
+      await speak(page, 'Start')
+      await expect(welcome.getByRole('switch')).not.toBeChecked()
+      await expect(page.getByRole('timer')).toHaveCount(0)
+      await back.press('Enter')
+      await expect(menu).toBeFocused()
+    }
+    await back.press('Enter')
+    await expect(page.locator('.home-view h1')).toBeFocused()
+  })
+
   for (const ml of [false, true]) {
     test('voice can watch and report blur but cannot confirm training or reopen the camera in ' +
       (ml ? 'Malayalam' : 'English'), async ({ page }) => {
@@ -45,6 +70,8 @@ test.describe('voice in the gaze exercise', () => {
       await page.locator('#toggle-family').click()
       const say = (en: string, translated: string) => speak(page, ml ? translated : en)
       await say('Practice', 'പരിശീലനം')
+      await say('Repeat one exercise', 'ഒരു വ്യായാമം ആവർത്തിക്കാം')
+      await expect(page.locator('.coach-welcome')).toBeVisible()
       await say('Show me', 'കാണിക്കൂ')
       await expect(page.locator('.coach-example')).toBeVisible()
       await say('My therapist taught me this', 'തെറാപ്പിസ്റ്റ് എന്നെ പഠിപ്പിച്ചു')
@@ -133,14 +160,14 @@ test('microphone waits for permission, stops for prompts and turns off on help',
   await expect(mic).toHaveAccessibleName(/Listening/)
   expect(await mic.boundingBox()).toEqual(position)
   await speak(page, 'Practice')
-  await expect(page.locator('.coach-welcome')).toBeVisible()
+  await expect(page.locator('.activity-menu')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-recognizer', 'off')
   await expect(mic).toHaveAccessibleName(/Microphone on hold/)
   await page.locator('.sound').click()
   await beginCapture(page, 'en-IN')
   await expect(mic).toHaveAccessibleName(/Listening/)
   await speak(page, 'Start')
-  await expect(page.locator('.coach-welcome')).toBeVisible()
+  await expect(page.locator('.activity-menu')).toBeVisible()
   await reachPracticeSetup(page)
   await expect(page.locator('h1')).toHaveText('Keep the X clear')
   await speak(page, 'Start')

@@ -82,7 +82,7 @@ svg { flex-shrink: 0; }
 .tool.language:lang(ml) { font-weight: 650; }
 .tool[aria-expanded=true], .tool[aria-pressed=true] { background: var(--color-teal); color: white; border-color: var(--color-teal); }
 .workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-main { container-type: inline-size; min-width: 0; flex: 1; }
+main { container: session / inline-size; min-width: 0; flex: 1; }
 .home-view {
   width: min(90%, 86.5rem);
   margin-inline: auto;

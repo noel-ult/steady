@@ -25,6 +25,27 @@ describe('two-target illustration', () => {
     }
   })
 
+  it('looks up at the high sun before the head lifts, then down at the leaf before the head lowers', () => {
+    for (const [ms, gazePitch, pitch] of [
+      [NaN, 0, 0], [-100, 0, 0], [500, 0, 0], [675, -6, 0],
+      [850, -12, 0], [3500, -12, 0], [4350, -12, -6], [5200, -12, -12],
+      [6400, -12, -12], [6600, 0, -12], [6800, 12, -12],
+      [9400, 12, -12], [10450, 12, 0], [11500, 12, 12], [16000, 12, 12],
+    ]) {
+      const pose = shiftExamplePose(ms, 'vertical')
+      expect(pose).toEqual({ yaw: 0, pitch, gazePitch })
+      expect(displayPose(pose)).toEqual(pose)
+      // The non-WebGL portrait follows the head only, independent of gaze.
+      expect(stillPoses[nearestStill(pose)]).toEqual({ yaw: 0, pitch })
+    }
+  })
+
+  it('retains the horizontal example for calls without an axis', () => {
+    for (let ms = 0; ms <= 12_000; ms += 100) {
+      expect(shiftExamplePose(ms, 'horizontal')).toEqual(shiftExamplePose(ms))
+    }
+  })
+
   it('keeps gaze optional, framed and independent of the fallback head pose', () => {
     const head = { yaw: -15, pitch: 0 }
     expect(displayPose(head)).not.toHaveProperty('gazeYaw')

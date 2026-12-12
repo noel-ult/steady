@@ -1,6 +1,6 @@
 import {
   Armchair, ArrowLeft, ArrowLeftRight, ArrowUpDown, Bed, Check, ChevronRight, CircleEllipsis,
-  CirclePlay, House, Pause, Play, RotateCcw, ScanFace, Video, VideoOff,
+  CirclePlay, House, Pause, Play, RotateCcw, ScanFace, Video, VideoOff, ChevronLeft,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Copy } from '../accessibility/translations'
@@ -16,6 +16,7 @@ import type { Intent, Session } from '../session/machine'
 import { examplePose, mirrorPose } from '../session/lesson'
 import { shiftExamplePose } from '../session/shiftLesson'
 import { patterns } from '../types'
+import { skills, skillInfo } from '../session/routine'
 
 interface CoachProps {
   t: Copy
@@ -62,7 +63,7 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
   const example = twoTargets && phase === 'example' && !paused && lesson === 'watchTurn'
   const step = useExampleStep(example && !reducedMotion ? lessonStart : undefined)
   const home = () => send({ type: 'home' })
-  const back = phase === 'welcome' || phase === 'planFirst' ? home : () => send({ type: 'coachBack' })
+  const back = phase === 'planFirst' ? home : () => send({ type: 'coachBack' })
   const help = <UnwellButton label={t.unwell} onClick={() => send({ type: 'unwell' })} />
   const finish = <button className="action primary finish-guide" onClick={home}>
     <House aria-hidden="true" /> {t.done}
@@ -86,10 +87,10 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
       <figcaption>{t.guideModel}</figcaption>
     </figure>
     if (twoTargets) return <figure className="coach-portrait picture-lesson">
-      <ShiftTargets t={t} cue={example && !reducedMotion ? step : undefined}>
+      <ShiftTargets t={t} cue={example && !reducedMotion ? step : undefined} vertical={session.axis === 'vertical'}>
         <div className="model-box">
-          <CoachHead pose={example && !reducedMotion ? () => shiftExamplePose(performance.now() - (lessonStart ?? 0)) : undefined}
-            illustration={shiftExamplePose(lesson === 'watchEnd' ? 12000 : 5200)} />
+          <CoachHead pose={example && !reducedMotion ? () => shiftExamplePose(performance.now() - (lessonStart ?? 0), session.axis) : undefined}
+            illustration={shiftExamplePose(lesson === 'watchEnd' ? 12000 : 5200, session.axis)} />
         </div>
       </ShiftTargets>
       <figcaption>{reducedMotion ? t.stillModel : t.eyesFirst + ' · ' + t.headFollows}</figcaption>
@@ -169,7 +170,11 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
       {guide()}
       <div className="coach-body">
         <p id="advice-copy" className="instruction">{t[session.pattern]}</p>
-        <div className="action-stack">{finish}{watch}{help}</div>
+        <div className="action-stack">{finish}
+          {session.pattern === 'gettingUp' && <button className="action secondary open-feet"
+            onClick={() => send({ type: 'seatedIntro' })}>{t.feetAndHands}<ChevronRight aria-hidden="true" /></button>}
+          {watch}{help}
+        </div>
       </div>
     </div>
   }
@@ -182,10 +187,51 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
       : undefined
     const Direction = lesson === 'watchTurn' ? ArrowLeftRight : ArrowUpDown
     const Control = end ? RotateCcw : paused ? Play : Pause
-    const description = twoTargets ? reducedMotion ? t.shiftAbout : t[step] : lesson === 'watchNod' ? t.modelNod : t.modelTurn
+    const pictureText = session.axis === 'vertical' && step === 'exampleSunHead' ? t.exampleHigh
+      : session.axis === 'vertical' && step === 'exampleLeafHead' ? t.exampleLow : t[step]
+    const description = twoTargets ? reducedMotion ? t.shiftAbout : pictureText : lesson === 'watchNod' ? t.modelNod : t.modelTurn
     const descriptions = twoTargets
       ? [t.shiftAbout, t.exampleSunEyes, t.exampleSunHead, t.exampleLeafEyes, t.exampleLeafHead]
       : [t.modelTurn, t.modelNod]
+    const tour = session.tourIndex
+    if (tour !== undefined) {
+      const skill = skills[tour]
+      return <div className="session-page watch-routine" data-skill={skill}>
+        {heading(t.stayStill, 'model-note')}
+        <p id="model-note" className="instruction">{end ? t.modelEnd : t.modelNote}</p>
+        <div className="tour-content">
+          <div className="tour-head">
+            {end ? <ul className="tour-end">
+              {skills.map(item => <li key={item}>{t[skillInfo[item].label]}</li>)}
+            </ul> : guide(<CoachHead pose={pose} illustration={illustration} fixedGaze />)}
+          </div>
+          <div className="tour-details">
+            <div role="status" aria-atomic="true" className="tour-status">
+              <h2>{end ? t.routineTitle : (tour + 1) + ' / ' + skills.length + ' · ' + t[skillInfo[skill].label]}</h2>
+              <p>{paused ? t.paused : end ? t.selectionHint : description}</p>
+            </div>
+            {end ? <button className="action secondary rewatch-set" onClick={() => send({ type: 'rewatch' })}>
+              <RotateCcw aria-hidden="true" />{t.replayGuide}
+            </button> : <div className="tour-controls">
+              <button className="tool square" type="button" disabled={paused || tour === 0} aria-label={t.previousWord}
+                onClick={() => send({ type: 'previousExample' })}><ChevronLeft aria-hidden="true" /></button>
+              <button className="action secondary control-example" onClick={() => send({ type: paused ? 'resume' : 'pause' })}>
+                <Control aria-hidden="true" />{paused ? t.resume : t.pause}
+              </button>
+              <button className="tool square" type="button" disabled={paused} aria-label={t.nextWord}
+                onClick={() => send({ type: 'nextExample' })}><ChevronRight aria-hidden="true" /></button>
+            </div>}
+            {end && <button className="action primary choose-routine" onClick={() => send({ type: 'selectRoutine' })}>
+              {t.chooseMy}<ChevronRight aria-hidden="true" />
+            </button>}
+            <button className="action secondary finish-guide" onClick={() => send({ type: 'finishLesson' })}>
+              {t.endAdvice}
+            </button>
+          </div>
+        </div>
+        {help}
+      </div>
+    }
     return <div className="activity coach coach-example beside">
       {heading(t.stayStill, 'model-note')}
       {guide(<CoachHead pose={pose} illustration={illustration} fixedGaze />)}
@@ -214,8 +260,8 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
   }
   if (phase === 'target') {
     return <div className="activity coach coach-target">
-      {heading(t.beforePractice, 'target-check')}
-      <div className="target-test">{twoTargets ? <ShiftTargets t={t} /> : <VisualAnchor />}</div>
+      {heading(session.routine ? t[skillInfo[session.routine[0]].label] : t.beforePractice, 'target-check')}
+      <div className="target-test">{twoTargets ? <ShiftTargets t={t} vertical={session.axis === 'vertical'} /> : <VisualAnchor />}</div>
       <p className="instruction" id="target-check">{twoTargets ? t.shiftCheck : t.lookStill}</p>
       <div className="action-stack">
         <button className="action primary target-clear" onClick={() => send({ type: 'clear' })}>{t.clearComfortable}</button>

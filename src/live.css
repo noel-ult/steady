@@ -59,7 +59,7 @@
 
 /* Keep the example head and its separate, immobile target in one row.
    Their captions stay aligned even when one wraps in Malayalam. */
-.coach .coach-portrait.target-lesson {
+:is(.coach,.watch-routine) .coach-portrait.target-lesson {
   --guide-columns:minmax(0,1.35fr) minmax(0,1fr);
   display:grid;
   width:min(100%,30rem,39svh);
@@ -67,12 +67,12 @@
   column-gap:.75rem;
   align-items:stretch;
 }
-.coach .target-lesson .model-box {
+:is(.coach,.watch-routine) .target-lesson .model-box {
   width:100%;
   min-width:0;
   border-radius:1rem;
 }
-.coach .target-lesson .example-target {
+:is(.coach,.watch-routine) .target-lesson .example-target {
   width:100%;
   min-width:0;
   background:#f3f8f8;
@@ -83,7 +83,7 @@
   container-type:size;
 }
 .target-lesson .anchor-letter { font-size:min(82cqi,86cqb); }
-.coach .coach-portrait.target-lesson figcaption {
+:is(.coach,.watch-routine) .coach-portrait.target-lesson figcaption {
   width:100%;
   grid-column:1 / -1;
   display:grid;
@@ -92,7 +92,7 @@
   align-items:start;
   max-width:none;
 }
-.coach .target-lesson figcaption span { text-wrap:balance; }
+:is(.coach,.watch-routine) .target-lesson figcaption span { text-wrap:balance; }
 .coach-welcome .taught-exercise { background:#ebf5f4; color:var(--color-forest); }
 .coach-welcome .coach-begin { border-color:transparent; color:var(--color-teal); }
 .coach-welcome .coach-begin, .coach-welcome .taught-exercise { min-height:max(48px,6.8svh); padding-block:.3em; }

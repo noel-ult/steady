@@ -5,14 +5,14 @@ import { intentions } from '../src/types'
 
 function session() {
   let current = initialSession()
-  return (action: Intent | Intent['type'], now = 0): Session => {
-    const event = typeof action === 'string' ? { type: action } as Intent : action
+  return (action: Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage' | 'selectSkill'> | Intent, now = 0): Session => {
+    const event = typeof action === 'string' ? { type: action } : action
     return current = reduceSession(current, { ...event, now })
   }
 }
 
 function reachSetup(go: ReturnType<typeof session>) {
-  for (const event of ['practice', 'supported', 'watch', 'taught', 'clear'] as const) go(event)
+  for (const event of ['practice', 'single', 'supported', 'watch', 'taught', 'clear'] as const) go(event)
 }
 
 describe('seated practice', () => {
@@ -364,10 +364,12 @@ describe('transition and interruptions', () => {
     expect(interrupted.last).not.toHaveProperty('intention')
     for (const event of [
       'resume', 'start', 'tick', 'steady', 'camera', 'earlyRest', 'standing', 'practice',
+      'single', 'selectRoutine', 'tour', 'seatedIntro', 'startSeated', 'startSkill',
       ...intentions, 'leaves', 'demo',
     ] as const) {
       expect(go(event,190000)).toBe(interrupted)
     }
+    expect(go({ type: 'selectSkill', skill: 'nod' }, 195000)).toBe(interrupted)
     expect(go({type:'tracking',status:'live'},200000)).toBe(interrupted)
     expect(go('home',201000).phase).toBe('home')
   })

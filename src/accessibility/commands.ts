@@ -2,11 +2,16 @@ import type { Locale } from './audio'
 import type { Intention, Pattern } from '../types'
 
 export type Command = Intention | 'practice' | 'standing' | 'unwell' | 'stop' | 'start' | 'pause' | 'resume'
+  | 'single' | 'selectRoutine' | 'seatedIntro' | 'tour'
   | 'horizontal' | 'vertical' | 'clear' | 'blur' | 'reportedOkay'
   | Pattern | 'supported' | 'watch' | 'rewatch' | 'finishLesson' | 'oneTarget' | 'twoTargets'
 
 // Only whole utterances can navigate. In particular, "don't stand up" is not a command.
 const phrases: Record<Command, string[]> = {
+  selectRoutine: ['choose my exercises', 'choose exercises', 'വ്യായാമം തിരഞ്ഞെടുക്കാം'],
+  seatedIntro: ['after sitting', 'feet and hands', 'move my feet and hands', 'കാലും കൈയും', 'ഇരുന്ന ശേഷം', 'കുറേ നേരം ഇരുന്ന ശേഷം', 'കാലും കൈയും ചലിപ്പിക്കാം'],
+  tour: ['watch all four', 'watch all 4', 'watch all', 'നാലും കാണാം'],
+  single: ['repeat one exercise', 'one exercise', 'ഒരു വ്യായാമം ആവർത്തിക്കാം'],
   supported: ['dizziness advice', 'advice and examples', 'തലകറക്കത്തെക്കുറിച്ച്', 'im seated and well', 'i am seated and well', 'seated and well', 'ഞാൻ ഇരിക്കുന്നു സുഖമാണ്'],
   gettingUp: ['when i get up', 'after getting up', 'on standing', 'എഴുന്നേൽക്കുമ്പോൾ'],
   rolling: ['turning in bed', 'when i turn in bed', 'കിടക്കയിൽ തിരിയുമ്പോൾ'],

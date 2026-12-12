@@ -7,6 +7,8 @@ import { beginShifts, guideShifts, interruptShifts, restShifts, type ShiftCue, t
 import { beginGuide, guideTurn, interruptGuide, type TurnGuide } from './turnGuide'
 import { BLOCK_MS, SETTLE_AFTER_MS, FOCUS_MS, PRACTICE_MS, STANDING_MS } from './clock'
 import { SLOWER_DISPLAY_MS } from './pacing'
+import { practiceDuration, skillInfo, skillSettings, skills, toggleSkill, type Skill } from './routine'
+import { nextSeatedMove, SEATED_STEP_MS, seatedStep, stepTime, type SeatedStep } from './seated'
 
 export interface Session {
   phase: Phase
@@ -20,6 +22,10 @@ export interface Session {
   previewSlot: boolean
   directExample?: boolean
   directPractice?: boolean
+  routine?: readonly Skill[]
+  tourIndex?: number
+  adviceFromMenu?: boolean
+  seatedStep?: SeatedStep
   clearRounds: number
   demo: boolean
   leaves: boolean
@@ -45,12 +51,15 @@ export interface Session {
 }
 
 type EventName = Mode | Intention | 'start' | 'pause' | 'resume' | 'tick' | 'steady' | 'camera'
+  | 'single' | 'selectRoutine' | 'tour' | 'previousExample' | 'startSkill'
+  | 'seatedIntro' | 'startSeated' | 'seatedOkay'
   | 'demo' | 'leaves' | 'still' | 'forget' | 'oneTarget' | 'twoTargets'
   | MovementAxis | 'clear' | 'blur' | 'restNow' | 'well' | 'followUp' | 'reportedOkay' | 'cameraOff'
   | Pattern | 'supported' | 'watch' | 'taught' | 'nextExample' | 'rewatch' | 'repeatStep' | 'finishLesson' | 'coachBack'
   | 'coaching' | 'slower' | 'earlyRest' | 'hidden'
 
 export type Intent = { type: EventName }
+  | { type: 'selectSkill', skill: Skill }
   | { type: 'shiftStage', cue: ShiftCue, stage: ShiftStage, displacementDeg?: number }
   | { type: 'tracking', status: TrackingStatus, issue?: CameraIssue }
   | { type: 'movement', cycles: number, moving: boolean, stage?: TurnReading['stage'], pairs?: number }
@@ -84,7 +93,7 @@ function elapsed(s: Session, now: number) {
   // A delayed timer must never skip a personal check-in. The synthetic
   // demonstration has no user exercising and can run continuously.
   const duration = modeFor(s.phase) === 'standing' ? STANDING_MS :
-    s.demo ? PRACTICE_MS : Math.min(PRACTICE_MS, (Math.floor(s.elapsedMs / BLOCK_MS) + 1) * BLOCK_MS)
+    s.demo ? PRACTICE_MS : Math.min(practiceDuration(s.routine), (Math.floor(s.elapsedMs / BLOCK_MS) + 1) * BLOCK_MS)
   return Math.min(duration, Math.max(s.elapsedMs, now - s.originMs))
 }
 
@@ -97,28 +106,52 @@ function tracked(s: Session, now: number) {
 }
 
 function summarize(s: Session, now: number, outcome: SessionSummary['outcome']) {
-  if (s.demo || s.phase === 'example') return s.last
+  if (s.demo || s.phase === 'example' || s.seatedStep) return s.last
   const mode = modeFor(s.phase)
-  const pending = s.phase === 'clarity' || s.phase === 'check' || s.phase === 'rise' || s.phase === 'afterRise'
+  const pending = s.phase === 'clarity' || s.phase === 'nextSkill' || s.phase === 'check' || s.phase === 'rise' || s.phase === 'afterRise'
   if ((mode !== 'practice' && mode !== 'standing') || (!pending && !s.paused && !isRunning(s))) return s.last
   const duration = elapsed(s, now)
   return {
     mode, outcome, activeSeconds: duration / 1000, slowerCueCount: s.cueCount,
     trackedSeconds: Math.min(duration, tracked(s, now)) / 1000,
-    ...(s.twoTargets && mode === 'practice' ? { shifts: true as const } : {}),
-    ...(mode === 'practice' && (s.trackedMs || s.liveSinceMs !== null) ? { cycles: s.cycles } : {}),
+    // A routine's internal count can combine returns and picture shifts.
+    // The movement recorder totals each kind separately for the report.
+    ...(!s.routine && s.twoTargets && mode === 'practice' ? { shifts: true as const } : {}),
+    ...(!s.routine && mode === 'practice' && (s.trackedMs || s.liveSinceMs !== null) ? { cycles: s.cycles } : {}),
   } satisfies SessionSummary
 }
 
 function finishPractice(s: Session, now: number, outcome: 'completed' | 'stopped'): Session {
   return {
     ...initialSession(), phase: 'done', coaching: s.coaching, demo: s.demo, twoTargets: s.twoTargets,
-    elapsedMs: elapsed(s, now), clearRounds: s.clearRounds, pairs: s.pairs, last: summarize(s, now, outcome),
+    routine: s.routine, elapsedMs: elapsed(s, now), clearRounds: s.clearRounds, pairs: s.pairs, last: summarize(s, now, outcome),
   }
 }
 
 function stopCapture(s: Session): Session {
   return { ...s, camera: false, issue: undefined, tracking: 'off', moving: false, liveSinceMs: null, turn: undefined }
+}
+
+function tourStep(s: Session, index: number, now: number): Session {
+  const skill = skills[index]
+  if (!skill) return { ...s, lesson: 'watchEnd', tourIndex: skills.length, lessonStart: now, paused: false }
+  return { ...s, phase: 'example', ...skillSettings(skill), lesson: skillInfo[skill].lesson,
+    tourIndex: index, lessonStart: now, paused: false }
+}
+
+function continuePractice(s: Session, now: number): Session {
+  return { ...s, phase: 'focus', originMs: now - s.elapsedMs, secondCue: undefined,
+    previewSlot: s.camera, roundStart: { cycles: s.cycles, pairs: s.pairs },
+    turn: s.camera && !s.twoTargets ? beginGuide(s.elapsedMs, s.pairs) : undefined,
+    shift: s.twoTargets ? beginShifts(s.elapsedMs) : undefined, tracking: s.camera ? 'loading' : 'timed' }
+}
+
+function updateSeated(s: Session, now: number, pause: boolean): Session {
+  if (!s.seatedStep || s.paused) return s
+  const elapsed = stepTime(s.seatedStep, now)
+  const done = elapsed >= SEATED_STEP_MS
+  return { ...s, phase: done ? 'seatedCheck' : 'seatedMove', paused: !done && pause,
+    seatedStep: { ...s.seatedStep, elapsed, since: done || pause ? null : s.seatedStep.since } }
 }
 
 // Derive the current block from monotonic elapsed time. No interval count or
@@ -138,7 +171,7 @@ function advance(s: Session, now: number): Session {
       liveSinceMs: null, trackedMs: tracked(s, end), cueUntilMs: 0, earlyRest: false, turn: undefined, shift: undefined,
     }
   }
-  if (elapsedMs >= PRACTICE_MS) return finishPractice(s, now, 'completed')
+  if (elapsedMs >= practiceDuration(s.routine)) return finishPractice(s, now, 'completed')
   const earlyRest = s.earlyRest && sameBlock
   const phase = earlyRest || elapsedMs % BLOCK_MS >= FOCUS_MS ? 'rest' : 'focus'
   // Only a session deliberately started without tracking uses timed directions.
@@ -172,52 +205,95 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'forget':
       return s.phase === 'home' ? { ...s, last: undefined } : s
     case 'practice':
-      return s.phase === 'home' ? { ...s, phase: 'welcome' } : s
+      return s.phase === 'home' ? { ...s, phase: 'activities' } : s
+    case 'single':
+      return s.phase === 'activities' ? { ...s, phase: 'welcome' } : s
+    case 'selectRoutine':
+      if (s.phase !== 'activities' && !(s.phase === 'example' && s.tourIndex !== undefined)) return s
+      return { ...initialSession(), phase: 'selectRoutine', routine: s.routine ?? [], last: s.last, coaching: s.coaching }
+    case 'selectSkill':
+      return s.phase === 'selectRoutine' ? { ...s, routine: toggleSkill(s.routine ?? [], event.skill) } : s
+    case 'tour':
+      return s.phase === 'activities' || s.phase === 'selectRoutine' ? tourStep(s, 0, now) : s
+    case 'seatedIntro':
+      if (s.phase !== 'activities' && !(s.phase === 'advice' && s.pattern === 'gettingUp')) return s
+      return { ...initialSession(), phase: 'seatedIntro', coaching: s.coaching, last: s.last,
+        pattern: s.pattern, adviceFromMenu: s.adviceFromMenu, twoTargets: s.twoTargets }
+    case 'startSeated':
+      return s.phase === 'seatedIntro'
+        ? { ...initialSession(), phase: 'seatedMove', coaching: s.coaching, last: s.last, seatedStep: seatedStep('toes', now) } : s
+    case 'seatedOkay': {
+      if (s.phase !== 'seatedCheck' || !s.seatedStep) return s
+      const move = nextSeatedMove(s.seatedStep)
+      return move ? { ...s, phase: 'seatedMove', seatedStep: seatedStep(move, now) }
+        : { ...s, phase: 'seatedDone', seatedStep: undefined }
+    }
     case 'oneTarget':
     case 'twoTargets':
+      if (s.phase === 'activities') return { ...s, phase: 'welcome', twoTargets: type === 'twoTargets' }
       if (s.phase !== 'welcome' || !!s.twoTargets === (type === 'twoTargets')) return s
       return { ...stopCapture(s), twoTargets: type === 'twoTargets' }
     case 'coachBack': {
-      const base = { ...initialSession(), coaching: s.coaching, last: s.last, twoTargets: s.twoTargets }
+      const clean = { ...initialSession(), coaching: s.coaching, last: s.last }
+      const base = { ...clean, twoTargets: s.twoTargets, adviceFromMenu: s.adviceFromMenu }
+      if (s.phase === 'seatedIntro' && s.pattern === 'gettingUp') return { ...base, phase: 'advice', pattern: s.pattern }
+      if (s.phase === 'welcome' || s.phase === 'selectRoutine' || s.phase === 'seatedIntro' ||
+          (s.phase === 'pattern' && s.adviceFromMenu)) return { ...clean, phase: 'activities' }
+      if (s.phase === 'example' && s.tourIndex !== undefined)
+        return s.routine ? { ...clean, phase: 'selectRoutine', routine: s.routine } : { ...clean, phase: 'activities' }
       if (s.phase === 'pattern') return { ...base, phase: 'welcome' }
       if (s.phase === 'example') return { ...base, phase: s.directExample ? 'welcome' : 'pattern' }
       if (s.phase === 'advice') return { ...base, phase: 'pattern' }
+      if (s.phase === 'target' && s.routine) return { ...clean, phase: 'selectRoutine', routine: s.routine }
+      if (s.phase === 'prepare' && s.routine) return { ...base, phase: 'target', routine: s.routine, axis: s.axis }
       if (s.phase === 'target') return s.directPractice ? { ...base, phase: 'welcome' }
         : { ...base, phase: 'example', directExample: s.directExample, lesson: 'watchEnd' }
       if (s.phase === 'prepare') return { ...base, phase: 'target', directExample: s.directExample, directPractice: s.directPractice }
       return s
     }
     case 'supported':
+      if (s.phase === 'activities') return { ...s, phase: 'pattern', adviceFromMenu: true }
       return s.phase === 'welcome' ? { ...stopCapture(s), phase: 'pattern' } : s
     case 'gettingUp':
     case 'rolling':
     case 'unsure':
       return s.phase === 'pattern' ? { ...s, phase: 'advice', pattern: type } : s
     case 'watch':
+      if (s.phase === 'activities' || s.phase === 'selectRoutine') return tourStep(s, 0, now)
       if (s.phase !== 'welcome' && s.phase !== 'pattern' && s.phase !== 'advice') return s
       // The preview is an illustration only. Choosing to watch always releases the mirror.
       return { ...stopCapture(s), phase: 'example', directExample: s.phase === 'welcome',
         pattern: undefined, lesson: 'watchTurn', lessonStart: now }
     case 'nextExample':
       if (s.phase !== 'example' || s.paused || s.lesson === 'watchEnd') return s
+      if (s.tourIndex !== undefined) return tourStep(s, s.tourIndex + 1, now)
       return { ...s, lesson: !s.twoTargets && s.lesson === 'watchTurn' ? 'watchNod' : 'watchEnd', lessonStart: now }
+    case 'previousExample':
+      return s.phase === 'example' && !s.paused && s.tourIndex !== undefined && s.tourIndex > 0
+        ? tourStep(s, s.tourIndex - 1, now) : s
     case 'rewatch':
-      if (s.phase !== 'example') return s
+      if (s.phase !== 'example' || s.paused) return s
+      if (s.tourIndex !== undefined) return tourStep(s, 0, now)
       return { ...s, lesson: 'watchTurn', lessonStart: now, paused: false }
     case 'repeatStep':
       if (s.phase !== 'example' || s.lesson === 'watchEnd' || s.paused) return s
       return { ...s, lessonStart: now }
     case 'finishLesson':
+      if (s.phase === 'example' && s.tourIndex !== undefined)
+        return { ...initialSession(), phase: 'activities', coaching: s.coaching, last: s.last }
       return s.phase === 'example' ? { ...s, phase: 'planFirst', lesson: undefined, lessonStart: undefined, paused: false } : s
     case 'taught':
       // A deliberate affirmation is required. An example, a voice match and
       // even perfect camera tracking cannot put someone into a head exercise.
-      if (s.phase !== 'welcome' && s.phase !== 'example') return s
+      if (s.phase === 'selectRoutine' && s.routine?.length) {
+        return { ...s, ...skillSettings(s.routine[0]), phase: 'target' }
+      }
+      if (s.tourIndex !== undefined || (s.phase !== 'welcome' && s.phase !== 'example')) return s
       return { ...stopCapture(s), phase: 'target', directPractice: s.phase === 'welcome',
         lesson: undefined, lessonStart: undefined, paused: false }
     case 'horizontal':
     case 'vertical':
-      return s.phase === 'prepare' && !s.twoTargets ? { ...s, axis: type } : s
+      return s.phase === 'prepare' && !s.twoTargets && !s.routine ? { ...s, axis: type } : s
     case 'standing':
       return s.phase === 'home' ? { ...s, phase: 'choose' } : s
     case 'water':
@@ -247,7 +323,7 @@ export function reduceSession(s: Session, event: Event): Session {
       if (s.phase !== 'welcome' && s.phase !== 'prepare' && s.phase !== 'seated') return s
       return s.camera ? stopCapture(s) : { ...s, camera: true, tracking: 'loading', issue: undefined }
     case 'cameraOff':
-      return (modeFor(s.phase) === 'standing' || s.phase === 'welcome' || s.phase === 'prepare' || s.phase === 'clarity'
+      return (modeFor(s.phase) === 'standing' || s.phase === 'welcome' || s.phase === 'prepare' || s.phase === 'clarity' || s.phase === 'nextSkill'
         || (s.paused && !s.demo)) && s.camera
         ? stopCapture(s) : s
     case 'shiftStage': {
@@ -279,7 +355,7 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'coaching':
       return { ...s, coaching: !s.coaching, cueUntilMs: 0 }
     case 'tracking':
-      if (!s.camera || s.paused || s.phase === 'clarity') return s
+      if (!s.camera || s.paused || s.phase === 'clarity' || s.phase === 'nextSkill') return s
       return {
         ...s, tracking: event.status, issue: event.issue, moving: false,
         turn: s.turn && (event.status === 'lost' || event.status === 'timed')
@@ -310,21 +386,28 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'restNow':
       // A spoken stop can arrive after the rest or check-in has begun.
       if (s.demo) return s
+      if (s.seatedStep) return { ...initialSession(), phase: 'seatedDone', last: s.last, coaching: s.coaching }
       if (s.phase === 'target' || s.phase === 'prepare') return { ...stopCapture(s), phase: 'planFirst' }
-      return s.phase === 'focus' || s.phase === 'rest' || s.phase === 'clarity'
+      return s.phase === 'focus' || s.phase === 'rest' || s.phase === 'clarity' || s.phase === 'nextSkill'
         ? finishPractice(s, now, 'stopped') : s
+    case 'startSkill':
+      return s.phase === 'nextSkill' && s.routine ? continuePractice(s, now) : s
     case 'clear':
-      if (s.phase === 'target') return { ...s, phase: 'prepare', axis: s.twoTargets ? 'horizontal' : undefined }
+      if (s.phase === 'target') return { ...s, phase: 'prepare', axis: s.routine ? s.axis : s.twoTargets ? 'horizontal' : undefined }
       if (s.phase !== 'clarity') return s
       // A clear report belongs only to the round just completed. Baseline clarity,
       // pose estimates, timer events and unconfirmed rounds are never counted.
-      if (s.elapsedMs >= PRACTICE_MS) return finishPractice({ ...s, clearRounds: s.clearRounds + 1 }, now, 'completed')
-      return { ...s, phase: 'focus', clearRounds: s.clearRounds + 1, originMs: now - s.elapsedMs, secondCue: undefined,
-        roundStart: { cycles: s.cycles, pairs: s.pairs },
-        turn: s.camera && !s.twoTargets ? beginGuide(s.elapsedMs, s.pairs) : undefined,
-        shift: s.twoTargets ? beginShifts(s.elapsedMs) : undefined, tracking: s.camera ? 'loading' : 'timed' }
+      if (s.elapsedMs >= practiceDuration(s.routine)) return finishPractice({ ...s, clearRounds: s.clearRounds + 1 }, now, 'completed')
+      if (s.routine) {
+        // Clarity refers to the *previous* exercise. Check the new target
+        // while stationary. A fresh tap is needed before restarting capture.
+        const skill = s.routine[s.elapsedMs / BLOCK_MS]
+        return { ...s, phase: 'nextSkill', ...skillSettings(skill), clearRounds: s.clearRounds + 1,
+          secondCue: undefined, issue: undefined }
+      }
+      return continuePractice({ ...s, clearRounds: s.clearRounds + 1 }, now)
     case 'hidden':
-      if (s.phase === 'welcome' || s.phase === 'prepare' || s.phase === 'clarity') return stopCapture(s)
+      if (s.phase === 'welcome' || s.phase === 'prepare' || s.phase === 'clarity' || s.phase === 'nextSkill') return stopCapture(s)
       if (modeFor(s.phase) === 'standing') {
         // The device may have been put down after rising. Never prompt another rise.
         const hidden = stopCapture(s)
@@ -333,6 +416,7 @@ export function reduceSession(s: Session, event: Event): Session {
       }
       // fall through
     case 'pause': {
+      if (s.phase === 'seatedMove') return updateSeated(s, now, true)
       if (s.phase === 'example' && s.lesson !== 'watchEnd') return { ...s, paused: true }
       if (!isRunning(s)) return s
       const current = advance(s, now)
@@ -345,6 +429,8 @@ export function reduceSession(s: Session, event: Event): Session {
     }
     case 'resume':
       if (!s.paused) return s
+      if (s.phase === 'seatedMove' && s.seatedStep)
+        return { ...s, paused: false, seatedStep: { ...s.seatedStep, since: now - s.seatedStep.elapsed } }
       if (s.phase === 'example') return { ...s, paused: false, lessonStart: now }
       return {
         ...s, paused: false, originMs: now - s.elapsedMs,
@@ -353,6 +439,7 @@ export function reduceSession(s: Session, event: Event): Session {
         tracking: s.camera ? 'loading' : modeFor(s.phase) === 'practice' ? 'timed' : 'off',
       }
     case 'tick':
+      if (s.phase === 'seatedMove') return updateSeated(s, now, false)
       return advance(s, now)
     case 'steady':
       return s.phase === 'check' ? { ...s, phase: 'rise' } : s

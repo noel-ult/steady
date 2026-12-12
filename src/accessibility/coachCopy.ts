@@ -1,6 +1,5 @@
 const coachEn = {
   seatTitle: 'Head and eyes',
-  practiceOn: 'Guided head and eye exercise',
   vorName: 'Gaze stabilization · VOR ×1',
   sitWell: 'This trains your eyes to keep the X clear while your head moves.',
   mirrorIntro: 'Stay seated. Your face stays on this device.',
@@ -88,7 +87,6 @@ const coachEn = {
 }
 const coachMl: typeof coachEn = {
   seatTitle: 'തലയും കണ്ണുകളും',
-  practiceOn: 'തലയുടെയും കണ്ണുകളുടെയും പരിശീലനം',
   vorName: 'നോട്ടം ഉറപ്പിക്കൽ · VOR ×1',
   sitWell: 'തല ചലിക്കുമ്പോഴും അക്ഷരം വ്യക്തമായി കാണാനുള്ള പരിശീലനം.',
   mirrorIntro: 'ഇരിക്കൂ. നിങ്ങളുടെ ചിത്രം ഈ ഉപകരണത്തിൽ മാത്രം.',

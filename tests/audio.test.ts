@@ -10,7 +10,7 @@ class FakeSource {
   stop = vi.fn()
 }
 
-function setup(canStartShift?: Parameters<typeof createAudio>[2]) {
+function setup(canStart?: Parameters<typeof createAudio>[2]) {
   const doc = Object.assign(new EventTarget(), { hidden: false })
   const page = new EventTarget()
   vi.stubGlobal('document', doc)
@@ -33,7 +33,7 @@ function setup(canStartShift?: Parameters<typeof createAudio>[2]) {
   vi.stubGlobal('fetch', get)
   const speaking = vi.fn()
   const error = vi.fn()
-  const audio = createAudio(speaking, error, canStartShift)
+  const audio = createAudio(speaking, error, canStart)
   return { audio, doc, page, get, output, makeOutput, sources, speaking, error }
 }
 
@@ -272,12 +272,15 @@ for (const group of [
   ['gettingUp', 'rolling', 'unsure'],
   ['coachTurn', 'coachNod'],
   ['vorIntro', 'shiftIntro'],
-  ['watchTurn', 'watchNod', 'shiftExample'],
-  ['targetCheck', 'shiftCheck'],
-  ['guide', 'shiftGuide'],
+  ['watchTurn', 'watchNod', 'shiftExample', 'highLowExample'],
+  ['targetCheck', 'shiftCheck', 'newLetter', 'newPictures'],
+  ['guide', 'shiftGuide', 'setReady'],
+  ['pickSkills', 'seatedIntro'],
+  ['toesCue', 'heelsCue', 'handsCue'],
+  ['seatedReview', 'seatedEnd'],
   ['complete', 'vorStop', 'shiftStop'],
   ['clarity', 'vorCheck', 'shiftReview', 'shiftCameraReview'],
-  ['findCentre', 'sunEyes', 'sunHead', 'leafEyes', 'leafHead', 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
+  ['findCentre', 'sunEyes', 'sunHead', 'leafEyes', 'leafHead', 'sunHigh', 'leafLow', 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
     'restHead', 'otherTurn', 'otherNod', 'comfortablePace'],
 ] as const) {
   for (const cue of group) {
@@ -301,42 +304,79 @@ for (const group of [
   }
 }
 
-it.each(['file', 'fallback'])('discards a delayed eye or head cue before starting the %s', async route => {
-  // Sound was enabled partway into a step. The full playback timeout will
-  // not have elapsed when decoding returns, so re-check the session clock.
-  const guard = vi.fn(() => 200 + performance.now() <= 550)
-  const { audio, get, sources, speaking, error } = setup(guard)
-  const { synth } = synthesis('en-IN')
-  get.mockImplementation(async url => {
-    if (url.endsWith('leafHead.mp3')) {
-      await new Promise(resolve => setTimeout(resolve, 351))
-      if (route === 'fallback') throw new Error('missing')
-    }
-    return new Response('mp3')
+for (const [cue, age, expiry] of [
+  ['leafHead', 200, 551], ['toesCue', 2000, 2500], ['heelsCue', 2450, 2500], ['handsCue', 100, 2500],
+  ['highLowExample', 550, 600], ['watchTurn', 1200, 1600],
+  ['sunHigh', 200, 551], ['leafLow', 200, 551],
+  ['coachTurn', 2000, 2501], ['coachNod', 2000, 2501], ['otherTurn', 2000, 2501], ['otherNod', 2000, 2501],
+  ['findCentre', 1200, 1501], ['smallTurn', 1200, 1501], ['smallNod', 1200, 1501],
+  ['returnCentre', 1200, 1501], ['otherWay', 1200, 1501], ['bothWays', 1200, 1501],
+] as const) {
+  it.each(['file', 'fallback'])('checks the current step again before ' + cue + ' %s playback', async route => {
+    // The language or sound changed after the step began. The request
+    // timeout alone is insufficient because it starts at the later tap.
+    const delay = expiry - age
+    const guard = vi.fn(() => age + performance.now() < expiry)
+    const { audio, get, sources, speaking, error } = setup(guard)
+    const { synth } = synthesis('en-IN')
+    get.mockImplementation(async url => {
+      if (url.endsWith('/' + cue + '.mp3')) {
+        await new Promise(resolve => setTimeout(resolve, delay))
+        if (route === 'fallback') throw new Error('offline')
+      }
+      return new Response('mp3')
+    })
+    audio.play('en-IN', cue)
+    await vi.advanceTimersByTimeAsync(delay)
+    expect(guard).toHaveBeenCalledWith(cue)
+    expect(synth.speak).not.toHaveBeenCalled()
+    expect(sources).toHaveLength(0)
+    expect(speaking.mock.calls).toEqual([[true], [false]])
+    expect(error).not.toHaveBeenCalled()
+    audio.play('en-IN', 'restHead')
+    await flush()
+    expect(sources[0].start).toHaveBeenCalledOnce()
+    audio.dispose()
   })
-  audio.play('en-IN', 'leafHead')
-  await vi.advanceTimersByTimeAsync(351)
-  expect(guard).toHaveBeenCalledWith('leafHead')
-  expect(synth.speak).not.toHaveBeenCalled()
-  expect(sources).toHaveLength(0)
-  expect(speaking.mock.calls).toEqual([[true], [false]])
-  expect(error).not.toHaveBeenCalled()
-  audio.play('en-IN', 'restHead')
-  await flush()
-  expect(sources[0].start).toHaveBeenCalledOnce()
-  audio.dispose()
-})
+}
 
-it('restores voice commands promptly if a movement recording stalls', async () => {
-  const { audio, get, speaking, sources, error } = setup()
-  const { synth } = synthesis('en-IN')
-  get.mockReturnValue(new Promise(() => {}))
-  audio.play('en-IN', 'sunEyes')
-  await vi.advanceTimersByTimeAsync(551)
-  expect(speaking.mock.calls).toEqual([[true], [false]])
-  expect(get.mock.calls.every(([, opts]) => opts.signal?.aborted)).toBe(true)
-  expect(synth.speak).not.toHaveBeenCalled()
-  expect(sources).toHaveLength(0)
+it.each([
+  ['sunEyes', 551], ['toesCue', 2500], ['highLowExample', 600], ['watchNod', 1600],
+  ['coachNod', 2501], ['otherTurn', 2501], ['smallNod', 1501], ['returnCentre', 1501],
+] as const)(
+  'restores voice commands promptly if the %s recording stalls', async (cue, expiry) => {
+    const { audio, get, speaking, sources, error } = setup()
+    const { synth } = synthesis('en-IN')
+    get.mockImplementation(async () => {
+      await new Promise(resolve => setTimeout(resolve, 8000))
+      return new Response('mp3')
+    })
+    audio.play('en-IN', cue)
+    await vi.advanceTimersByTimeAsync(expiry - 1)
+    expect(speaking.mock.calls).toEqual([[true]])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(speaking.mock.calls).toEqual([[true], [false]])
+    expect(get.mock.calls.every(([, opts]) => opts.signal?.aborted)).toBe(true)
+    await vi.advanceTimersByTimeAsync(8000)
+    expect(synth.speak).not.toHaveBeenCalled()
+    expect(sources).toHaveLength(0)
+    expect(error).not.toHaveBeenCalled()
+    audio.dispose()
+  },
+)
+
+it('never applies movement expiry to help, rest, caution, or general narration', async () => {
+  const guard = vi.fn(() => false)
+  const { audio, sources, error } = setup(guard)
+  for (const cue of ['home', 'unwell', 'urgent', 'quietRest', 'restHead', 'slower', 'comfortablePace',
+    'vorStop', 'shiftStop', 'seatedReview', 'seatedEnd', 'afterRise'] as const) {
+    const index = sources.length
+    audio.play('en-IN', cue)
+    await flush()
+    expect(sources[index].start).toHaveBeenCalledOnce()
+    sources[index].onended?.()
+  }
+  expect(guard).not.toHaveBeenCalled()
   expect(error).not.toHaveBeenCalled()
   audio.dispose()
 })
@@ -358,6 +398,24 @@ it('uses a ready local voice for a missing movement clip but never waits through
   voices.push({ lang: 'ml-IN', localService: true })
   synth.dispatchEvent(new Event('voiceschanged'))
   expect(synth.speak).toHaveBeenCalledOnce()
+  audio.dispose()
+})
+
+it.each(['heelsCue', 'highLowExample'] as const)('only uses a ready voice for a missing %s recording', async cue => {
+  const { audio, get, speaking, error } = setup()
+  const { synth, voices, line } = synthesis()
+  get.mockRejectedValue(new Error('offline'))
+  audio.play('en-IN', cue)
+  await flush()
+  expect(error).toHaveBeenCalledOnce()
+  expect(speaking).toHaveBeenLastCalledWith(false)
+  voices.push({ lang: 'en-IN', localService: true })
+  synth.dispatchEvent(new Event('voiceschanged'))
+  expect(synth.speak).not.toHaveBeenCalled()
+  audio.play('en-IN', cue)
+  await flush()
+  expect(synth.speak).toHaveBeenCalledOnce()
+  expect(line().text).toContain(cue === 'heelsCue' ? 'heels' : 'leaf')
   audio.dispose()
 })
 

@@ -10,6 +10,7 @@ import { MovementRecorder, type MovementReport } from './movementReport'
 import type { ShiftCue } from './shiftGuide'
 import { nextSessionTick } from './turnGuide'
 import { LESSON_STEP_MS } from './lesson'
+import { SEATED_STEP_MS } from './seated'
 import { MotionHistory } from '../family/summary'
 import { appendPractice, clearJournal, readJournal } from '../family/journal'
 import { useJournal } from '../family/useJournal'
@@ -80,7 +81,7 @@ export function useSession(drawerOpen: boolean) {
       // The two phases of one target share a quiet starting pose. The
       // second picture must establish its own starting pose from scratch.
       if (!gate.shifts || (cue !== gate.shiftCue && cue.endsWith('Eyes'))) {
-        gate.shifts = new ShiftDetector()
+        gate.shifts = new ShiftDetector(session.axis)
         gate.shiftStage = 'settling'
       }
       gate.shiftCue = cue
@@ -112,7 +113,7 @@ export function useSession(drawerOpen: boolean) {
     if (phase !== 'example' || session.paused || session.lesson === 'watchEnd') return
     const timer = window.setTimeout(() => send({ type: 'nextExample' }), LESSON_STEP_MS)
     return () => clearTimeout(timer)
-  }, [phase, session.lesson, session.lessonStart, session.paused, send])
+  }, [phase, session.lesson, session.lessonStart, session.tourIndex, session.paused, send])
 
   useEffect(() => {
     if (!session.camera || (phase !== 'afterRise' && phase !== 'check' && phase !== 'seated'
@@ -159,7 +160,7 @@ export function useSession(drawerOpen: boolean) {
   }, [gate, history, drawerOpen, reducedMotion, send, session.phase, session.paused, session.coaching, session.tracking,
     session.leaves, session.turn?.cue, session.shift?.cue])
 
-  const capture = session.camera && !session.paused && phase !== 'clarity'
+  const capture = session.camera && !session.paused && phase !== 'clarity' && phase !== 'nextSkill'
   useLayoutEffect(() => {
     if (!capture) return
     // Each camera instance owns its pending stream and ignores old async work after disposal.
@@ -224,6 +225,14 @@ export function useSession(drawerOpen: boolean) {
     })
     return () => { dispose(); history.clear() }
   }, [capture, demo, gate, history, send])
+
+  useEffect(() => {
+    const step = session.seatedStep
+    if (phase !== 'seatedMove' || !step || step.since === null) return
+    const next = Math.min(SEATED_STEP_MS, (Math.floor(step.elapsed / 1000) + 1) * 1000)
+    const timer = window.setTimeout(() => send({ type: 'tick' }), Math.max(1, Math.ceil(step.since + next - performance.now())))
+    return () => clearTimeout(timer)
+  }, [phase, session.seatedStep, send])
 
   useEffect(() => {
     if (!isRunning(session)) return

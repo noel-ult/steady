@@ -12,6 +12,7 @@ async function startTrackedPractice(page: Page, dual = false) {
   await page.goto('/')
   await page.locator('.sound').press('Enter')
   await page.locator('.mode-card.practice').press('Enter')
+  await page.locator('.single-guide').press('Enter')
   if (dual) await page.getByRole('button', { name: 'Two targets' }).press('Enter')
   await page.locator('.taught-exercise').press('Enter')
   await page.locator('.target-clear').press('Enter')

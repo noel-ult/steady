@@ -1,0 +1,520 @@
+/* Main exercise choices. The same controls serve touch and keyboard users. */
+.session-page {
+  --gap:clamp(.85rem,2.2svh,1.65rem);
+  width:min(92%,72rem); margin-inline:auto;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:var(--gap); align-content:center;
+  min-height:calc(100svh - clamp(6.25rem,8vw,8rem));
+  padding-block:var(--gap) max(var(--gap),env(safe-area-inset-bottom));
+  line-height:1.45; text-align:center; color:var(--color-ink);
+}
+.session-page:lang(ml) { line-height:1.62; }
+.session-page .practice-nav { display:grid; grid-template-columns:auto minmax(0,1fr) auto; }
+.session-page .practice-nav h1 {
+  order:0; font-weight:810; font-size:clamp(1.55rem,min(6.3cqi,5.6svh),3.5rem);
+  line-height:1.25; text-wrap:balance; letter-spacing:-.035em;
+}
+.session-page .practice-nav h1:lang(ml) { letter-spacing:normal; font-size:clamp(1.32rem,min(5.7cqi,4.5svh),2.7rem); line-height:1.55; }
+.session-page h2 { font-size:clamp(1.42rem,3cqi,2.2rem); line-height:1.3; font-weight:780; letter-spacing:-.02em; }
+.session-page h2:lang(ml) { font-size:clamp(1.25rem,2.45cqi,1.9rem); line-height:1.55; letter-spacing:normal; }
+.session-page .action {
+  font-size:clamp(1.15rem,min(4.7cqi,3.2svh),1.65rem); min-height:max(54px,7.8svh);
+  padding:.52em .65em; gap:.46em; border-radius:.9rem; scroll-margin-block:1rem 6rem;
+}
+.session-page .action:lang(ml) { font-size:clamp(1.04rem,min(4.5cqi,2.55svh),1.36rem); }
+.session-page :is(.secondary,.help-button) { background:white; }
+.session-page > :is(.help-button,.start-feet) { justify-self:center; width:min(100%,40rem); }
+.session-page > .help-button { font-size:clamp(1.25rem,4.7cqi,1.6rem); }
+.session-page > .help-button:lang(ml) { font-size:clamp(1.16rem,4.65cqi,1.45rem); }
+.exercise-entries { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:clamp(.8rem,2cqi,1.65rem); }
+.exercise-entries section {
+  min-width:0; display:grid; gap:var(--gap); grid-template-rows:auto 1fr auto; text-align:start;
+  background:#f1f9f8; border:2px solid #9ecac7; border-radius:1.6rem; padding:clamp(1rem,2.4cqi,2rem);
+}
+.exercise-entries .feet-entry { border-color:#dec392; background:#fff9ed; }
+.entry-title > div { min-width:0; }
+.entry-title { display:flex; align-items:center; gap:clamp(.8rem,1.5cqi,1.2rem); }
+.entry-title .model-box, .feet-mark {
+  width:clamp(4rem,min(9cqi,11svh),6.5rem); border-radius:50%; aspect-ratio:1; flex:none; overflow:hidden;
+}
+.entry-title .coach-head { width:125%; margin-inline-start:-12.5%; }
+.feet-mark { display:grid; place-items:center; color:#814818; background:#ffe5b3; }
+.feet-mark svg { width:58%; height:58%; }
+.entry-title p, .plan-size { font-size:clamp(1.06rem,2cqi,1.34rem); font-weight:620; color:#26535b; margin-top:.18em; }
+.feet-entry .entry-title p { color:#704215; }
+.exercise-list {
+  align-self:center; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);
+  gap:.8rem; font-size:clamp(1.14rem,2cqi,1.48rem); font-weight:700;
+}
+.exercise-list li { min-width:0; overflow-wrap:anywhere; display:flex; align-items:center; gap:.52em; }
+.exercise-list li:nth-child(2) { grid-area:2/1; }
+.exercise-list li:lang(ml) { font-size:max(1rem,.92em); }
+.skill-icon {
+  display:inline-flex; align-items:center; justify-content:center; width:2.45em; height:2.45em;
+  border-radius:50%; flex-shrink:0; background:#d6ede9; color:#005958; gap:.1em;
+}
+.skill-icon svg { width:1.52em; height:1.52em; }
+.skill-icon:is(.sideShift,.verticalShift) { background:white; border:1px solid #a5c7c4; }
+.skill-icon.verticalShift { flex-direction:column; }
+.skill-icon:is(.sideShift,.verticalShift) svg { width:1em; height:1em; }
+.skill-icon svg:first-child:not(:only-child) { color:#884000; fill:#ffbf30; }
+.skill-icon svg:last-child:not(:only-child) { color:#155039; fill:#83d7a5; }
+.entry-actions { display:grid; gap:.68rem; }
+.feet-preview { display:grid; gap:.64rem; justify-items:center; align-content:center; }
+.feet-preview p { font-size:clamp(1.14rem,2.2cqi,1.51rem); font-weight:620; text-wrap:balance; text-align:center; }
+.feet-preview .seated-motion { width:min(100%,35svh,20rem); background:transparent; }
+.feet-entry .open-feet { background:#78450e; }
+.exercise-links { display:flex; justify-content:space-evenly; gap:.5rem; }
+.exercise-links button {
+  min-height:52px; padding:.35em .56em; border-radius:.65em; display:flex; gap:.55em;
+  align-items:center; justify-content:center; font-size:clamp(1.12rem,2.15cqi,1.52rem);
+  font-weight:710; color:var(--color-teal); scroll-margin-block:1rem 6rem;
+}
+.exercise-links button svg { width:1.25em; height:1.25em; }
+.exercise-links button:lang(ml) { font-size:clamp(1.05rem,1.8cqi,1.24rem); }
+.plan-picker, .feet-intro { max-width:62rem; }
+.session-page .instruction { font-size:clamp(1.16rem,min(4.75cqi,3svh),1.58rem); line-height:1.48; }
+.session-page .instruction:lang(ml) { line-height:1.58; font-size:clamp(1.07rem,min(4.2cqi,2.55svh),1.44rem); }
+.skill-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
+.skill-options button {
+  display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) auto; gap:.76em;
+  border-radius:1rem; border:2px solid #8597aa; padding:1em .8em; text-align:start;
+  font-size:clamp(1.1rem,2.35cqi,1.45rem); scroll-margin-block:1rem 6rem;
+}
+.skill-options button[aria-pressed=true] { background:#e2f5f1; border-color:var(--color-teal); box-shadow:inset 0 0 0 1px var(--color-teal); }
+.skill-options strong { font-weight:770; }
+.skill-options strong + span { display:block; color:#30495d; font-size:max(1rem,.84em); margin-top:.2em; }
+.pick-check { width:1.56em; height:1.56em; display:grid; place-items:center; border:2px solid #536880; border-radius:.36em; }
+[aria-pressed=true] > .pick-check { background:var(--color-teal); color:white; border-color:var(--color-teal); }
+.pick-check svg { width:86%; height:86%; }
+.plan-buttons { width:min(100%,54rem); justify-self:center; display:grid; gap:.9rem; grid-template-columns:1.2fr 1fr; }
+.plan-size { margin:0; font-variant-numeric:tabular-nums; }
+.plan-review ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; }
+.plan-review li {
+  padding:.4em; text-align:start; background:#e6f4f2; border-radius:.73rem; display:flex; gap:.45em;
+  align-items:center; font-size:clamp(1.04rem,4cqi,1.32rem); font-weight:680;
+}
+.plan-review li span { color:white; background:var(--color-teal); display:grid; place-items:center; width:1.75em; aspect-ratio:1; flex:none; border-radius:50%; }
+.plan-review .detail { margin-top:.38rem; }
+.routine-prepare .action-stack { gap:.65rem; }
+.routine-prepare .setup-instruction .model-box { max-width:8rem; }
+.activity.next-skill { gap:clamp(.56rem,1.65svh,1rem); }
+.next-skill .action, .feet-session .action { font-size:clamp(1.16rem,min(5cqi,3.3svh),1.62rem); }
+.next-skill .action:lang(ml), .feet-session .action:lang(ml) { font-size:clamp(1.05rem,4.45cqi,1.45rem); }
+.review-kicker { min-width:0; }
+.review-kicker span { overflow-wrap:anywhere; }
+.feet-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; }
+.feet-steps li { font-weight:720; font-size:clamp(1.07rem,2cqi,1.43rem); display:grid; align-content:start; gap:.48rem; }
+.feet-session { justify-content:center; align-items:center; }
+/* A timer can expire mid-reach. Anchor both exit rows at the bottom
+   throughout movement, manual pause and each automatic check-in. */
+.activity.feet-step {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr auto auto auto;
+}
+.step-subject { display:grid; justify-items:center; gap:clamp(.52rem,1.55svh,1.1rem); }
+.feet-session .action-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+.feet-check .stop-feet { grid-column:1/-1; }
+.feet-session .review-kicker { width:100%; }
+.move-illustration { display:grid; place-items:center; width:min(96%,52svh,27rem); aspect-ratio:360/188; }
+.feet-symbol { width:clamp(3.4rem,12svh,6rem); height:auto; color:var(--color-teal); }
+.feet-session .instruction { font-size:clamp(1.2rem,min(5cqi,3.35svh),1.72rem); }
+@media (hover:hover) {
+  .exercise-links button:hover { background:#e3f1ef; }
+  .skill-options button:hover { border-color:var(--color-teal); }
+  .session-page .help-button:hover { background:#fff1f4; }
+  .feet-entry .open-feet:hover { background:#5e350a; }
+}
+@media (max-height:920px) {
+  .session-page { --gap:clamp(.58rem,1.36svh,.85rem); }
+  .exercise-entries section { padding:clamp(.8rem,1.55cqi,1.35rem); }
+  .feet-preview .seated-motion { max-width:30svh; }
+  .skill-options button { padding-block:.68em; }
+  .routine-prepare, .activity.feet-session { gap:.68rem; padding-block:.62rem; }
+}
+@container session (max-width:51rem) {
+  .session-page { width:min(93%,36rem); --gap:.58rem; }
+  .session-page .action { min-height:54px; padding:.44em .53em; }
+  .session-page .exercise-links button { min-height:48px; padding:.28em .15em; }
+  .exercise-entries { grid-template-columns:100%; gap:.7rem; }
+  .exercise-entries section { grid-template-rows:auto; border-radius:1.14rem; gap:.64rem; padding:.85rem; }
+  .entry-title .model-box, .feet-mark { width:3.9rem; }
+  .exercise-list { font-size:1.08rem; gap:.38rem; grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr); }
+  .exercise-list li { gap:.45em; }
+  .skill-icon { width:2em; height:2em; }
+  .exercise-list .skill-icon { font-size:.89rem; }
+  .entry-actions, .plan-buttons { grid-template-columns:minmax(0,1fr); gap:.55rem; }
+  .entry-title p, .plan-size { font-size:1rem; }
+  .feet-entry .feet-preview { display:block; }
+  .feet-entry .feet-preview .seated-motion { display:none; }
+  .feet-preview p { font-size:1.05rem; text-align:start; }
+  .exercise-links button { flex:1 1 0; gap:.38rem; font-size:1.05rem; }
+  .exercise-links button:lang(ml) { font-size:1rem; }
+  .skill-options { grid-template-columns:100%; gap:.56rem; }
+  .skill-options button { padding:.58em; gap:.55em; font-size:1.11rem; }
+  .skill-options button:lang(ml) { font-size:1.05rem; }
+  .skill-options strong + span { line-height:1.34; }
+  .skill-options :lang(ml) strong + span { line-height:1.49; }
+  .feet-steps { grid-template-columns:100%; gap:.56rem; }
+  .feet-steps li { display:flex; gap:.78em; align-items:center; text-align:start; }
+  .feet-steps .seated-motion { width:min(36%,18svh); }
+}
+@container session (max-width:23rem) {
+  .exercise-links button svg { display:none; }
+  .exercise-list .skill-icon { display:none; }
+  .activity-menu .entry-title .model-box,.feet-mark { width:3.4rem; }
+  .session-page .practice-nav { gap:.3rem; }
+  .session-page .practice-nav h1:lang(ml) { font-size:1.17rem; }
+  .exercise-entries section { padding:.66rem; }
+  .exercise-list { font-size:1rem; gap:.28rem; }
+  .skill-options button .skill-icon { display:none; }
+  .skill-options button { grid-template-columns:minmax(0,1fr) auto; }
+}
+
+/* Reserve one stage and one control row across all four demonstrations. */
+.watch-routine .tour-content {
+  display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:clamp(1.3rem,4cqi,3.5rem);
+  align-items:center; text-align:start;
+}
+.tour-head { display:grid; place-items:center; min-height:clamp(17rem,48svh,30rem); text-align:center; }
+.tour-head .coach-portrait { width:100%; grid-template-columns:100%; }
+.watch-routine .tour-head .target-lesson { width:min(100%,60svh,34rem); grid-template-columns:var(--guide-columns); }
+.tour-head .picture-lesson .model-box {
+  grid-area:1/2; width:min(100%,31svh); border-radius:1rem;
+}
+.tour-details { display:grid; grid-template-columns:100%; gap:var(--gap); }
+.tour-controls { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:1rem; }
+.tour-controls .tool { border-radius:.85rem; border-color:var(--color-teal); color:var(--color-teal); }
+.tour-controls .tool:disabled { color:#526075; border-color:#a6b1bf; background:#e8edf2; }
+.tour-status { display:grid; align-content:start; min-height:clamp(7.6rem,15svh,10rem); gap:.56rem; }
+.tour-status h2 { color:var(--color-forest); font-size:clamp(1.27rem,2.35cqi,1.9rem); }
+.tour-status p { font-size:clamp(1.38rem,min(3.2cqi,3.45svh),2rem); font-weight:620; text-wrap:balance; }
+.tour-status p:lang(ml) { font-size:clamp(1.2rem,min(2.75cqi,3svh),1.7rem); }
+.tour-end { width:min(97%,28rem); display:grid; gap:.5rem; }
+.tour-end li { border-radius:1rem; background:#e3f4f1; padding:.6em; font-weight:680; font-size:clamp(1.15rem,2.4cqi,1.65rem); }
+
+/* Keep the centres of the two pictures on one vertical line, irrespective
+   of caption length, available screen width, camera or tracking state. */
+.shift-targets.stacked-targets,
+.practice-view.dual.dual-vertical .anchor-slot .shift-targets {
+  grid-template-columns:100%; align-content:center; justify-items:stretch;
+  row-gap:clamp(.55rem,1.65svh,1rem);
+}
+.stacked-targets .picture { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:.6rem; }
+.stacked-targets .picture > div { grid-column:2; }
+.stacked-targets .picture > span { grid-column:3; justify-self:start; min-width:0; }
+.stacked-targets .picture.sun { grid-area:1/1; }
+.stacked-targets .picture.leaf { grid-area:3/1; }
+.tour-head .stacked-targets .model-box { grid-area:2/1; justify-self:center; width:min(60cqi,23svh); }
+.tour-head .stacked-targets { row-gap:.45rem; }
+.tour-head .stacked-targets .picture > div { width:clamp(3rem,10svh,6rem); }
+.next-skill .target-test, .coach-target .target-test:has(.stacked-targets) { height:auto; }
+.coach-target .stacked-targets .picture > div { width:clamp(3rem,11svh,6.5rem); }
+.practice-view.dual-vertical .stacked-targets .picture > div,
+.practice-view.dual-vertical .with-preview .stacked-targets .picture > div {
+  width:clamp(3.4rem,min(24cqi,12svh),8rem);
+}
+@media (max-width:67.999rem) {
+  @container session (min-width:19.01rem) {
+    .practice-view.dual-vertical .anchor-slot.with-preview { grid-template-columns:48% 52%; }
+    .practice-view.dual-vertical .anchor-slot.with-preview .practice-mesh { left:50%; width:50%; height:min(100%,44cqi); }
+    .practice-view.dual-vertical .with-preview .stacked-targets .picture { grid-template-columns:1fr; gap:0; }
+    .practice-view.dual-vertical .with-preview .stacked-targets .picture > div { grid-column:1; width:clamp(3.2rem,10svh,6rem); }
+    .practice-view.dual-vertical .with-preview .stacked-targets .picture > span { display:none; }
+  }
+}
+@media (min-width:68rem) {
+  .split-target .practice-view.dual-vertical .anchor-slot.with-preview { grid-template-columns:52% 48%; }
+  .split-target .practice-view.dual-vertical .with-preview .practice-mesh { left:53%; width:47%; height:min(100%,33cqi); }
+}
+@media (max-height:760px) {
+  .activity-menu .entry-title .model-box,.feet-mark { width:clamp(3.2rem,9.2svh,4.5rem); }
+  .activity-menu .exercise-list { row-gap:.4rem; }
+  .activity-menu .exercise-list li { line-height:1.35; }
+  .activity-menu .exercise-list li:lang(ml) { line-height:1.5; }
+  .session-page .exercise-entries section { gap:.66rem; }
+  .session-page .exercise-links button { min-height:48px; padding:.22em .3em; }
+  .practice-view.dual.dual-vertical .anchor-slot .shift-targets,
+  .coach-target .stacked-targets { row-gap:.38rem; }
+  .routine-prepare .plan-review .detail { font-size:1.04rem; }
+}
+@container session (max-width:51rem) {
+  .watch-routine .tour-content { grid-template-columns:100%; gap:.58rem; text-align:center; }
+  .tour-head { min-height:clamp(11rem,31svh,18rem); }
+  .watch-routine .tour-head .target-lesson { width:min(100%,49svh,26rem); }
+  .tour-head .picture-lesson .model-box { width:min(100%,23svh); }
+  .tour-head .stacked-targets .model-box { width:min(48cqi,16svh); }
+  .tour-head .stacked-targets .picture > div { width:clamp(2.6rem,6.55svh,4rem); }
+  .tour-head .stacked-targets { row-gap:.19rem; }
+  .tour-head .coach-portrait figcaption { font-size:1rem; }
+  .tour-details { gap:.55rem; }
+  .tour-status { gap:.22rem; min-height:7.2rem; }
+  .tour-status p { font-size:1.21rem; }
+  .tour-status p:lang(ml) { font-size:1.12rem; }
+  .tour-controls { gap:.55rem; }
+  .tour-end { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tour-end li { font-size:1.05rem; padding:.58em .35em; overflow-wrap:anywhere; }
+  .activity-menu .exercise-list:lang(ml) { grid-template-columns:minmax(0,1.06fr) minmax(0,1fr); }
+  .activity-menu .exercise-list:lang(ml) .skill-icon { display:none; }
+  .activity-menu .exercise-list li:lang(ml) { line-height:1.42; }
+  .activity-menu .entry-title p:lang(ml) { line-height:1.52; }
+  .activity-menu .exercise-links button svg { display:none; }
+  .activity-menu .exercise-links button { flex:1 1 auto; }
+  .plan-picker .skill-options { gap:.48rem; }
+  .plan-picker .skill-options button { padding:.5em; }
+}
+@media (max-height:745px) {
+  @container session (max-width:51rem) {
+    .watch-routine { gap:.42rem; }
+    .watch-routine .tour-head .coach-portrait figcaption { display:none; }
+    .watch-routine .tour-head .target-lesson { width:min(100%,42svh); }
+    .tour-head { min-height:28svh; }
+    .tour-status { min-height:6.15rem; }
+    .tour-status h2, .tour-status p { font-size:1.17rem; }
+    .tour-status h2:lang(ml), .tour-status p:lang(ml) { font-size:1.05rem; }
+  }
+}
+@media (max-height:565px) {
+  @container session (min-width:34rem) {
+    .watch-routine { width:min(95%,62rem); max-width:none; gap:.4rem; padding-block:.5rem; }
+    .watch-routine .tour-content { grid-template-columns:1fr 1fr; gap:1rem; }
+    .tour-head { min-height:0; }
+    .tour-details { gap:.45rem; }
+    .tour-status { min-height:5.2rem; }
+    .watch-routine .tour-head .coach-portrait figcaption { display:none; }
+    .tour-head .stacked-targets .picture > div { width:clamp(2.6rem,9svh,3.5rem); }
+    .tour-head .stacked-targets .model-box { width:min(80%,26svh); }
+  }
+}
+@media (forced-colors:active) {
+  .skill-options button[aria-pressed=true] { border:3px solid Highlight; }
+  .session-page .action, .exercise-links button, .tour-controls .tool { border:2px solid ButtonText; }
+  .tour-controls .tool:disabled { border-color:GrayText; color:GrayText; }
+}
+
+/* Check-ins and small screens. Leave the stop controls in normal reading
+   order and keep the active step visible on short phones. */
+.tour-controls .control-example { width:100%; }
+.plan-review li strong { min-width:0; overflow-wrap:anywhere; font-weight:inherit; }
+.next-actions { display:grid; grid-template-columns:100%; gap:.58rem; }
+.next-actions:has(.start-timed) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.next-actions:has(.start-timed) .action { font-size:clamp(1.09rem,3.8cqi,1.35rem); padding:.43em; }
+.next-actions:has(.start-timed) svg { display:none; }
+.feet-session .review-kicker { display:flex; align-items:center; justify-content:space-between; padding-inline:.5rem; }
+.feet-session .clock { font-variant-numeric:tabular-nums; }
+.activity.feet-session { min-height:calc(100svh - var(--header-height,5rem)); padding-block:.66rem; gap:clamp(.7rem,2svh,1.35rem); }
+@media (max-height:900px) {
+  .activity.coach-target:has(.stacked-targets), .activity.next-skill { gap:.68rem; padding-block:.66rem; }
+  .activity.next-skill .instruction { font-size:clamp(1.17rem,min(5.3cqi,3.2svh),1.8rem); }
+  .activity.next-skill .instruction:lang(ml) { font-size:clamp(1.05rem,min(4.95cqi,2.75svh),1.56rem); }
+  .activity.next-skill .action-stack { gap:.58rem; }
+}
+@media (max-height:760px) {
+  .activity-menu .exercise-entries section { padding-block:.71rem; }
+  .activity-menu .entry-title p { margin-top:.08em; }
+  .activity-menu .entry-title h2:lang(ml) { font-size:1.34rem; }
+  .activity-menu .feet-preview p:lang(ml) { font-size:1.22rem; line-height:1.48; }
+  .session-page.activity-menu { --gap:.5rem; }
+  .activity.routine-prepare { gap:.46rem; padding-block:.5rem; }
+  .routine-prepare .plan-review li { padding:.28em .5em; font-size:1.05rem; }
+  .routine-prepare .plan-review p { margin-top:.25rem; }
+  .activity.feet-session .action { min-height:3.35rem; padding:.35em .45em; }
+  .activity.feet-session .move-illustration { width:min(41svh,94%); }
+  .activity.feet-session .instruction:lang(ml) { font-size:1.08rem; }
+}
+@container session (max-width:30rem) {
+  .routine-prepare .plan-review li { font-size:1.02rem; line-height:1.36; padding:.34em; }
+  .routine-prepare .plan-review li:lang(ml) { line-height:1.52; }
+  .plan-review:lang(ml) ol, .plan-review:has(li:only-child) ol { grid-template-columns:100%; gap:.3rem; }
+  .plan-review:lang(ml) li { padding:.2em .45em; }
+  .plan-review li span { width:1.58em; }
+  .next-actions:has(.start-timed) .action { font-size:1.02rem; }
+  .activity.feet-session .action { min-height:3.5rem; padding:.5em .46em; }
+  .activity.feet-session .instruction:lang(ml) { font-size:1.1rem; }
+  .activity.feet-session .action-row button:lang(ml) svg { display:none; }
+  .feet-session .review-kicker { padding-inline:0; }
+  .tour-status { min-height:6.2rem; }
+  .watch-routine:has(.tour-end) .tour-status { min-height:0; }
+  .watch-routine .tour-head:has(.tour-end) { min-height:0; }
+  .plan-picker .instruction:lang(ml) { font-size:1rem; }
+  .session-page.activity-menu:lang(ml) { --gap:.48rem; }
+  .activity-menu:lang(ml) .exercise-entries section { gap:.5rem; padding:.66rem; }
+  .activity-menu .entry-title:lang(ml) { gap:.62rem; }
+  .activity-menu .entry-title h2:lang(ml) { font-size:1.18rem; }
+  .activity-menu .feet-preview p:lang(ml) { font-size:1.02rem; line-height:1.48; }
+  .activity-menu .exercise-list li:lang(ml) { line-height:1.5; }
+  .activity-menu .exercise-links button:lang(ml) { line-height:1.48; }
+}
+@media (max-height:670px) {
+  @container session (max-width:34rem) {
+    .activity.feet-session, .activity.coach-target:has(.stacked-targets), .activity.next-skill {
+      gap:.52rem; padding-block:.48rem; min-height:calc(100svh - 4.8rem);
+    }
+    .activity.feet-session .move-illustration { width:min(37svh,92%); }
+    .activity.feet-session h1, .activity.next-skill h1 { font-size:1.54rem; line-height:1.3; }
+    .activity.feet-session h1:lang(ml), .activity.next-skill h1:lang(ml) { font-size:1.23rem; line-height:1.52; }
+    .activity.feet-session .instruction { font-size:1.14rem; }
+    .activity.feet-session .instruction:lang(ml), .activity.next-skill .instruction:lang(ml) { font-size:1.04rem; }
+    .activity.feet-session .action, .activity.next-skill .action { min-height:48px; padding:.31em; }
+    .activity.feet-session .feet-symbol { width:3rem; }
+    .activity.feet-session .clock { font-size:1.9rem; }
+    .session-page.feet-intro { --gap:.48rem; padding-block:.45rem; }
+    .feet-intro .instruction { font-size:1.08rem; line-height:1.4; }
+    .feet-intro .instruction:lang(ml) { font-size:1rem; line-height:1.5; }
+    .feet-intro .feet-steps { gap:.42rem; }
+    .feet-intro .feet-steps li { font-size:1rem; line-height:1.47; }
+    .feet-intro .feet-steps svg { width:min(23%,5.8rem); }
+    .coach-target .stacked-targets .picture > div { width:clamp(3rem,9.3svh,4.7rem); }
+    .activity.next-skill .target-test .anchor-letter { font-size:clamp(5rem,18svh,8rem); }
+    .activity.next-skill .review-kicker { font-size:1rem; }
+    .activity.next-skill, .activity.coach-target:has(.stacked-targets) { gap:.35rem; padding-block:.25rem; }
+    .activity.next-skill .action-stack { gap:.4rem; }
+    .next-actions:has(.start-timed) { gap:.42rem; }
+    .watch-routine .tour-details { gap:.45rem; }
+    .watch-routine .action { min-height:48px; padding-block:.28em; }
+  }
+}
+@media (max-height:565px) {
+  @container session (min-width:34rem) {
+    .activity.feet-session:not(.feet-done) {
+      width:min(95%,67rem); grid-template-columns:repeat(2,minmax(0,1fr)); gap:.32rem 2.7cqi;
+      grid-template-rows:auto 1fr auto auto;
+      align-content:center; min-height:calc(100svh - 3.85rem); padding-block:.34rem;
+    }
+    .feet-session .review-kicker { grid-area:1/1; }
+    .activity.feet-session h1 { font-size:clamp(1.16rem,3.12cqi,1.66rem); line-height:1.35; }
+    .activity.feet-session h1:lang(ml) { font-size:clamp(1.06rem,2.75cqi,1.46rem); line-height:1.48; }
+    .feet-step .step-subject { grid-area:2/1/5; gap:.4rem; }
+    .feet-step .step-directions { grid-area:1/2/3; }
+    .activity.feet-session .move-illustration { width:min(100%,56svh); }
+    .activity.feet-session .instruction { font-size:clamp(1.08rem,2.44cqi,1.45rem); }
+    .activity.feet-session .instruction:lang(ml), .feet-session .detail { font-size:1.03rem; line-height:1.46; }
+    .feet-session .action-row { grid-area:3/2; gap:.45rem; }
+    .activity.feet-session .action { padding:.31em; font-size:clamp(1.02rem,2.26cqi,1.3rem); min-height:48px; }
+    .feet-session .action-row .action svg { display:none; }
+    .feet-session:not(.feet-done) .help-button { grid-area:4/2; }
+    .feet-check .feet-symbol { display:none; }
+    .feet-session .clock { font-size:1.85rem; }
+    .coach-target .stacked-targets .picture > div { width:clamp(2.65rem,11svh,4rem); }
+    .activity.coach-target:has(.stacked-targets),.activity.next-skill { gap:.25rem 2cqi; padding-block:.3rem; }
+    .activity.next-skill { grid-template-rows:auto auto auto auto; }
+    .activity.next-skill .review-kicker { grid-area:1/1; font-size:1.08rem; }
+    .activity.next-skill .action-stack { grid-row:1/5; }
+    .next-actions:has(.start-timed) .action { font-size:1rem; }
+    .watch-routine {
+      grid-template-columns:repeat(2,minmax(0,1fr)); gap:.2rem 1.55rem; min-height:calc(100svh - 3.85rem);
+      padding-block:.3rem;
+    }
+    .watch-routine .tour-content { display:contents; }
+    .watch-routine .practice-nav { grid-area:1/1; }
+    .watch-routine #model-note { grid-area:2/1; font-size:1.05rem; }
+    .watch-routine .tour-head { grid-area:3/1; }
+    .watch-routine .tour-details { grid-area:1/2/4/3; gap:.39rem; text-align:center; }
+    .watch-routine .tour-controls { gap:.46rem; }
+    .watch-routine .action { padding:.26em; min-height:48px; font-size:1.05rem; }
+    .watch-routine .tour-status p, .watch-routine .tour-status h2 { font-size:1.09rem; }
+    .watch-routine .tour-status { min-height:4.65rem; gap:.2rem; }
+    .watch-routine .tour-head .model-box { width:min(100%,22svh); }
+    .watch-routine .tour-head .target-lesson { width:min(100%,42svh); }
+    .watch-routine .tour-head .target-lesson .model-box { width:100%; }
+    .tour-end { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .tour-end li { font-size:1rem; padding:.42em; overflow-wrap:anywhere; }
+  }
+}
+
+@media (min-width:68rem) and (min-height:566px) {
+  /* Keep the same height on the focus, pause and rest headings. */
+  .fixed-target .practice-view.dual-vertical:lang(en) h1 {
+    font-size:clamp(1.57rem,min(3.34cqi,5svh),2.82rem); min-height:1.32em;
+  }
+  .activity.clarity-view:has(.review-kicker) { padding-block:.65rem; gap:clamp(.6rem,1.65svh,1.2rem); }
+}
+@media (max-height:745px) {
+  @container session (max-width:34rem) {
+    .watch-routine:has(.tour-end) .tour-status h2,
+    .watch-routine:has(.tour-end) #model-note { display:none; }
+  }
+}
+@media (max-height:615px) {
+  @container session (max-width:27rem) {
+    .watch-routine .tour-status { min-height:5rem; }
+    .watch-routine .tour-head { min-height:27svh; }
+    .watch-routine .tour-head:has(.tour-end) { min-height:0; }
+    .watch-routine .tour-content, .watch-routine .tour-details { gap:.38rem; }
+    .watch-routine .tour-end { gap:.3rem; }
+    .watch-routine .tour-end li { font-size:1rem; padding:.16em; line-height:1.44; }
+    .watch-routine:has(.tour-controls) .tour-status h2 { line-height:1.3; }
+    .watch-routine .stacked-targets .picture > div { width:2.36rem; }
+    .watch-routine .stacked-targets .model-box { width:15svh; }
+    .watch-routine .tour-head .target-lesson { width:min(88%,39svh); }
+    .watch-routine .tour-head .coach-portrait { max-width:100%; }
+    .watch-routine .action, .session-page.feet-intro .action { min-height:48px; padding:.27em; }
+    .session-page.feet-intro { --gap:.36rem; }
+    .feet-intro .feet-steps li { gap:.4rem; }
+    .feet-intro .feet-steps svg { width:19%; }
+  }
+}
+
+/* Keep text readable when the interface reflows into one column. */
+@container session (max-width:30rem) {
+  .session-page.plan-picker:lang(ml) { --gap:.44rem; }
+  .plan-picker .skill-options:lang(ml) { gap:.38rem; }
+  .plan-picker .skill-options button:lang(ml) { line-height:1.46; padding:.37em .5em; }
+  .plan-picker .skill-options button:lang(ml) strong + span { margin-top:.05em; }
+  .activity-menu .exercise-list li { line-height:1.35; }
+  .activity-menu .exercise-list li:lang(ml) { line-height:1.43; }
+  .activity-menu .entry-title:lang(ml) { gap:.48rem; }
+  .activity-menu .entry-title p:lang(ml) { margin-top:.04em; }
+  .activity-menu .exercise-links { gap:.75rem; }
+  .activity-menu .exercise-links button { padding-inline:.12em; }
+  .activity-menu .exercise-entries { gap:.54rem; }
+  .activity-menu .exercise-entries section { gap:.5rem; }
+  .activity-menu .entry-actions { gap:.45rem; }
+}
+@media (max-height:745px) {
+  @container session (max-width:31rem) {
+    .session-page.activity-menu { --gap:.44rem; }
+    .activity-menu .exercise-entries section { padding:.56rem; }
+    .activity-menu .entry-title h2 { font-size:1.22rem; }
+    .activity-menu .entry-title h2:lang(ml) { font-size:1.1rem; }
+    .activity-menu .entry-title p { font-size:1rem; margin:0; }
+    .activity-menu .entry-title .model-box,.activity-menu .feet-mark { width:3rem; }
+    .activity-menu .action { min-height:48px; padding-block:.32em; }
+    .activity-menu .exercise-list { gap:.38rem .5rem; font-size:1rem; }
+    .activity-menu .feet-preview p { font-size:1rem; text-wrap:pretty; }
+    .activity-menu .exercise-links button { font-size:1rem; line-height:1.42; }
+  }
+}
+@media (max-height:710px) {
+  @container session (max-width:26rem) {
+    /* Keep the number of exercises and both paths. Each movement and its
+       illustration remains available on Choose or Watch. */
+    .activity-menu .exercise-list, .activity-menu .feet-preview {
+      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+    }
+    .activity-menu .exercise-entries section { grid-template-rows:auto auto; }
+    .activity-menu .entry-title h2 { line-height:1.25; }
+    .activity-menu .entry-title h2:lang(ml) { line-height:1.42; }
+    .activity-menu .entry-title .model-box,.activity-menu .feet-mark { width:2.8rem; }
+    .activity-menu .entry-title { gap:.42rem; }
+    .activity-menu .entry-title p { font-size:1rem; line-height:1.38; }
+    .activity-menu .action svg:not(:only-child) { display:none; }
+    .activity-menu .exercise-links { gap:.35rem; }
+    .activity-menu .exercise-links button { padding-block:.15em; }
+    .activity-menu .action { min-height:48px; padding:.26em; }
+  }
+}
+@media (max-height:630px) {
+  @container session (max-width:25rem) {
+    .session-page.activity-menu { --gap:.34rem; }
+    .activity-menu .practice-nav h1 { font-size:1.26rem; }
+    .activity-menu .practice-nav h1:lang(ml) { font-size:1.04rem; line-height:1.42; }
+    .activity-menu .entry-title .model-box,.activity-menu .feet-mark { display:none; }
+    .activity-menu .exercise-entries section { padding:.5rem; gap:.36rem; }
+    .activity-menu .entry-title h2 { font-size:1.18rem; }
+    .activity-menu .action { min-height:48px; padding:.25em; }
+    .activity-menu .action:lang(ml) { font-size:1.03rem; }
+    .watch-routine .tour-head { min-height:22svh; }
+    .watch-routine .tour-head:has(.stacked-targets) { min-height:25svh; }
+    .watch-routine:has(.tour-controls) { gap:.26rem; padding-block:.36rem; }
+    .activity-menu:lang(ml) .exercise-entries section { padding-block:.41rem; }
+  }
+}
