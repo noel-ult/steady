@@ -1,0 +1,49 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+const base = process.env.VITE_BASE_PATH ?? '/'
+
+export default defineConfig({
+  base,
+  worker: { format: 'es' },
+  build: { license: true },
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      injectRegister: false,
+      manifest: {
+        name: 'Steady',
+        short_name: 'Steady',
+        description: 'Calm seated practice and family support',
+        lang: 'en-IN',
+        start_url: base,
+        scope: base,
+        display: 'standalone',
+        theme_color: '#ffffff',
+        background_color: '#ffffff',
+        icons: [192, 512].map(size => ({
+          src: 'icons/icon-' + size + '.png',
+          sizes: size + 'x' + size,
+          type: 'image/png',
+        })),
+      },
+      workbox: {
+        clientsClaim: true,
+        skipWaiting: false,
+        cleanupOutdatedCaches: true,
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/\/vision\//, /\/healthz/],
+        globPatterns: ['**/*.{html,js,css,webp,png,woff2,mp3,webmanifest}'],
+        globIgnores: ['vision/**', 'notices/**'],
+        runtimeCaching: [{
+          urlPattern: ({url, sameOrigin}) => sameOrigin && url.pathname.includes('/vision/v1/'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'steady-vision-v1', cacheableResponse: {statuses: [200]} },
+        }],
+      },
+    }),
+  ],
+})
