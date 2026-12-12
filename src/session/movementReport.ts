@@ -1,13 +1,19 @@
 import type { SessionSummary } from '../types'
-import { MAX_FRAME_GAP_MS, PoseFilter, type MotionSample } from '../vision/angles'
+import { MAX_FRAME_GAP_MS, PoseFilter, poseJump, type MotionSample } from '../vision/angles'
+import { emptyObservations, observeCue, type ShiftObservations } from './shiftObservations'
 import { MotionStats, type MotionStatsSnapshot } from '../vision/motionStats'
 import type { MovementAxis } from '../vision/movement'
 import { BLOCK_MS, FOCUS_MS, PRACTICE_MS } from './clock'
 import type { Session } from './machine'
 
+export type ReportSource = 'camera' | 'timer' | 'mixed'
+
 export interface MovementRound {
   index: number
   focusMs: number
+  source: ReportSource
+  observations?: ShiftObservations
+  poseBreaks: number
   stats: MotionStatsSnapshot
   cycles: number
   slowerCueCount: number
@@ -23,6 +29,8 @@ export interface MovementReport {
   losses: number
   earlyRests: number
   cameraUsed: boolean
+  source: ReportSource
+  poseBreaks: number
   stats: MotionStatsSnapshot
   rounds: MovementRound[]
 }
@@ -36,6 +44,10 @@ class Round {
   cycles = 0
   slowerCueCount = 0
   earlyRest = false
+  poseBreaks = 0
+  private camera = false
+  private timer = false
+  private observations?: ShiftObservations
   private restFrom?: number
   private excludedMs = 0
 
@@ -46,6 +58,16 @@ class Round {
 
   sync(s: Session) {
     const guide = s.shift ?? s.turn
+    if (s.phase === 'focus' && !s.paused && !s.earlyRest && guide?.cue !== 'restHead') {
+      // A spoken check-in can continue the next round without the camera.
+      // A camera still warming up belongs to the requested camera round.
+      if (s.camera) this.camera = true
+      else if (s.tracking === 'timed') this.timer = true
+      if (s.twoTargets && s.camera && s.tracking === 'live') {
+        this.observations ??= emptyObservations()
+        observeCue(this.observations, s.shift)
+      }
+    }
     if (s.earlyRest) {
       this.earlyRest = true
       this.restFrom ??= s.elapsedMs
@@ -64,6 +86,8 @@ class Round {
     const until = Math.min(this.end, this.restFrom ?? this.end, elapsedMs)
     return {
       index: this.index,
+      source: this.camera ? this.timer ? 'mixed' : 'camera' : 'timer',
+      observations: this.observations, poseBreaks: this.poseBreaks,
       focusMs: Math.max(0, until - this.start - this.excludedMs),
       cycles: this.cycles, slowerCueCount: this.slowerCueCount, earlyRest: this.earlyRest,
       stats: this.stats.snapshot(),
@@ -77,10 +101,10 @@ export class MovementRecorder {
   private readonly stats = new MotionStats()
   private readonly filter = new PoseFilter()
   private latest = -Infinity
+  private previous?: MotionSample
   private readonly rounds: Round[] = []
   private paused = false
   private live = false
-  private cameraUsed = false
   private pauses = 0
   private losses = 0
   private cycles = 0
@@ -89,8 +113,13 @@ export class MovementRecorder {
 
   constructor(private readonly axis: MovementAxis, private readonly twoTargets: boolean) {}
 
+  get roundMeasured() {
+    return (this.rounds.at(-1)?.stats.snapshot().observedMs ?? 0) > 0
+  }
+
   // A camera callback can interrupt capture before React commits its status.
   interrupt() {
+    this.previous = undefined
     this.filter.reset()
     this.stats.interrupt()
     this.capture?.round.stats.interrupt()
@@ -131,7 +160,6 @@ export class MovementRecorder {
     this.live = focus && !s.paused && !s.earlyRest && guide?.cue !== 'restHead' &&
       s.tracking === 'live' && s.camera
     if (!this.live || s.originMs === null || round.index !== index) return this.interrupt()
-    this.cameraUsed = true
 
     // Frame times and the origin are in the page's monotonic clock domain.
     // Reject pending preview frames, frames from a previous capture and
@@ -150,14 +178,25 @@ export class MovementRecorder {
         !(Math.abs(yawDeg) <= 180 && Math.abs(pitchDeg) <= 90) ||
         !(Number.isFinite(sample.totalSpeedDps) && sample.totalSpeedDps >= 0) ||
         !(Number.isFinite(sample.yawSpeedDps) && sample.yawSpeedDps >= 0)) {
+      this.previous = undefined
       this.filter.reset()
       this.stats.interrupt()
       capture.round.stats.interrupt()
       return
     }
+    // Do not turn a one-frame pose jump into a peak or a wide span. Count
+    // the broken interval and seed a new segment, preserving real off-axis
+    // movement and wraparound through ±180 degrees.
+    const roll = rollDeg !== undefined && Math.abs(rollDeg) <= 180 ? rollDeg : undefined
+    if (poseJump(this.previous, sample)) {
+      capture.round.poseBreaks++
+      this.filter.reset()
+      this.stats.interrupt()
+      capture.round.stats.interrupt()
+    }
+    this.previous = sample
     this.latest = timestampMs
-    const filtered = this.filter.update(timestampMs, yawDeg, pitchDeg,
-      rollDeg !== undefined && Math.abs(rollDeg) <= 180 ? rollDeg : undefined)
+    const filtered = this.filter.update(timestampMs, yawDeg, pitchDeg, roll)
     const reading = { ...sample, ...filtered }
     this.stats.observe(reading)
     capture.round.stats.observe(reading)
@@ -166,8 +205,12 @@ export class MovementRecorder {
   finish(summary: SessionSummary): MovementReport {
     this.interrupt()
     const rounds = this.rounds.map(round => round.snapshot(summary.activeSeconds * 1000))
+    const cameraUsed = rounds.some(r => r.source !== 'timer')
+    const timed = rounds.some(r => r.source !== 'camera')
     return {
-      summary, axis: this.axis, twoTargets: this.twoTargets, cameraUsed: this.cameraUsed,
+      summary, axis: this.axis, twoTargets: this.twoTargets, cameraUsed,
+      source: cameraUsed ? timed ? 'mixed' : 'camera' : 'timer',
+      poseBreaks: rounds.reduce((n, r) => n + r.poseBreaks, 0),
       focusMs: rounds.reduce((sum, round) => sum + round.focusMs, 0),
       pauses: this.pauses, losses: this.losses, earlyRests: rounds.filter(round => round.earlyRest).length,
       rounds, stats: this.stats.snapshot(),

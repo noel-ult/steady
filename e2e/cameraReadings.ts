@@ -40,7 +40,7 @@ export async function cameraReadings(page: Page, kind: 'speed' | 'position') {
           this.onmessage?.(new MessageEvent('message', { data: { type: 'result', tracked: false, sample: null } }))
           return
         }
-        const yaw = pose === 'turn' ? 12 : pose === 'tilted' ? -0.4 : 0
+        const yaw = pose === 'jump' ? 60 : pose === 'turn' ? 12 : pose === 'tilted' ? -0.4 : 0
         const pitch = pose === 'nod' ? 12 : pose === 'tilted' ? 1.1 : 0
         const speed = profile === 'speed' ? 60 : 0
         const sample = { timestampMs, yawDeg: yaw, pitchDeg: pitch, smoothedYawDeg: yaw, smoothedPitchDeg: pitch,

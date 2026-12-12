@@ -158,10 +158,10 @@ export function useGuidance(session: Session, send: (intent: Intent) => void, re
   // Only a new cue changes the narration. Camera observations update the
   // stage, and a quiet hold can continue across the focus/rest boundary.
   useLayoutEffect(() => {
-    if (reportOpen || !sound || paused || !active.current || document.hidden || !promptIsCurrent(cue)) audio.current?.stop()
+    if (session.demo || reportOpen || !sound || paused || !active.current || document.hidden || !promptIsCurrent(cue)) audio.current?.stop()
     else if (cue === 'unwell') audio.current?.play(locale, cue, 'urgent')
     else audio.current?.play(locale, cue)
-  }, [locale, sound, cue, paused, session.lessonStart, reportOpen])
+  }, [locale, sound, cue, paused, session.lessonStart, session.demo, reportOpen])
 
   function toggleVoice() {
     if (optedIn.current) return stopVoice()
@@ -208,7 +208,7 @@ export function useGuidance(session: Session, send: (intent: Intent) => void, re
 
   return {
     locale, sound, voiceEnabled, listening, voiceAvailable: supportsLocalVoice(),
-    audioFailed, voiceFailed, toggleSound, toggleVoice, changeLocale, unlock, repeat,
+    audioFailed, voiceFailed, toggleSound, toggleVoice, stopVoice, changeLocale, unlock, repeat,
     quiet: () => audio.current?.stop(),
   }
 }

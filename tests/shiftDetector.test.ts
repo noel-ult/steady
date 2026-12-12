@@ -24,6 +24,14 @@ function fixture() {
 }
 
 describe('two-target head shift', () => {
+  it('does not count a settled yaw change across a roll discontinuity', () => {
+    const { prepare, read, detector } = fixture()
+    prepare()
+    read('eyes', 0, { rollDeg: 0 })
+    for (let i = 0; i < 12; i++) expect(read('head', 12, { rollDeg: 55 })).toBe('settling')
+    expect(detector.displacementDeg).toBeUndefined()
+  })
+
   it('keeps the last delayed eyes frame in the reference across the change of cue', () => {
     const { read, prepare, hold } = fixture()
     prepare() // Last frame at 700 ms, then 830 ms is delivered after the 850 ms cue.

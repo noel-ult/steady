@@ -35,7 +35,7 @@ describe('report values', () => {
     expect(data.stats.yaw?.span).toBeCloseTo(28, 0)
     const row = reportCsv(data).split('\r\n')[1].split(',')
     expect(row.slice(0, 3)).toEqual(['simulated', 'sample', 'total'])
-    expect(row.slice(17)).toEqual(Array(6).fill(''))
+    expect(row.slice(17)).toEqual(Array(11).fill(''))
   })
 
   it('keeps zero detections distinct from the wrong exercise and missing measurements', () => {

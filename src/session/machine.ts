@@ -33,6 +33,7 @@ export interface Session {
   pairs: number
   secondCue?: 'otherTurn' | 'otherNod' | 'comfortablePace'
   cycles: number
+  roundStart?: { cycles: number, pairs: number }
   moving: boolean
   intention?: Intention
   tracking: TrackingStatus
@@ -50,7 +51,7 @@ type EventName = Mode | Intention | 'start' | 'pause' | 'resume' | 'tick' | 'ste
   | 'coaching' | 'slower' | 'earlyRest' | 'hidden'
 
 export type Intent = { type: EventName }
-  | { type: 'shiftStage', cue: ShiftCue, stage: ShiftStage }
+  | { type: 'shiftStage', cue: ShiftCue, stage: ShiftStage, displacementDeg?: number }
   | { type: 'tracking', status: TrackingStatus, issue?: CameraIssue }
   | { type: 'movement', cycles: number, moving: boolean, stage?: TurnReading['stage'], pairs?: number }
 type Event = Intent & { now: number }
@@ -259,7 +260,8 @@ export function reduceSession(s: Session, event: Event): Session {
       const eyes = guide.cue.endsWith('Eyes')
       if (eyes && (event.stage === 'moving' || event.stage === 'seen')) return s
       const shift = !eyes && event.stage === 'settling'
-        ? restShifts(progress) : { ...guide, stage: event.stage }
+        ? restShifts(progress) : { ...guide, stage: event.stage,
+            displacementDeg: event.stage === 'seen' ? event.displacementDeg : undefined }
       return { ...s, shift, cycles: s.cycles + (event.stage === 'seen' ? 1 : 0) }
     }
     case 'movement':
@@ -318,6 +320,7 @@ export function reduceSession(s: Session, event: Event): Session {
       // pose estimates, timer events and unconfirmed rounds are never counted.
       if (s.elapsedMs >= PRACTICE_MS) return finishPractice({ ...s, clearRounds: s.clearRounds + 1 }, now, 'completed')
       return { ...s, phase: 'focus', clearRounds: s.clearRounds + 1, originMs: now - s.elapsedMs, secondCue: undefined,
+        roundStart: { cycles: s.cycles, pairs: s.pairs },
         turn: s.camera && !s.twoTargets ? beginGuide(s.elapsedMs, s.pairs) : undefined,
         shift: s.twoTargets ? beginShifts(s.elapsedMs) : undefined, tracking: s.camera ? 'loading' : 'timed' }
     case 'hidden':

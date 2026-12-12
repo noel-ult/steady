@@ -7,6 +7,7 @@ export interface ShiftGuide {
   cue: ShiftCue | 'restHead'
   since: number
   stage: ShiftStage
+  displacementDeg?: number
 }
 
 export function beginShifts(now: number): ShiftGuide {

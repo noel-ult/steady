@@ -6,24 +6,31 @@ import { Standing } from './screens/Standing'
 import { Unwell } from './screens/Unwell'
 import { FamilyView } from './screens/FamilyView'
 import { MovementReport } from './screens/MovementReport'
+import { TrackingExample } from './screens/TrackingExample'
+import type { ExampleResult } from './session/trackedExample'
 import { modeFor } from './session/machine'
 import { useSession } from './session/useSession'
 import { useGuidance } from './accessibility/useGuidance'
 import { strings } from './accessibility/translations'
 import { CONTACT_KEY, readContact, saveContact, type Contact } from './family/contact'
 
+type Detail =
+  | { type: 'report', from: 'home' | 'done' }
+  | { type: 'examplePlayer', from: 'home' }
+  | { type: 'modelReport', from: 'home', result?: ExampleResult }
+
 export function App() {
   const [showFamily, setShowFamily] = useState(false)
-  const [reportFrom, setReportFrom] = useState<'home' | 'done'>()
-  const { session, send, history, reducedMotion, journal, logFailed, clearLog, report } = useSession(showFamily)
-  const reportOpen = session.phase === reportFrom && !session.demo
+  const [detail, setDetail] = useState<Detail>()
+  const { session, send, history, reducedMotion, journal, logFailed, clearLog, report, roundMeasured } = useSession(showFamily)
+  const detailOpen = session.phase === detail?.from && !session.demo
   const guidance = useGuidance(session, intent => {
-    if (reportOpen && intent.type === 'home') {
-      setReportFrom(undefined)
+    if (detailOpen && intent.type === 'home') {
+      setDetail(undefined)
       setShowFamily(false)
     }
     send(intent)
-  }, reportOpen)
+  }, detailOpen)
   const { locale, voiceEnabled, sound, repeat } = guidance
   const t = strings[locale]
   const mode = modeFor(session.phase)
@@ -43,9 +50,9 @@ export function App() {
       window.removeEventListener('pageshow', refresh)
     }
   }, [])
-  const familyAllowed = !reportOpen && (mode === 'home' || mode === 'practice')
+  const familyAllowed = !detailOpen && (mode === 'home' || mode === 'practice')
   const familyOpen = familyAllowed && showFamily
-  const screen = reportOpen ? 'report' : session.phase === 'rest' ? 'focus' :
+  const screen = detailOpen ? detail.type : session.phase === 'rest' ? 'focus' :
     session.phase === 'settle' || session.phase === 'check' ? 'buffer' : session.phase
   const previous = useRef({ familyOpen, screen })
   const main = useRef<HTMLElement>(null)
@@ -73,11 +80,11 @@ export function App() {
   }
 
   useEffect(() => {
-    if (!familyAllowed && !reportOpen) return
+    if (!familyAllowed && !detailOpen) return
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return
-      if (event.key === 'Escape') return reportOpen ? setReportFrom(undefined) : setShowFamily(false)
-      if (reportOpen) return
+      if (event.key === 'Escape') return detailOpen ? setDetail(undefined) : setShowFamily(false)
+      if (detailOpen) return
       if (!event.shiftKey || event.key.toLowerCase() !== 'd') return
       if (event.target instanceof HTMLElement && (event.target.isContentEditable ||
         event.target.closest('input, textarea, select, [role="textbox"]'))) return
@@ -86,11 +93,11 @@ export function App() {
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [familyAllowed, reportOpen])
+  }, [familyAllowed, detailOpen])
 
   useLayoutEffect(() => {
-    if (!reportOpen) {
-      setReportFrom(undefined)
+    if (!detailOpen) {
+      setDetail(undefined)
       if (!familyAllowed) setShowFamily(false)
     }
     const changedScreen = previous.current.screen !== screen
@@ -99,8 +106,9 @@ export function App() {
     // On a phone the panel follows the target. Keep the synthetic demo on its
     // face and mesh when started or reopened. Never scroll real practice away.
     const showDemoPanel = familyOpen && narrow && activePractice && session.demo
-    if (previous.current.screen === 'report' && (screen === 'done' || (screen === 'home' && familyOpen))) {
-      const launcher = document.querySelector<HTMLButtonElement>('.open-report')
+    const fromModel = previous.current.screen === 'modelReport' || previous.current.screen === 'examplePlayer'
+    if ((previous.current.screen === 'report' || fromModel) && (screen === 'done' || (screen === 'home' && familyOpen))) {
+      const launcher = document.querySelector<HTMLButtonElement>(fromModel ? '.open-example' : '.open-report')
       launcher?.focus({ preventScroll: true })
       launcher?.scrollIntoView({ block: 'center' })
     } else if (changedScreen && !showDemoPanel) {
@@ -114,7 +122,7 @@ export function App() {
       window.scrollTo(0, 0)
     }
     previous.current = { screen, familyOpen }
-  }, [screen, familyOpen, familyAllowed, activePractice, session.demo, reportOpen])
+  }, [screen, familyOpen, familyAllowed, activePractice, session.demo, detailOpen])
 
   function save(value: Contact | null) {
     setContact(value)
@@ -134,19 +142,30 @@ export function App() {
       />
       <div className={'workspace' + (familyOpen ? ' with-family' : '') + (activePractice ? (startedWithPanel ? ' split-target' : ' fixed-target') : '')}>
         <main ref={main}>
-          {reportOpen && <MovementReport t={t} practice={report} fromFamily={reportFrom === 'home'}
-            clearRounds={reportFrom === 'done' ? session.clearRounds : undefined}
-            pairs={reportFrom === 'done' ? session.pairs : undefined}
-            back={() => setReportFrom(undefined)} unwell={() => send({ type: 'unwell' })} />}
-          {!reportOpen && mode === 'home' && <Home t={t} choose={type => send({ type })} />}
-          {!reportOpen && mode === 'practice' && <Practice t={t} familyOpen={familyOpen} history={history} reducedMotion={reducedMotion}
-            openReport={report && session.phase === 'done' ? () => setReportFrom('done') : undefined}
+          {detailOpen && detail.type === 'examplePlayer' && <TrackingExample t={t} reducedMotion={reducedMotion}
+            narrate={() => guidance.repeat('shiftIntro')} quiet={guidance.quiet}
+            back={() => setDetail(undefined)} unwell={() => send({ type: 'unwell' })}
+            open={result => setDetail({ type: 'modelReport', from: 'home', result })} />}
+          {detailOpen && detail.type !== 'examplePlayer' && <MovementReport t={t}
+            practice={detail.type === 'report' ? report : undefined}
+            example={detail.type === 'modelReport' ? detail.result : undefined} fromFamily={detail.from === 'home'}
+            clearRounds={detail.from === 'done' ? session.clearRounds : undefined}
+            pairs={detail.from === 'done' ? session.pairs : undefined}
+            back={() => setDetail(undefined)} unwell={() => send({ type: 'unwell' })} />}
+          {!detailOpen && mode === 'home' && <Home t={t} choose={type => send({ type })} />}
+          {!detailOpen && mode === 'practice' && <Practice t={t} familyOpen={familyOpen} history={history} reducedMotion={reducedMotion}
+            measured={session.phase === 'done' ? !!report?.stats.observedMs : roundMeasured}
+            openReport={report && session.phase === 'done' ? () => setDetail({ type: 'report', from: 'done' }) : undefined}
             session={session} send={send} repeat={sound ? repeat : undefined} />}
           {mode === 'standing' && <Standing t={t} session={session} send={send} listening={guidance.listening} repeat={sound ? repeat : undefined} />}
           {mode === 'unwell' && <Unwell t={t} contact={contact} home={() => send({ type: 'home' })} speak={sound ? repeat : undefined} quiet={guidance.quiet} />}
         </main>
         {familyOpen && <FamilyView t={t} session={session} history={history} close={() => setShowFamily(false)} unwell={() => send({ type: 'unwell' })}
-          openReport={() => setReportFrom('home')} hasReport={!!report}
+          openReport={() => setDetail({ type: 'report', from: 'home' })} measuredMs={report?.stats.observedMs}
+          openExample={() => {
+            guidance.stopVoice()
+            setDetail({ type: 'examplePlayer', from: 'home' })
+          }}
           toggleDemo={() => send({ type: 'demo' })} reducedMotion={reducedMotion} journal={journal} logFailed={logFailed} clearLog={clearLog}
           toggleCoaching={() => send({ type: 'coaching' })} contact={contact} save={save}
           voiceAvailable={guidance.voiceAvailable} voiceFailed={guidance.voiceFailed}

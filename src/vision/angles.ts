@@ -21,12 +21,30 @@ export interface FaceMatrix {
 }
 
 export const MAX_FRAME_GAP_MS = 250
+export const STILL_SPAN_DEG = 2.5
+export const DISCONTINUITY_DEG = 45
+// Reference weight at 10 fps, also used to construct the fixed-rate sample trace.
 export const POSE_ALPHA = 0.25
+const POSE_REFERENCE_MS = 100
 export const SWAY_WINDOW_MS = 600
 const DEG_PER_RAD = 180 / Math.PI
 
 export function wrap(deg: number) {
   return deg - 360 * Math.floor((deg + 180) / 360)
+}
+
+type RawPose = Pick<MotionSample, 'timestampMs' | 'yawDeg' | 'pitchDeg' | 'rollDeg'>
+
+// A large change in a single camera interval can be a different pose fit.
+// All observers must agree on which intervals they can connect. This is
+// a signal quality check, independent of the optional pacing cue in °/s.
+export function poseJump(a: RawPose | undefined, b: RawPose) {
+  if (!a || b.timestampMs <= a.timestampMs || b.timestampMs - a.timestampMs > MAX_FRAME_GAP_MS) return false
+  return Math.abs(wrap(b.yawDeg - a.yawDeg)) > DISCONTINUITY_DEG ||
+    Math.abs(b.pitchDeg - a.pitchDeg) > DISCONTINUITY_DEG ||
+    (a.rollDeg !== undefined && b.rollDeg !== undefined &&
+      Math.abs(a.rollDeg) <= 180 && Math.abs(b.rollDeg) <= 180 &&
+      Math.abs(wrap(b.rollDeg - a.rollDeg)) > DISCONTINUITY_DEG)
 }
 
 type Pose = { time: number, yaw: number, pitch: number, roll: number }
@@ -74,18 +92,27 @@ function rotation(matrix: FaceMatrix | null | undefined): number[] | null {
 // phantom movement in the first seconds of an otherwise still practice.
 export class PoseFilter {
   private window: Pose[] = []
+  private previous?: RawPose
 
-  reset() { this.window.length = 0 }
+  reset() {
+    this.window.length = 0
+    this.previous = undefined
+  }
 
   update(time: number, rawYaw: number, rawPitch: number, rawRoll?: number) {
     const last = this.window.at(-1)
     const dt = last ? time - last.time : 0
-    const starting = !last || dt <= 0 || dt > MAX_FRAME_GAP_MS
+    const raw = { timestampMs: time, yawDeg: rawYaw, pitchDeg: rawPitch, rollDeg: rawRoll }
+    const starting = !last || dt <= 0 || dt > MAX_FRAME_GAP_MS || poseJump(this.previous, raw)
     if (starting) this.reset()
-    const yaw = starting ? rawYaw : last.yaw + POSE_ALPHA * wrap(rawYaw - last.yaw)
-    const pitch = starting ? rawPitch : last.pitch + POSE_ALPHA * (rawPitch - last.pitch)
+    this.previous = raw
+    // Decay according to capture time. Two 50 ms updates at the same pose
+    // should have the same combined effect as one 100 ms update.
+    const alpha = starting ? 1 : 1 - (1 - POSE_ALPHA) ** (dt / POSE_REFERENCE_MS)
+    const yaw = starting ? rawYaw : last.yaw + alpha * wrap(rawYaw - last.yaw)
+    const pitch = starting ? rawPitch : last.pitch + alpha * (rawPitch - last.pitch)
     const roll = rawRoll === undefined ? NaN : starting || !Number.isFinite(last.roll)
-      ? rawRoll : last.roll + POSE_ALPHA * wrap(rawRoll - last.roll)
+      ? rawRoll : last.roll + alpha * wrap(rawRoll - last.roll)
     this.window.push({ time, yaw, pitch, roll })
     while (this.window.length > 32 || time - this.window[0].time > SWAY_WINDOW_MS) this.window.shift()
     return {

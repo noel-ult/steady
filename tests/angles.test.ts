@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MotionTracker } from '../src/vision/angles'
+import { MotionStats } from '../src/vision/motionStats'
 import { sampleTrace } from '../src/vision/sampleTrace'
+import { TurnDetector } from '../src/vision/turnDetector'
 
 function rotation(axis: 'x' | 'y' | 'z', degrees: number) {
   const c = Math.cos(degrees * Math.PI / 180)
@@ -40,10 +42,14 @@ describe('head rotation', () => {
     expect(first.swayDeg).toBeCloseTo(2.5)
     const next = tracker.measure(compose(direction, rotation('z', -20)), 200)!
     expect(next.rollDeg).toBeCloseTo(-20)
-    expect(next.smoothedRollDeg).toBeCloseTo(0.625)
+    // The raw matrix still describes a 50° roll change. This interval is
+    // too discontinuous to blend into the filtered movement estimate.
+    expect(next.smoothedRollDeg).toBeCloseTo(-20)
     expect(next.yawSpeedDps).toBeCloseTo(0)
     expect(next.totalSpeedDps).toBeCloseTo(500)
-    expect(next.filteredSpeedDps).toBeCloseTo(37.5)
+    expect(next.filteredSpeedDps).toBe(0)
+    expect(next.swayDeg).toBe(0)
+    expect(tracker.measure(compose(direction, rotation('z', 20)), 300)!.smoothedRollDeg).toBeCloseTo(-10)
   })
 
   it('recovers a mixed pose with roll from a scaled and translated transform', () => {
@@ -77,9 +83,9 @@ describe('head rotation', () => {
   it('resets the roll filter on tracking loss or a gap longer than 250 ms', () => {
     const tracker = new MotionTracker()
     tracker.measure(rotation('z', 20), 0)
-    expect(tracker.measure(rotation('z', 40), 250)!.smoothedRollDeg).toBeCloseTo(25)
+    expect(tracker.measure(rotation('z', 40), 250)!.smoothedRollDeg).toBeCloseTo(30.2572)
     expect(tracker.measure(rotation('z', -16), 501)).toBeNull()
-    expect(tracker.measure(rotation('z', -20), 600)!.smoothedRollDeg).toBeCloseTo(-17)
+    expect(tracker.measure(rotation('z', -20), 601)!.smoothedRollDeg).toBeCloseTo(-17)
     expect(tracker.measure(null, 650)).toBeNull()
     expect(tracker.measure(rotation('z', 10), 700)).toBeNull()
     expect(tracker.measure(rotation('z', 2), 800)!.smoothedRollDeg).toBeCloseTo(8)
@@ -96,9 +102,9 @@ describe('head rotation', () => {
     expect(sample.yawDeg).toBeCloseTo(-12)
     expect(sample.yawSpeedDps).toBeCloseTo(80)
     expect(sample.totalSpeedDps).toBeCloseTo(80)
-    expect(sample.smoothedYawDeg).toBeCloseTo(-4.5)
-    expect(sample.filteredSpeedDps).toBeCloseTo(20)
-    expect(sample.swayDeg).toBeCloseTo(1.25)
+    expect(sample.smoothedYawDeg).toBeCloseTo(-5.02046)
+    expect(sample.filteredSpeedDps).toBeCloseTo(24.1637)
+    expect(sample.swayDeg).toBeCloseTo(1.51023)
     expect(tracker.measure(yaw(-12), 225)!.totalSpeedDps).toBeCloseTo(0)
   })
 
@@ -109,10 +115,10 @@ describe('head rotation', () => {
     expect(sample.totalSpeedDps).toBeCloseTo(150)
     expect(sample.yawSpeedDps).toBe(0)
     expect(sample.pitchDeg).toBeCloseTo(axis === 'x' ? 18 : 0)
-    expect(sample.smoothedPitchDeg).toBeCloseTo(axis === 'x' ? -4.5 : 0)
+    expect(sample.smoothedPitchDeg).toBeCloseTo(axis === 'x' ? 1.125 : 0)
     expect(sample.rollDeg).toBeCloseTo(axis === 'z' ? 18 : 0)
-    expect(sample.smoothedRollDeg).toBeCloseTo(axis === 'z' ? -4.5 : 0)
-    expect(sample.filteredSpeedDps).toBeCloseTo(axis === 'x' ? 37.5 : 0)
+    expect(sample.smoothedRollDeg).toBeCloseTo(axis === 'z' ? 1.125 : 0)
+    expect(sample.filteredSpeedDps).toBeCloseTo(axis === 'x' ? 65.625 : 0)
   })
 
   it('uses the shortest arc in either direction across the yaw boundary', () => {
@@ -126,12 +132,32 @@ describe('head rotation', () => {
     }
   })
 
-  it('smooths angles by 0.25 per frame and measures speed using capture intervals', () => {
+  it('keeps a 0.25 weight at 100 ms and applies a smaller correction for a shorter interval', () => {
     const tracker = new MotionTracker()
     tracker.measure(yaw(0), 0)
     expect(tracker.measure(yaw(10), 100)!.smoothedYawDeg).toBeCloseTo(2.5)
-    expect(tracker.measure(yaw(10), 150)!.filteredSpeedDps).toBeCloseTo(37.5)
-    expect(tracker.measure(yaw(10), 250)!.filteredSpeedDps).toBeCloseTo(14.0625)
+    expect(tracker.measure(yaw(10), 150)!.filteredSpeedDps).toBeCloseTo(20.0962)
+    expect(tracker.measure(yaw(10), 250)!.filteredSpeedDps).toBeCloseTo(16.2380)
+  })
+
+  it('gives the same 200 ms step response across uneven intervals and both angular boundaries', () => {
+    const start = compose(compose(yaw(179), rotation('x', -12)), rotation('z', -179))
+    const end = compose(compose(yaw(-177), rotation('x', 8)), rotation('z', 177))
+    for (const intermediate of [[], [100], [17, 67, 142]]) {
+      const tracker = new MotionTracker()
+      tracker.measure(start, 0)
+      for (const ms of intermediate) tracker.measure(end, ms)
+      const sample = tracker.measure(end, 200)!
+      // After two reference intervals, 3/4 × 3/4 of the original difference remains.
+      expect(sample.smoothedYawDeg).toBeCloseTo(-179.25, 8)
+      expect(sample.smoothedPitchDeg).toBeCloseTo(-3.25, 8)
+      expect(sample.smoothedRollDeg).toBeCloseTo(179.25, 8)
+      expect(tracker.measure(start, 451)).toBeNull()
+      const reset = tracker.measure(start, 528)!
+      expect(reset.filteredSpeedDps).toBe(0)
+      expect(reset.swayDeg).toBe(0)
+      expect(reset.smoothedRollDeg).toBeCloseTo(-179)
+    }
   })
 
   it('ignores invalid or out-of-order timestamps, and resets only past 250 ms', () => {
@@ -163,6 +189,53 @@ describe('head rotation', () => {
       expect(tracker.tracking).toBe(false)
       expect(tracker.measure(yaw(150), 200)).toBeNull()
       expect(tracker.measure(yaw(150), 300)!.filteredSpeedDps).toBe(0)
+    }
+  })
+})
+
+// Four alternating, rounded excursions with quiet periods in between. Feed
+// synthetic rotation matrices through the detector and report accumulator together.
+function turns(intervals: number[], amplitude: number, axis: 'horizontal' | 'vertical') {
+  const tracker = new MotionTracker()
+  const detector = new TurnDetector(axis)
+  const stats = new MotionStats()
+  const pulse = (ms: number, start: number, end: number) => ms < start || ms > end
+    ? 0 : Math.sin(Math.PI * (ms - start) / (end - start)) ** 2
+  let last
+  for (let ms = 0, i = 0; ms < 20_000; ms += intervals[i++ % intervals.length]) {
+    const angle = amplitude * (pulse(ms, 4200, 6250) - pulse(ms, 8600, 10_750)
+      + pulse(ms, 13_550, 15_650) - pulse(ms, 16_720, 18_750))
+    const sample = tracker.measure(rotation(axis === 'horizontal' ? 'y' : 'x', angle), ms)
+    if (!sample) continue
+    last = detector.measure(sample)
+    stats.observe(sample)
+  }
+  const summary = stats.snapshot()
+  return { reading: last, span: (axis === 'horizontal' ? summary.yaw : summary.pitch)!.span, peak: summary.peakSpeed! }
+}
+
+describe.each(['horizontal', 'vertical'] as const)('%s turns across frame rates', axis => {
+  const jitter = [70, 160, 90, 130, 90, 160]
+  const schedules = [[200], [125], [100], [1000 / 15], jitter]
+
+  it('counts four returns and two opposite pairs from 5 to 15 fps', () => {
+    for (const intervals of schedules) {
+      expect(turns(intervals, 7, axis).reading).toMatchObject({ cycles: 4, pairs: 2 })
+    }
+  })
+
+  it('leaves small oscillations below the departure band at every frame rate', () => {
+    for (const intervals of schedules) {
+      expect(turns(intervals, 3, axis).reading).toMatchObject({ cycles: 0, pairs: 0 })
+    }
+  })
+
+  it('keeps span and peak estimates close to the 10 fps reference under regular and uneven sampling', () => {
+    const reference = turns([100], 15, axis)
+    for (const intervals of schedules) {
+      const { span, peak } = turns(intervals, 15, axis)
+      expect(Math.abs(span - reference.span)).toBeLessThan(0.5)
+      expect(Math.abs(peak - reference.peak)).toBeLessThan(1)
     }
   })
 })

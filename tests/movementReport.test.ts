@@ -51,6 +51,61 @@ function practice(kind: 'horizontal' | 'vertical' | 'twoTargets' = 'horizontal',
 }
 
 describe('practice movement reports', () => {
+  it('counts pose breaks but excludes their intervals from speed and range', () => {
+    const { send, frame, finish } = practice()
+    frame(0)
+    frame(100)
+    frame(200, 90, 900)
+    frame(300, 0, 900)
+    frame(400)
+    send('home', 550)
+    const report = finish()
+    expect(report).toMatchObject({
+      source: 'camera', poseBreaks: 2,
+      stats: { samples: 5, observedMs: 200, mean3dSpeed: 0, peakSpeed: 0, yaw: { span: 0 } },
+    })
+    expect(report.rounds[0].poseBreaks).toBe(2)
+    expect(report.rounds[0].stats).toEqual(report.stats)
+  })
+
+  it('preserves the shortest arc and separates a time gap from a pose break', () => {
+    const { send, frame, finish } = practice()
+    frame(0, 179)
+    frame(100, -179)
+    frame(400, 0)
+    frame(500, 0)
+    send('home', 600)
+    expect(finish()).toMatchObject({ poseBreaks: 0, stats: { observedMs: 200, peakSpeed: 5, yaw: { span: .5 } } })
+  })
+
+  it('distinguishes missing evidence from measured stillness at check-in', () => {
+    const { recorder, send, frame } = practice('twoTargets')
+    expect(recorder.roundMeasured).toBe(false)
+    frame(100)
+    expect(recorder.roundMeasured).toBe(false)
+    frame(200)
+    send('tick', BLOCK_MS)
+    expect(recorder.roundMeasured).toBe(true)
+    send('clear', BLOCK_MS + 500)
+    expect(recorder.roundMeasured).toBe(false)
+  })
+
+  it('retains the accepted cue measurement through loss and leaves the next cue unprompted', () => {
+    const { send, frame, finish } = practice('twoTargets')
+    frame(100)
+    frame(200)
+    send({ type: 'shiftStage', cue: 'sunEyes', stage: 'ready' }, 900)
+    send('tick', 4000)
+    send({ type: 'shiftStage', cue: 'sunHead', stage: 'seen', displacementDeg: 11.2 }, 5800)
+    send({ type: 'shiftStage', cue: 'sunHead', stage: 'seen', displacementDeg: 15 }, 6000)
+    send(lost, 6200)
+    send({ type: 'shiftStage', cue: 'leafHead', stage: 'seen', displacementDeg: 11 }, 6600)
+    send('home', 8900)
+    const round = finish().rounds[0]
+    expect(round.cycles).toBe(1)
+    expect(round.observations).toEqual({ sun: { state: 'seen', displacementDeg: 11.2 }, leaf: { state: 'notPrompted' } })
+  })
+
   it('restarts smoothing at the first focus frame, excluding motion in the preview', () => {
     const { recorder, send, finish } = practice()
     const tracker = new MotionTracker()
@@ -89,7 +144,7 @@ describe('practice movement reports', () => {
     expect(report).toMatchObject({
       axis: 'vertical', twoTargets: false, focusMs: FOCUS_MS, cameraUsed: true,
       summary: { activeSeconds: 30, outcome: 'stopped', trackedSeconds: 30 },
-      stats: { samples: 4, observedMs: 150, yaw: { span: .25 }, peakSpeed: 5 },
+      stats: { samples: 4, observedMs: 150, yaw: { span: .25 }, peakSpeed: expect.closeTo((1 - .75 ** .5) * 20, 5) },
     })
     expect(report.rounds).toHaveLength(1)
     expect(report.rounds[0].stats).toEqual(report.stats)
@@ -170,7 +225,8 @@ describe('practice movement reports', () => {
     frame(160, 70)
     send('home', 1000)
     expect(finish()).toMatchObject({
-      cameraUsed: true, losses: 1, focusMs: 120, stats: { samples: 2, observedMs: 80, yaw: { span: .25 } },
+      cameraUsed: true, losses: 1, focusMs: 120,
+      stats: { samples: 2, observedMs: 80, yaw: { span: expect.closeTo(1 - .75 ** .8, 5) } },
     })
   })
 

@@ -4,7 +4,9 @@
 
 Steady offers two seated eye and head exercises, symptom check-ins before and after getting up and a direct route to help. No account is required. Camera and microphone access are optional.
 
-**Quick demo.** Choose **I’m feeling okay → Two targets → Show me the exercise**. Keep your head still and watch the 3D example. For a live preview, enable **Mirror my head** on the welcome screen. A wireframe and portrait appear together. To demonstrate tracking without a webcam or any personal exercise, open the chart on Home, enable **Demo video**, then close the drawer to see the live mesh beside the X.
+**Quick demo.** On Home, use the chart button → **Watch two-target tracking** → **View model report**. This uses the local face tracker on an illustrated head with the camera off.
+
+**For an older adult.** Choose **I’m feeling okay → Two targets → Show me the exercise**. Keep your head still and watch the 3D example. For a live preview, enable **Mirror my head** on the welcome screen. A wireframe and portrait appear together. To demonstrate tracking without a webcam or any personal exercise, open the chart on Home, enable **Demo video**, then close the drawer to see the live mesh beside the X.
 
 | Design question | What the prototype does | What a judge can verify |
 | --- | --- | --- |
@@ -37,6 +39,7 @@ Each row is a text wireframe, read from top to bottom. The persistent header con
 | Clarity | Round → Did the X or both pictures stay clear? → Do you feel as well as before? → optional returns and pairs or head shifts → Clear and comfortable / Stop and rest / Help | Stop capture and wait for a response. A positive answer starts the next round or finishes the fourth. A tap can restart tracking if previously enabled. A spoken answer continues without the camera. The synthetic demo runs continuously. |
 | Paused practice | Frozen time → Paused → cleared target → Resume / Stop → Help | Pause releases the source. Resume starts a fresh capture if enabled. Stop returns Home. |
 | Finish | All done or Rest now → time including rests → rounds reported clear and comfortable → optional returns and pairs or shifts → View movement report → Done / Help | Reporting blur or choosing Stop and rest leads here early. Capture is off. Done clears clarity and pair counts and returns Home. |
+| Tracked example | Home → Family → Watch two-target tracking → model and wireframe → Pause / Stop / Help → Watch again / View model report | Camera and microphone stay off. Only measured model shifts appear. On failure, offer Try again and a clearly labelled sample. |
 | Movement report | Exercise and outcome → measured time, angles, speed and rounds when available → Print or save PDF / Download CSV | Open from Finish or from Family on Home. A fresh page offers a labelled simulation. Back closes the report. Help remains available. |
 | Choose an intention | What are you getting up for? → Water / Medicine / Restroom / Walk around → Stay seated → Help | A tap or a spoken intention, including one from Home, opens the seated check. |
 | Seated check | Intention → Stay seated. Do you feel dizzy, faint or unsteady? → optional Camera feedback → I feel well / Stay seated / Help | The camera starts off. Only an explicit I feel well tap starts the 30-second pause. |
@@ -171,13 +174,18 @@ const wrap = (a: number) => a - 360 * Math.floor((a + 180) / 360)
 const yaw = Math.atan2(x, z) * radToDeg
 const pitch = Math.atan2(-y, Math.hypot(x, z)) * radToDeg
 const roll = Math.atan2(xy, yy) * radToDeg
-const smoothYaw = prevYaw + 0.25 * wrap(yaw - prevYaw)
-const smoothPitch = prevPitch + 0.25 * (pitch - prevPitch)
-const smoothRoll = prevRoll + 0.25 * wrap(roll - prevRoll)
+const alpha = 1 - (1 - 0.25) ** (dtMs / 100)
+const smoothYaw = prevYaw + alpha * wrap(yaw - prevYaw)
+const smoothPitch = prevPitch + alpha * (pitch - prevPitch)
+const smoothRoll = prevRoll + alpha * wrap(roll - prevRoll)
 const speed = Math.hypot(smoothYaw - prevYaw, smoothPitch - prevPitch) * 1000 / dtMs
 ```
 
-The EMA weight is **0.25 per valid sample**, so its response in seconds depends on frame rate. The graph uses the magnitude of the smoothed yaw and pitch changes in °/s. A 12° yaw and −16° pitch change from rest over 100 ms gives smoothed changes of 3° and −4°, hence 50°/s. A raw yaw change from 179° to −179° follows the short 2° arc.
+Exponential smoothing uses **0.25 at 100 ms**, with weight adjusted for the actual capture interval. For an unchanged input, two 50 ms steps have the same combined weight as one 100 ms step. The [matrix tests](../tests/angles.test.ts) replay scripted movements at 5, 8, 10 and 15 frames per second and at uneven intervals. They check the estimator on synthetic rotations. Camera quality, pose fitting and frame loss can still affect the result.
+
+A raw change above 45° on any axis within one valid frame interval starts a new smoothed segment. Yaw and roll take the shortest arc. The report omits this interval from speed, span and measured time and counts one pose break. The turn detector discards partial returns and reacquires the original centre. A shift cannot span a break. The 45° check is a discontinuity heuristic with no medical meaning.
+
+The graph uses the magnitude of the smoothed yaw and pitch changes in °/s. A 12° yaw and −16° pitch change from rest over 100 ms gives smoothed changes of 3° and −4°, hence 50°/s. A raw yaw change from 179° to −179° follows the short 2° arc.
 
 The drawer also reports raw horizontal speed and full 3D angular speed. Horizontal speed is `abs(wrap(yaw − previousRawYaw)) × 1000/dtMs`. For full 3D speed, compute `c = clamp((trace(Rprevᵀ Rnow) − 1) / 2, −1, 1)` and `acos(c) × 180/π × 1000/dtMs`. This includes roll. The leaf filter uses the two-axis estimate above.
 
@@ -214,6 +222,14 @@ The factor 4/s puts the spread term on the same numerical scale as velocity. It 
 - **Replay sample** is the last fallback if video decoding or inference is unavailable. It runs deterministic synthetic matrices through the tracker and pacer. The graph marks the sample as simulated. Slower occurs at 2.5 and 7.5 seconds, then early rest at 8.4 seconds.
 - **Demo coaching** starts off. With it enabled during live focus, sustained smoothed speed above 45°/s for 300 ms requests Slower. It takes 500 ms below 36°/s and at least five seconds since the last cue to rearm. Two seconds above 45°/s starts rest for the remainder of the current block. These example constants are unrelated to a personal safety assessment. A demo exit clears demo coaching.
 
+### Measuring the illustrated head
+
+[TrackingExample](../src/screens/TrackingExample.tsx) runs on Home in place of the Family drawer. The [example player](../src/vision/examplePlayer.ts) samples the bundled 5 × 5 pose sheet at 100 ms of source time per frame. It mirrors the selected tile for the front-camera convention and sends it to the regular MediaPipe worker. The foreground illustration uses the same motion timeline and separately animated eyes. The mesh comes from inference on those head images. It cannot measure where the model looked.
+
+The worker finishes each frame before another is sent. Slow inference extends wall time without advancing the example clock. A hidden tab pauses playback until explicit resume. Leaving or finishing cancels the worker. A missing or discontinuous result offers retry or the independent sample. Reduced motion uses a still portrait and shows the measurements at the end.
+
+[ExampleTracker](../src/session/trackedExample.ts) uses the normal prompt timing, shift detector and summary statistics. The scripted angles select the input images only. A still input records zero shifts. The model report cannot overwrite the latest practice report, add a journal entry, or initiate device capture.
+
 ## Movement report
 
 [MovementRecorder](../src/session/movementReport.ts) starts at the first focus interval of a real practice. It maintains one [MotionStats](../src/vision/motionStats.ts) accumulator for the session and one per entered round, at most four. The report uses the reducer’s accepted returns or shifts, pause transitions, tracking losses during live focus, Slower cues and early rests. The mirror, watch-only examples, standing checks and Demo video cannot add samples to it. The independent ten-second live chart can clear without losing the session totals. A separate copy of the same pose filter starts at the first eligible raw pose in each segment. This prevents movement while positioning the camera from registering in the report.
@@ -228,11 +244,13 @@ The factor 4/s puts the spread term on the same numerical scale as velocity. It 
 | Mean speed by axis | Sum of absolute changes in the smoothed angle divided by the measured seconds on that axis. Missing roll leaves the other axes usable. |
 | Combined speed and spread | Mean and peak smoothed yaw–pitch speed, mean raw 3D rotation speed and mean recent angular spread. Means weight intervals by duration. The spread excludes the first 600 ms after each break to let earlier poses leave the window. |
 
-For example, if a camera records 12 seconds of valid intervals in 18 seconds of focus, coverage is about 67%. The other six seconds are unobserved. A zero speed measured between valid frames differs from missing speed when the camera is off. The report identifies the widest axis only if all three spans are available and one is uniquely largest to one decimal place. Counts of movements are observations, with no pass mark or clinical interpretation.
+For example, if a camera records 12 seconds of valid intervals in 18 seconds of focus, coverage is about 67%. The other six seconds are unobserved. A zero speed measured between valid frames differs from missing speed when the camera is off. If every span is 2.5° or less, the report suppresses relative bars and explains that small changes may be noise. Above that threshold it identifies the widest axis only if all three spans are available and one is uniquely largest to one decimal place. Counts of movements are observations, with no pass mark or clinical interpretation.
 
 After capture stops, **View movement report** opens the summary at Finish. **Stop** returns directly to Home, where the latest practice report is available through the Family drawer. On a fresh page, **View sample report** uses [synthetic matrices](../src/vision/sampleTrace.ts) and carries a simulation label. **Print or save PDF** uses the browser’s print dialog. **Download CSV** creates a local file of aggregates. The report sends no measurements to the host or family contact. Exported copies remain under the user’s control after page data is cleared.
 
-[The CSV exporter](../src/session/reportValues.ts) labels the source as `camera`, `timer` or `simulated`. The first data row holds totals, followed by one row per entered practice round. Empty cells represent unavailable or inapplicable values. The CSV omits individual answers, check-in totals, contact details, frame timestamps and raw traces.
+At each check-in the count covers just the round that ended. The finish screen shows the total. A two-target observation stores the prompt and the absolute shortest yaw change between the midpoints of the two settled yaw windows. It never infers gaze, intended direction or improvement from that angle. Each measured round distinguishes `seen`, `not_seen` and `not_prompted`. A timer-only round leaves those fields empty.
+
+[The CSV exporter](../src/session/reportValues.ts) labels the source of each row as `camera`, `timer`, `mixed` or `simulated`. A mixed session combines camera and timer guidance, for instance after a spoken check-in. Camera selection alone does not prove a usable frame interval. Fields for unavailable movement counts stay blank. The first data row holds totals, followed by one row per entered practice round. Empty cells represent unavailable or inapplicable values. The CSV omits individual answers, check-in totals, contact details, frame timestamps and raw traces.
 
 ## Project layout
 
@@ -267,7 +285,7 @@ steady/
 │   └── qr.mjs                       Generate a code for the deployed URL
 ├── src/
 │   ├── main.tsx, App.tsx, types.ts, vite-env.d.ts
-│   ├── styles.css, activity.css, family.css, coach.css, live.css, shifts.css, report.css
+│   ├── styles.css, activity.css, family.css, coach.css, live.css, shifts.css, report.css, example.css
 │   ├── offline.ts, sw.ts            Registration, core and camera caches
 │   ├── accessibility/
 │   │   ├── audio.ts, coachCopy.ts, commands.ts, spokenText.ts
@@ -285,10 +303,10 @@ steady/
 │   │   └── summary.ts               Bounded motion history and coverage
 │   ├── screens/
 │   │   ├── Home.tsx, Coach.tsx, Practice.tsx, Standing.tsx
-│   │   └── Unwell.tsx, FamilyView.tsx, MovementReport.tsx
+│   │   └── Unwell.tsx, FamilyView.tsx, MovementReport.tsx, TrackingExample.tsx
 │   ├── session/
 │   │   ├── clock.ts, lesson.ts, shiftLesson.ts, machine.ts
-│   │   ├── movementReport.ts, reportValues.ts
+│   │   ├── movementReport.ts, reportValues.ts, shiftObservations.ts, trackedExample.ts
 │   │   └── pacing.ts, turnGuide.ts, shiftGuide.ts, useSession.ts
 │   └── vision/
 │       ├── angles.ts, adaptation.ts  Pose filter and visibility
@@ -298,21 +316,23 @@ steady/
 │       ├── shiftDetector.ts           Shift between two settled head positions
 │       ├── turnDetector.ts            Stable centre, returns and pairs
 │       ├── coachHead.ts               Bounded model poses and WebGL2 renderer
-│       ├── camera.ts, demoVideo.ts    Source selection and lifetime
+│       ├── camera.ts, demoVideo.ts, examplePlayer.ts  Source selection and lifetime
 │       └── face.worker.ts, sampleTrace.ts
 ├── tests/                           Vitest
 │   ├── adaptation.test.ts, angles.test.ts, audio.test.ts, camera.test.ts
 │   ├── coach.test.ts, coachHead.test.ts, commands.test.ts, contact.test.ts
+│   ├── examplePlayer.test.ts, trackedExample.test.ts
 │   ├── guidance.test.ts, journal.test.ts, machine.test.ts, movement.test.ts
 │   ├── motionStats.test.ts, movementReport.test.ts, reportValues.test.ts
 │   ├── shiftDetector.test.ts, shiftGuide.test.ts, shiftLesson.test.ts
 │   ├── pacing.test.ts, turnDetector.test.ts, turnGuide.test.ts
 │   └── visionAssets.test.ts, vor.test.ts
 └── e2e/                             Playwright and axe
-    ├── cameraReadings.ts, coachFlow.ts
+    ├── cameraReadings.ts, coachFlow.ts, mockVoice.ts
     ├── accessibility.spec.ts, coach.spec.ts, cold-camera.spec.ts, commands.spec.ts
     ├── demo.spec.ts, family.spec.ts, install.spec.ts, offline.spec.ts
-    ├── movement-report.spec.ts, sessions.spec.ts, shifts.spec.ts
+    ├── movement-report.spec.ts, round-sources.spec.ts, tracked-example.spec.ts
+    ├── sessions.spec.ts, shifts.spec.ts
     └── turns.spec.ts, vision.spec.ts, vor.spec.ts
 ```
 
@@ -379,7 +399,7 @@ This schedule assumes the local audio, illustrations, model and licensed demo cl
 | 3 | Build timed practice for the taught X direction and the sun–leaf sequence, rest, round checks, blur exits and a summary. | Allow up to four rounds in 120 active seconds. A blur report stops immediately. No timer answers a check-in. |
 | 4 | Add explicit camera opt-in, a worker and the local model. Validate matrices and compute yaw, pitch, roll, velocity and spread. | A known mixed rotation matches the math. The timed path still works if permission is denied. |
 | 5 | Draw the wireframe and portrait on Head and eyes. During focus, show the mesh, detect returns or shifts and collect round statistics. | Losing a face clears the angles and partial movement. The targets stay put. Pause, blur, Help and round checks release the camera. |
-| 6 | Add Family, the movement report, a simulated sample and the labelled local video demo. Wire the speed plot and adaptive leaves. | Show the sample report and live demo without a webcam. Check that the demo writes no history. |
+| 6 | Add Family, the movement report, the tracked 3D example, a sample and the local video demo. Wire the speed plot and adaptive leaves. | Show the sample report and live demo without a webcam. Check that the demo writes no history. |
 | 7 | Add the four intentions, seated check, 30-second pause, explicit readiness tap and follow-up. | Wait beyond 30 seconds with no rise cue. Movement alone never advances the guide. |
 | 8 | Finish Help with local orientation, a family form, draft links, emergency action, reload protection and empty-contact handling. | Interrupt both modes. Check draft URLs without sending, and verify the emergency button is reachable. |
 | 9 | Wire bilingual recordings, grouped requests, repeat guard, local synthesis fallback and opt-in commands. | Say Show me and Finish here. No phrase can confirm prior instruction or readiness, call or send. Help interrupts speech. |

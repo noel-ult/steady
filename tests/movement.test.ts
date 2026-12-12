@@ -110,8 +110,15 @@ describe('guided movement', () => {
     for (const a of [-174, -171, -176, 179]) read(a)
     expect(read(179).cycles).toBe(1)
     const other = practice().read
-    for (const a of [0, 60, 120, 179, -179, -178, 179, 120, 60, 0]) expect(other(a).cycles).toBe(0)
+    for (const a of [0, 40, 80, 120, 160, 179, -179, -178, 179, 160, 120, 80, 40, 0]) expect(other(a).cycles).toBe(0)
     expect(other(0).cycles).toBe(1)
+  })
+
+  it.each(['horizontal', 'vertical'] as const)('does not count a two-frame %s pose jump as a return', axis => {
+    const quiet = Array<number>(41).fill(0)
+    expect(trackedCounts(axis, [...quiet, 60, 60, ...quiet], 100)).toEqual([0])
+    // A clean return after reacquiring the original centre still counts.
+    expect(trackedCounts(axis, [...quiet, 60, 60, ...quiet, 12, 12, 12, 12, ...quiet], 100)).toEqual([0, 1])
   })
 
   it('drops both active motion and a partial turn on a break, preserving completed cycles', () => {
