@@ -4,10 +4,13 @@ Steady uses a single Docker container. Node 24 builds the app and stages its fon
 
 ## Configure the application
 
+The live URL is [steady.noelbiju.in](https://steady.noelbiju.in/). Keep the existing Dokploy application pointed at `main`. Verify a feature branch in a pull request before merging. The connected application builds automatically after a merge.
+
 1. In Dokploy, create an **Application**. Connect the [GitHub provider](https://docs.dokploy.com/docs/core/github) with access to the `noel-ult/steady` repository. Select branch `main` and the repository root as the build path.
 2. Choose the [Dockerfile build type](https://docs.dokploy.com/docs/core/applications/build-type). Set **Dockerfile Path** to `Dockerfile` and **Docker Context Path** to `.`. Leave **Docker Build Stage** and the start command empty to use the final image and its default command.
 3. Point a dedicated hostname at the Dokploy server. Under [Domains](https://docs.dokploy.com/docs/core/domains), enter the hostname, set **Path** to `/` and **Container Port** to `8080`. Leave **Internal Path** empty and **Strip Path** off. Enable **HTTPS** with a valid certificate, such as Let's Encrypt. Dokploy handles TLS. Keep port `8080` internal.
-4. Choose **Deploy**. Check that `curl -fsS https://your-host.example/healthz` returns `ok`, then open the HTTPS site and try offline reload after the initial load. Camera and microphone access require a secure browser context.
+4. Choose **Deploy**. Check that `curl -fsS https://steady.noelbiju.in/healthz` returns `ok`, then open the HTTPS site and try offline reload after the initial load. Camera and microphone access require a secure browser context.
+5. Confirm the version with **Shift+D** and look for **Demo video**. Wait for both offline indicators to report saved, reload offline and enable that switch. The face mesh and the leaf visibility meter should update without camera permission. Keep `media-src 'self' blob:` in the CSP so the browser can decode the bundled clips.
 
 The image includes a Docker health check for `/healthz`. GitHub Actions tests the image on pull requests and pushes to `main`. Deployments are managed in Dokploy.
 
@@ -33,10 +36,10 @@ Open [the local app](http://127.0.0.1:8080/) in a browser. To run the same brows
 
 ## Make a code for the demo
 
-After the HTTPS site is live, replace the example host below with your site's hostname. Run the command locally from the repository after `npm ci`.
+Run the command locally from the repository after `npm ci`. Change the host if deploying elsewhere.
 
 ```sh
-npm run qr -- https://your-host.example/
+npm run qr -- https://steady.noelbiju.in/
 ```
 
 This writes `steady-qr.svg` for a slide or printout. The generator runs locally and accepts an HTTPS site root without credentials, query parameters or a fragment. Scan it on the intended phone and allow the offline files to finish downloading before disconnecting.
