@@ -138,6 +138,7 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
       'welcomeSeat', 'targetCheck', 'watchTurn', 'watchNod', 'watchEnd', 'planFirst',
       'coachTurn', 'coachNod', 'otherTurn', 'otherNod', 'comfortablePace', 'restHead',
       'vorIntro', 'vorStop', 'vorCheck', 'standPurpose',
+      'findCentre', 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
       'pattern', 'gettingUp', 'rolling', 'unsure', 'quietRest']
     const decoded: number[] = []
     for (const language of ['en-IN', 'ml-IN']) {
@@ -150,6 +151,6 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
     await ctx.close()
     return decoded
   })
-  expect(durations).toHaveLength(92)
+  expect(durations).toHaveLength(104)
   expect(Math.min(...durations)).toBeGreaterThan(0.1)
 })

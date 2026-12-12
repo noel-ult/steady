@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import type { MotionHistory } from '../family/summary'
-import { ArrowLeft, ArrowLeftRight, ArrowUpDown, Check, CircleCheck, EyeOff, Leaf, Pause, Play } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ArrowUpDown, Check, CircleCheck, EyeOff, Leaf, Pause, Play, ScanFace } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import { VisualAnchor } from '../components/VisualAnchor'
 import { PracticeMesh } from '../components/PracticeMesh'
@@ -31,14 +31,38 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
   const [hidden, setHidden] = useState(false)
   const { phase, elapsedMs, tracking, paused, issue } = session
   const vertical = session.axis === 'vertical'
-  const Direction = vertical ? ArrowUpDown : ArrowLeftRight
-  const directions = [vertical ? t.downFirst : t.sideFirst, vertical ? t.upNext : t.sideNext, t.gentlePace]
-  const movementLabel = directions[session.secondCue === 'comfortablePace' ? 2 : session.secondCue ? 1 : 0]
+  const { turn } = session
+  const first = vertical ? t.downFirst : t.sideFirst
+  const other = vertical ? t.upNext : t.sideNext
+  const directions = [first, other, t.gentlePace, t.returnPrompt, t.turnAgain, t.continueTurns,
+    t.frontPrompt, t.backAtCentre, t.restStill]
+  const cue = session.secondCue ?? turn?.cue
+  const holding = tracking === 'lost' || turn?.cue === 'restHead'
+  const movementLabel = holding ? t.restStill
+    : cue === 'comfortablePace' ? t.gentlePace
+    : turn?.stage === 'away' ? t.returnPrompt
+    : turn?.responded ? t.backAtCentre
+    : cue === 'bothWays' ? t.continueTurns
+    : cue === 'otherWay' ? t.turnAgain
+    : turn?.stage === 'alternate' ? t.backAtCentre
+    : cue === 'findCentre' ? t.frontPrompt
+    : session.secondCue ? other : first
+  const Direction = turn?.stage === 'away' || turn?.responded || cue === 'findCentre'
+    ? ScanFace : vertical ? ArrowUpDown : ArrowLeftRight
   const round = Math.min(PRACTICE_MS / BLOCK_MS, Math.floor(elapsedMs / BLOCK_MS) + 1)
   const measured = session.trackedMs > 0 || tracking === 'live'
   const count = (n: number) => (
     <span className="motion-count">{t.turnsSeen} <strong>{n}</strong></span>
   )
+  function report(n: number) {
+    return <div className="movement-report">
+      {n > 0 && <div className="motion-totals">
+        {count(n)}
+        <span className="pair-count">{t.pairLabel} <strong>{session.pairs}</strong></span>
+      </div>}
+      <p className="detail">{n > 0 ? t.pairNote : t.unconfirmed}</p>
+    </div>
+  }
   const help = <UnwellButton label={t.unwell} onClick={() => send({ type: 'unwell' })} />
   if (phase === 'welcome' || phase === 'pattern' || phase === 'advice' || phase === 'example' ||
       phase === 'target' || phase === 'planFirst') {
@@ -101,11 +125,8 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
           {repeat && <Repeat label={t.repeat} onClick={repeat} />}
         </div>
         <h1 tabIndex={-1}>{t.clarityTitle}</h1>
-        <p id="round-hint" className="instruction">{hint}</p>
-        {measured && <div className="movement-report">
-          {count(session.cycles)}
-          <p className="detail">{t.observed}</p>
-        </div>}
+        <div id="round-hint"><p className="instruction">{t.asBefore}</p><p className="detail">{hint}</p></div>
+        {measured && report(session.cycles)}
         <div className="action-stack">
           <button className="action primary" aria-describedby="round-hint"
             onClick={() => send({ type: 'clear' })}>{t.clearComfortable}</button>
@@ -129,10 +150,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
             <div><dt>{t.sessionTime}</dt><dd>{clockText(Math.floor(elapsedMs / 1000))}</dd></div>
             <div><dt>{t.clearRounds}</dt><dd className="clear-count">{session.clearRounds}</dd></div>
           </dl>
-          {session.last?.cycles !== undefined && <div className="movement-report">
-            {count(session.last.cycles)}
-            <p className="detail">{t.observed}</p>
-          </div>}
+          {session.last?.cycles !== undefined && report(session.last.cycles)}
         </div>}
         <div className="action-stack">
           <button className="action primary" onClick={() => send({ type: 'home' })}>{t.done}</button>
@@ -144,10 +162,11 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
   const canShowMotion = !paused && phase === 'focus' && tracking === 'live' && !reducedMotion
   const slower = slowerVisible(session)
   const feedback = tracking === 'lost' ? (session.demo ? t.lost : t.faceLost)
-    : tracking === 'timed' && issue ? t.timed : ''
+    : tracking === 'timed' && issue ? holding ? t.lost : t.timed : ''
   const LeafIcon = session.leaves ? EyeOff : Leaf
   return (
-    <div className={'activity practice-view' + (session.demo ? '' : ' guided')}>
+    <div className={'activity practice-view' + (session.demo ? '' : ' guided')}
+      data-turn-stage={tracking === 'live' ? turn?.stage : undefined}>
       <div className="practice-caption">
         {session.demo ? <span className="demo-label">{t.demoVideo}</span> :
           <span className="round-label">{t.round} {round} / {PRACTICE_MS / BLOCK_MS}</span>}
@@ -160,7 +179,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
       {!session.demo && <div className="motion-axis">
         {directions.map(text => <span aria-hidden="true" key={text}>{text}</span>)}
         {!paused && phase === 'focus' && <p aria-live="polite">
-          {session.secondCue !== 'comfortablePace' && <Direction strokeWidth={2.3} aria-hidden="true" />}
+          {cue !== 'comfortablePace' && !holding && <Direction strokeWidth={2.3} aria-hidden="true" />}
           <span>{movementLabel}</span>
         </p>}
       </div>}
@@ -176,6 +195,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
             {session.previewSlot && <div className="reading-size">
               <span className="count-size" data-size={t.turnsSeen + ' 999'} />
               <span className="feedback-size" data-size={t.faceLost} />
+              <span className="feedback-size" data-size={t.timed} />
             </div>}
             <span className="action blur-action"><EyeOff />{t.blurRest}</span>
           </>}
@@ -184,7 +204,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
         </div>
         {session.demo && <span className="feedback-size" data-size={t.lost} aria-hidden="true" />}
         <div className="cue-display">
-          {measured && !session.demo && !paused && tracking === 'live' && phase === 'focus' && count(session.cycles)}
+          {measured && !session.demo && !paused && tracking === 'live' && phase === 'focus' && !holding && count(session.cycles)}
           {!slower && !canShowMotion && <span role="status">{feedback}</span>}
           {!session.demo && !paused && phase === 'focus' &&
             <button type="button" className="action blur-action blur-rest" onClick={() => send({ type: 'blur' })}>

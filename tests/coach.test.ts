@@ -127,7 +127,7 @@ describe('movement coaching after confirmation', () => {
         go('camera')
         go({type:'tracking', status:'live'})
       }
-      expect(cueFor(go('start'))).toBe(first)
+      expect(cueFor(go('start'))).toBe(camera ? 'findCentre' : first)
       return go
     }
 
@@ -142,7 +142,9 @@ describe('movement coaching after confirmation', () => {
     it('protects a pacing caution from the halfway cue for ' + axis, () => {
       const go = start(true)
       go('coaching')
-      go({type:'movement', cycles:1, moving:false}, 2000)
+      go({type:'movement', stage:'ready', cycles:0, moving:false}, 750)
+      go({type:'movement', stage:'away', cycles:0, moving:true}, 1400)
+      go({type:'movement', stage:'alternate', cycles:1, moving:false}, 2000)
       expect(cueFor(go('slower', 9900))).toBe('slower')
       expect(cueFor(go('tick', 10_000))).toBe('slower')
       expect(cueFor(go('tick', 12_000))).toBe('comfortablePace')
@@ -150,20 +152,25 @@ describe('movement coaching after confirmation', () => {
     })
     it('uses a new ' + axis + ' return for each follow-up and never asks to catch up', () => {
       const go = start(true)
-      go({type:'movement', cycles:1, moving:false}, 6000)
-      expect(cueFor(go('tick', 10000))).toBe(second)
+      go({type:'movement', stage:'ready', cycles:0, moving:false}, 900)
+      expect(cueFor(go('tick', 3000))).toBe(axis === 'horizontal' ? 'smallTurn' : 'smallNod')
+      go({type:'movement', stage:'away', cycles:0, moving:true}, 6100)
+      go({type:'movement', stage:'alternate', cycles:1, moving:false}, 6800)
+      expect(cueFor(go('tick', 8000))).toBe('otherWay')
       go('tick', 30000)
       go('clear', 40000)
       go({ type: 'tracking', status: 'live' },41000)
+      go({type:'movement', stage:'ready', cycles:1, moving:false}, 41700)
+      expect(cueFor(go('tick', 43000))).toBe(axis === 'horizontal' ? 'smallTurn' : 'smallNod')
       expect(cueFor(go('tick', 50000))).toBe('comfortablePace')
-      expect(cueFor(go({type:'movement', cycles:2, moving:false},51500))).toBe('comfortablePace')
+      expect(cueFor(go({type:'movement', stage:'alternate', cycles:2, moving:false},51500))).toBe('comfortablePace')
     })
     it('avoids a second ' + axis + ' movement request on tracking loss or a delayed prompt', () => {
       for (const status of ['lost','timed'] as const) {
         const go = start(true)
         go({type:'movement', cycles:1, moving:false}, 5000)
         go({ type: 'tracking', status, issue:'tracking' }, 7000)
-        expect(cueFor(go('tick', 10010))).toBe('comfortablePace')
+        expect(cueFor(go('tick', 10010))).toBe('restHead')
       }
       expect(start(false)('tick', 18000).secondCue).toBeUndefined()
     })

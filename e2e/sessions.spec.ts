@@ -79,8 +79,8 @@ test('seated practice waits for comfort after each round and excludes pauses fro
     // Even a delayed or throttled timer must stop at the next question.
     await page.clock.fastForward(90_000)
     await expect(confirm).toBeVisible()
-    await expect(confirm).toHaveAccessibleDescription(round === 4
-      ? 'Last round. Your answer ends the session.' : 'Only continue if you feel comfortable.')
+    await expect(confirm).toHaveAccessibleDescription('Do you feel as well as before? ' + (round === 4
+      ? 'Last round. Your answer ends the session.' : 'Only continue if you feel comfortable.'))
     await expect(anchor).toHaveCount(0)
     await confirm.click()
   }
@@ -271,12 +271,12 @@ test('sample telemetry shows both pacing decisions and never records a real sess
   await expect(panel.getByRole('switch', { name: 'Demo coaching' })).not.toBeChecked()
 })
 
-for (const choice of ['Steady vision exercise', 'target confirmation', 'Medicine', 'Walk around']) {
+for (const choice of ['Guided head and eye exercise', 'target confirmation', 'Medicine', 'Walk around']) {
   test('repeating a tap on ' + choice + ' cannot enable the camera or answer a check-in', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.locator('.sound').click()
     const target = choice === 'target confirmation'
-    const welcome = choice === 'Steady vision exercise'
+    const welcome = choice === 'Guided head and eye exercise'
     if (target) {
       await page.locator('.mode-card.practice').press('Enter')
       await reachTargetCheck(page)

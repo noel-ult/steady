@@ -15,7 +15,7 @@ test.use({
 })
 
 async function enableCamera(page: Page) {
-  await page.getByRole('button', { name: /Steady vision exercise/ }).click()
+  await page.getByRole('button', { name: /Guided head and eye exercise/ }).click()
   await reachPracticeSetup(page)
   await page.getByRole('button', { name: 'Side to side', exact: true }).click()
   const camera = page.getByRole('switch', { name: 'Camera guidance' })
@@ -286,11 +286,16 @@ test('the camera counts returns on the chosen axis only, then releases the strea
   await expect(count).toContainText('0')
   const pose = async (name: string) => {
     await page.evaluate(value => { document.documentElement.dataset.testPose = value }, name)
-    await page.clock.runFor(400)
+    // Capture a new stable baseline both initially and after off-axis motion.
+    await page.clock.runFor(name === 'centre' ? 950 : 400)
   }
   await pose('centre')
   await pose('nod')
   await pose('centre')
+  await expect(page.locator('.motion-axis p')).toHaveText('Rest your head')
+  await expect(count).toHaveCount(0)
+  await page.clock.runFor(8000)
+  await expect(page.locator('.practice-view')).toHaveAttribute('data-turn-stage', 'ready')
   await expect(count).toContainText('0')
   await pose('turn')
   await pose('centre')

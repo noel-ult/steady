@@ -271,9 +271,10 @@ it('guards duplicate cues for 1.5 seconds, keeping new instructions and help imm
 for (const group of [
   ['gettingUp', 'rolling', 'unsure'],
   ['coachTurn', 'coachNod'],
-  ['otherTurn', 'otherNod', 'comfortablePace'],
   ['complete', 'vorStop'],
   ['clarity', 'vorCheck'],
+  ['findCentre', 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
+    'restHead', 'otherTurn', 'otherNod', 'comfortablePace'],
 ] as const) {
   for (const cue of group) {
     it('fetches a complete fixed group and only plays ' + cue, async () => {

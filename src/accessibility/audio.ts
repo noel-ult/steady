@@ -1,5 +1,6 @@
 import { speakLocal } from './spokenText'
 import { intentions, patterns, type Intention, type Lesson, type Pattern } from '../types'
+import type { TurnCue } from '../session/turnGuide'
 
 export type Locale = 'en-IN' | 'ml-IN'
 export type Cue =
@@ -8,14 +9,16 @@ export type Cue =
   | 'choose' | Intention
   | 'guide' | 'horizontal' | 'vertical' | 'clarity' | 'vorCheck' | 'seated' | 'rising' | 'afterRise'
   | Pattern | Lesson | 'vorIntro' | 'vorStop' | 'standPurpose' | 'pattern' | 'planFirst' | 'targetCheck' | 'quietRest'
-  | 'coachTurn' | 'coachNod' | 'otherTurn' | 'otherNod' | 'comfortablePace' | 'restHead'
+  | 'coachTurn' | 'coachNod' | 'otherTurn' | 'otherNod' | TurnCue | 'restHead'
 
 export const REPEAT_GUARD_MS = 1500
 // Make the first request independent of an answer, even before the PWA is
 // ready to respond locally. An incomplete group isn't kept between retries.
 const groups: readonly (readonly Cue[])[] = [
   intentions, patterns, ['horizontal', 'vertical'], ['coachTurn', 'coachNod'],
-  ['otherTurn', 'otherNod', 'comfortablePace'], ['complete', 'vorStop'], ['clarity', 'vorCheck'],
+  ['complete', 'vorStop'], ['clarity', 'vorCheck'],
+  ['findCentre', 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
+    'restHead', 'otherTurn', 'otherNod', 'comfortablePace'],
 ]
 
 export function createAudio(onSpeaking: (active: boolean) => void, onError: () => void) {

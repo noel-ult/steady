@@ -57,6 +57,56 @@
   margin-bottom:.32em;
 }
 
+/* Keep the example head and its separate, immobile target in one row.
+   Their captions stay aligned even when one wraps in Malayalam. */
+.coach .coach-portrait.target-lesson {
+  --guide-columns:minmax(0,1.35fr) minmax(0,1fr);
+  display:grid;
+  width:min(100%,30rem,39svh);
+  grid-template-columns:var(--guide-columns);
+  column-gap:.75rem;
+  align-items:stretch;
+}
+.coach .target-lesson .model-box {
+  width:100%;
+  min-width:0;
+  border-radius:1rem;
+}
+.coach .target-lesson .example-target {
+  width:100%;
+  min-width:0;
+  background:#f3f8f8;
+  border:2px solid #a4c7c4;
+  display:grid;
+  place-items:center;
+  border-radius:1rem;
+  container-type:size;
+}
+.target-lesson .anchor-letter { font-size:min(82cqi,86cqb); }
+.coach .coach-portrait.target-lesson figcaption {
+  width:100%;
+  grid-column:1 / -1;
+  display:grid;
+  grid-template-columns:var(--guide-columns);
+  column-gap:.75rem;
+  align-items:start;
+  max-width:none;
+}
+.coach .target-lesson figcaption span { text-wrap:balance; }
+.coach-welcome .taught-exercise { background:#ebf5f4; color:var(--color-forest); }
+.coach-welcome .coach-begin { border-color:transparent; color:var(--color-teal); }
+.coach-welcome .coach-begin, .coach-welcome .taught-exercise { min-height:max(48px,6.8svh); padding-block:.3em; }
+@container (min-width:53rem) {
+  .coach.coach-welcome { row-gap:clamp(1rem,3svh,2rem); }
+  .coach-welcome .coach-body { gap:clamp(.75rem,1.7svh,1.5rem); }
+  .coach .coach-portrait.target-lesson { width:100%; }
+}
+@container (max-width:52.99rem) {
+  .coach.coach-welcome { gap:.58rem; padding-block:.7rem; }
+  .coach-welcome .coach-body, .coach-welcome .action-stack { gap:.56rem; }
+  .coach-welcome .target-lesson { max-width:32svh; }
+}
+
 @container (min-width:53rem) {
   .coach .live-portrait { --frame-width:min(19cqi,32svh,13rem); }
   .coach-welcome #seat-copy { text-align:start; }
@@ -173,7 +223,7 @@
 
 /* On short phones prioritize the rest instruction and exits. The complete
    summary stays in the document immediately below them at high text zoom. */
-@media (max-height:820px) {
+@media (max-height:930px) {
   .finish:has(.practice-summary) { gap:.7rem; padding-block:.75rem; }
   .finish:has(.practice-summary) .finish-check { height:3rem; }
 }
@@ -192,7 +242,6 @@
 @media (max-height:610px) and (max-width:26rem) {
   .coach.coach-welcome .practice-nav h1:lang(ml) { font-size:1.04rem; }
   .coach-welcome .model-box { width:min(37cqi,14svh); }
-  .coach-welcome .coach-portrait:not(.live-portrait) { display:flex; align-items:center; gap:1rem; }
   .coach-welcome .live-portrait { --frame-width:min(34cqi,13svh); }
   .coach-welcome .live-portrait .portrait-readings { line-height:1.16; }
   .coach-welcome .coach-body, .coach-welcome .action-stack { gap:.28rem; }
@@ -205,6 +254,19 @@
   .practice-view.guided { gap:.22rem; padding-block:.25rem; }
   .practice-view.guided .with-preview .practice-mesh { height:min(100%,39cqi); }
   .practice-view.guided .anchor-slot.with-preview { min-height:7rem; }
+}
+@media (max-height:745px) {
+  .coach .coach-portrait.target-lesson figcaption { display:none; }
+  .coach-welcome .target-lesson { max-width:29svh; }
+  .coach.coach-welcome { gap:.35rem; padding-block:.32rem; }
+}
+@media (max-height:610px) and (max-width:26rem) {
+  .coach-welcome .target-lesson { max-width:24svh; }
+  .coach-welcome .vor-name, .coach-welcome:has(.live-portrait) #seat-copy {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+  .coach.coach-example .target-lesson { width:32svh; }
+  .coach-example .practice-nav h1:lang(ml) { font-size:1.12rem; }
 }
 
 @media (max-height:565px) {
@@ -281,5 +343,37 @@
     .activity.finish .practice-summary { line-height:1.27; }
     .finish .practice-summary dl > div, .finish .practice-summary .movement-report { padding-block:.18rem; }
     .activity.finish .instruction { text-wrap:pretty; }
+  }
+}
+
+@media (max-height:565px) {
+  @container (min-width:34rem) {
+    .coach.coach-welcome .target-lesson, .coach.coach-example .target-lesson {
+      width:min(90%,57svh); max-width:100%;
+    }
+    .coach.coach-welcome .target-lesson .model-box { width:100%; }
+  }
+}
+@media (max-height:390px) {
+  @container (min-width:34rem) {
+    /* Keep the camera control with its preview, leaving room for all four exits. */
+    .coach.coach-welcome .welcome-stack { display:contents; }
+    .coach-welcome .welcome-stack .action-stack { grid-area:1/2/5; }
+    .coach-welcome .welcome-stack .camera-choice { grid-column:1; width:100%; }
+    .coach-welcome .vor-name, .coach-welcome:has(.live-portrait) #seat-copy {
+      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+    }
+    .coach.coach-welcome .target-lesson { width:49svh; }
+    .coach-welcome .welcome-stack .camera-hint > span { display:none; }
+    .coach-welcome .camera-choice .camera-hint { min-height:2.6rem; }
+    .coach.coach-welcome { grid-template-rows:auto auto auto auto; }
+  }
+}
+@media (max-height:350px) {
+  @container (min-width:34rem) {
+    .coach.coach-welcome .target-lesson { width:43svh; }
+    .coach.coach-welcome #seat-copy { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .activity.finish .practice-summary .motion-totals { gap:.1rem; }
+    .activity.finish .practice-summary .detail { font-size:1rem; line-height:1.3; }
   }
 }

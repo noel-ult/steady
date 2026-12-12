@@ -3,7 +3,9 @@ import { startCamera } from '../vision/camera'
 import { createPacer } from './pacing'
 import { initialSession, isRunning, modeFor, reduceSession, type Intent } from './machine'
 import { FOLLOW_UP_MS, FOLLOW_UP_PRIVACY_MS } from './clock'
-import { MovementObserver, type MovementAxis } from '../vision/movement'
+import { StandingObserver } from '../vision/movement'
+import { TurnDetector, type TurnReading } from '../vision/turnDetector'
+import { nextSessionTick } from './turnGuide'
 import { LESSON_STEP_MS } from './lesson'
 import { MotionHistory } from '../family/summary'
 import { appendPractice, clearJournal, readJournal } from '../family/journal'
@@ -30,8 +32,9 @@ export function useSession(drawerOpen: boolean) {
   const [gate] = useState(() => ({
     pacer: createPacer(), coaching: false, focusing: false, leaves: false, mesh: false,
     demo: false, filter: new BackgroundFilter(), written: undefined as SessionSummary | undefined,
-    observer: undefined as MovementObserver | undefined, key: '', observing: false,
-    standing: false, moving: false, cycles: 0,
+    stand: new StandingObserver(), turns: undefined as TurnDetector | undefined, baseCycles: 0, basePairs: 0,
+    stage: undefined as TurnReading['stage'] | undefined, observing: false,
+    standing: false, moving: false, resting: false,
   }))
   const send = useCallback((intent: Intent) => {
     if (intent.type === 'unwell' || intent.type === 'home') {
@@ -50,21 +53,22 @@ export function useSession(drawerOpen: boolean) {
     if (reducedMotion && phase === 'welcome' && session.camera) send({ type: 'cameraOff' })
   }, [phase, session.camera, reducedMotion, send])
   useLayoutEffect(() => {
-    const axis: MovementAxis | 'standing' | undefined = standing ? 'standing' : session.axis
-    const key = demo ? 'demo' : axis ?? ''
-    if (key !== gate.key) {
-      gate.observer = axis && new MovementObserver(axis)
-      gate.key = key
-      gate.cycles = 0
-      gate.moving = false
-    }
     gate.standing = standing
+    gate.resting = session.turn?.cue === 'restHead'
     gate.observing = (standing || phase === 'focus') && !session.paused && session.tracking === 'live'
     if (!gate.observing) {
-      gate.observer?.interrupt()
+      gate.stand.interrupt()
+      if (phase !== 'focus' || session.paused || session.tracking !== 'lost') gate.turns = undefined
+      gate.stage = undefined
       gate.moving = false
+    } else if (!gate.turns && session.axis && !demo) {
+      // Only totals accepted by the reducer survive a break. In particular,
+      // a late frame during rest can't be credited to the next round.
+      gate.turns = new TurnDetector(session.axis)
+      gate.baseCycles = session.cycles
+      gate.basePairs = session.pairs
     }
-  }, [gate, demo, standing, phase, session.axis, session.paused, session.tracking])
+  }, [gate, demo, standing, phase, session.axis, session.paused, session.tracking, session.cycles, session.pairs, session.turn?.cue])
 
   useEffect(() => {
     if (phase !== 'rise') return
@@ -134,7 +138,9 @@ export function useSession(drawerOpen: boolean) {
       },
       onStatus(status, issue) {
         if (status !== 'live') {
-          gate.observer?.interrupt()
+          gate.stand.interrupt()
+          gate.turns?.interrupt(true)
+          gate.stage = undefined
           gate.moving = false
           gate.filter.interrupt()
           history.clear()
@@ -142,12 +148,25 @@ export function useSession(drawerOpen: boolean) {
         send({ type: 'tracking', status, issue })
       },
       onSample(sample) {
-        if (gate.observer && gate.observing) {
-          const { cycles, moving } = gate.observer.measure(sample)
-          if (cycles !== gate.cycles || moving !== gate.moving) {
-            gate.cycles = cycles
+        if (gate.observing && gate.standing) {
+          const { moving } = gate.stand.measure(sample)
+          if (moving !== gate.moving) {
             gate.moving = moving
-            send({ type: 'movement', cycles, moving })
+            send({ type: 'movement', cycles: 0, moving })
+          }
+        } else if (gate.observing && gate.turns) {
+          const reading = gate.turns.measure(sample)
+          if (gate.resting && reading.stage === 'away') {
+            // Look only for the original starting position during a rest.
+            gate.turns.interrupt(true)
+            reading.stage = 'settling'
+          }
+          // Counts only change on a confirmed return. Keep per-frame data
+          // in the local preview, outside React's main screen and narration.
+          if (gate.stage !== reading.stage) {
+            gate.stage = reading.stage
+            send({ type: 'movement', stage: reading.stage, moving: reading.stage === 'away',
+              cycles: gate.baseCycles + reading.cycles, pairs: gate.basePairs + reading.pairs })
           }
         }
         // The standing view gets a short factual status, never a trace or score.
@@ -166,7 +185,7 @@ export function useSession(drawerOpen: boolean) {
     if (!isRunning(session)) return
     // Re-align each tick with the monotonic clock, even after a slow render.
     const now = performance.now() - session.originMs!
-    const next = (Math.floor(session.elapsedMs / 1000) + 1) * 1000
+    const next = nextSessionTick(session.elapsedMs, session.turn)
     const timer = window.setTimeout(() => send({ type: 'tick' }), Math.max(1, Math.ceil(next - now)))
     return () => clearTimeout(timer)
   }, [session, send])

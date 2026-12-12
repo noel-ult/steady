@@ -95,6 +95,10 @@
 .guided .motion-axis > * { grid-area:1/1; text-wrap:balance; line-height:1.45; }
 .guided .motion-axis > span { visibility:hidden; padding-inline:1.14em; }
 .guided .motion-axis p { display:flex; align-items:center; gap:.55em; justify-content:center; }
+.motion-totals { display:flex; gap:.4rem 1.2rem; justify-content:space-evenly; flex-wrap:wrap; }
+.pair-count { color:#1e4055; font-size:clamp(1.07rem,min(4.7cqi,3svh),1.6rem); font-weight:620; }
+.pair-count strong { font-variant-numeric:tabular-nums; font-size:1.17em; margin-inline-start:.25em; }
+.motion-totals + .detail, #round-hint .detail { margin-top:.32em; }
 .practice-view .cue-slot { grid-template-columns:minmax(0,1fr); }
 .cue-slot > * { grid-area:1/1; }
 .cue-reserve, .cue-display { display:grid; grid-template-columns:minmax(0,1fr); width:100%; gap:inherit; place-items:center; }
