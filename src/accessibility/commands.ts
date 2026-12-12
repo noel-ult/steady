@@ -3,7 +3,7 @@ import type { Intention, Pattern } from '../types'
 
 export type Command = Intention | 'practice' | 'standing' | 'unwell' | 'stop' | 'start' | 'pause' | 'resume'
   | 'horizontal' | 'vertical' | 'clear' | 'blur' | 'reportedOkay'
-  | Pattern | 'supported' | 'watch' | 'rewatch' | 'finishLesson'
+  | Pattern | 'supported' | 'watch' | 'rewatch' | 'finishLesson' | 'oneTarget' | 'twoTargets'
 
 // Only whole utterances can navigate. In particular, "don't stand up" is not a command.
 const phrases: Record<Command, string[]> = {
@@ -15,10 +15,13 @@ const phrases: Record<Command, string[]> = {
     'watch a three d example', 'watch a 3 d example', 'മാതൃക കാണിക്കൂ', 'മാതൃക കാണൂ'],
   rewatch: ['show again', 'watch again', 'വീണ്ടും കാണിക്കൂ', 'വീണ്ടും കാണൂ'],
   finishLesson: ['finish here', 'ഇവിടെ നിർത്താം'],
+  oneTarget: ['one target', '1 target', 'one picture', 'ഒരു ചിത്രം', 'ഒരു ലക്ഷ്യം'],
+  twoTargets: ['two targets', '2 targets', 'two pictures', 'രണ്ടു ചിത്രങ്ങൾ', 'രണ്ട് ചിത്രങ്ങൾ', 'രണ്ടു ലക്ഷ്യങ്ങൾ', 'രണ്ട് ലക്ഷ്യങ്ങൾ'],
   horizontal: ['side to side', 'horizontal', 'ഇരുവശത്തേക്കും', 'വശങ്ങളിലേക്ക്'],
   vertical: ['up and down', 'vertical', 'മുകളിലേക്കും താഴേക്കും'],
   blur: ['x is blurry', 'the x is blurry', 'blurry', 'the letter is blurry', 'it is blurry', 'stop and rest',
-    'അക്ഷരം മങ്ങി', 'മങ്ങി', 'നിർത്തി വിശ്രമിക്കാം'],
+    'picture is blurry', 'the picture is blurry', 'pictures are blurry', 'the pictures are blurry',
+    'അക്ഷരം മങ്ങി', 'ചിത്രം മങ്ങി', 'ചിത്രങ്ങൾ മങ്ങി', 'മങ്ങി', 'നിർത്തി വിശ്രമിക്കാം'],
   clear: ['clear and comfortable', 'വ്യക്തമായി കണ്ടു സുഖമാണ്'],
   reportedOkay: ['done', 'finished', 'കഴിഞ്ഞു'],
   water: ['water', 'drink water', 'വെള്ളം', 'വെള്ളം കുടിക്കണം'],

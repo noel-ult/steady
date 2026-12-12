@@ -235,9 +235,6 @@
   .practice-summary { font-size:1.08rem; }
   .practice-summary dl > div, .practice-summary .movement-report { padding-block:.34rem; }
   .practice-summary .detail { font-size:1.04rem; }
-  @container (max-width:26rem) {
-    .finish .practice-summary { order:1; }
-  }
 }
 @media (max-height:610px) and (max-width:26rem) {
   .coach.coach-welcome .practice-nav h1:lang(ml) { font-size:1.04rem; }

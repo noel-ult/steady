@@ -10,7 +10,7 @@ class FakeSource {
   stop = vi.fn()
 }
 
-function setup() {
+function setup(canStartShift?: Parameters<typeof createAudio>[2]) {
   const doc = Object.assign(new EventTarget(), { hidden: false })
   const page = new EventTarget()
   vi.stubGlobal('document', doc)
@@ -33,7 +33,7 @@ function setup() {
   vi.stubGlobal('fetch', get)
   const speaking = vi.fn()
   const error = vi.fn()
-  const audio = createAudio(speaking, error)
+  const audio = createAudio(speaking, error, canStartShift)
   return { audio, doc, page, get, output, makeOutput, sources, speaking, error }
 }
 
@@ -271,9 +271,13 @@ it('guards duplicate cues for 1.5 seconds, keeping new instructions and help imm
 for (const group of [
   ['gettingUp', 'rolling', 'unsure'],
   ['coachTurn', 'coachNod'],
-  ['complete', 'vorStop'],
-  ['clarity', 'vorCheck'],
-  ['findCentre', 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
+  ['vorIntro', 'shiftIntro'],
+  ['watchTurn', 'watchNod', 'shiftExample'],
+  ['targetCheck', 'shiftCheck'],
+  ['guide', 'shiftGuide'],
+  ['complete', 'vorStop', 'shiftStop'],
+  ['clarity', 'vorCheck', 'shiftReview', 'shiftCameraReview'],
+  ['findCentre', 'sunEyes', 'sunHead', 'leafEyes', 'leafHead', 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
     'restHead', 'otherTurn', 'otherNod', 'comfortablePace'],
 ] as const) {
   for (const cue of group) {
@@ -296,6 +300,66 @@ for (const group of [
     })
   }
 }
+
+it.each(['file', 'fallback'])('discards a delayed eye or head cue before starting the %s', async route => {
+  // Sound was enabled partway into a step. The full playback timeout will
+  // not have elapsed when decoding returns, so re-check the session clock.
+  const guard = vi.fn(() => 200 + performance.now() <= 550)
+  const { audio, get, sources, speaking, error } = setup(guard)
+  const { synth } = synthesis('en-IN')
+  get.mockImplementation(async url => {
+    if (url.endsWith('leafHead.mp3')) {
+      await new Promise(resolve => setTimeout(resolve, 351))
+      if (route === 'fallback') throw new Error('missing')
+    }
+    return new Response('mp3')
+  })
+  audio.play('en-IN', 'leafHead')
+  await vi.advanceTimersByTimeAsync(351)
+  expect(guard).toHaveBeenCalledWith('leafHead')
+  expect(synth.speak).not.toHaveBeenCalled()
+  expect(sources).toHaveLength(0)
+  expect(speaking.mock.calls).toEqual([[true], [false]])
+  expect(error).not.toHaveBeenCalled()
+  audio.play('en-IN', 'restHead')
+  await flush()
+  expect(sources[0].start).toHaveBeenCalledOnce()
+  audio.dispose()
+})
+
+it('restores voice commands promptly if a movement recording stalls', async () => {
+  const { audio, get, speaking, sources, error } = setup()
+  const { synth } = synthesis('en-IN')
+  get.mockReturnValue(new Promise(() => {}))
+  audio.play('en-IN', 'sunEyes')
+  await vi.advanceTimersByTimeAsync(551)
+  expect(speaking.mock.calls).toEqual([[true], [false]])
+  expect(get.mock.calls.every(([, opts]) => opts.signal?.aborted)).toBe(true)
+  expect(synth.speak).not.toHaveBeenCalled()
+  expect(sources).toHaveLength(0)
+  expect(error).not.toHaveBeenCalled()
+  audio.dispose()
+})
+
+it('uses a ready local voice for a missing movement clip but never waits through the next step', async () => {
+  const { audio, get, speaking, error } = setup()
+  const { synth, voices, line } = synthesis('ml-IN')
+  get.mockRejectedValue(new Error('offline'))
+  audio.play('ml-IN', 'sunEyes')
+  await flush()
+  expect(line().text).toContain('സൂര്യനിലേക്ക്')
+  voices.length = 0
+  audio.play('ml-IN', 'sunHead')
+  await flush()
+  expect(synth.cancel).toHaveBeenCalledOnce()
+  expect(error).toHaveBeenCalledOnce()
+  expect(speaking).toHaveBeenLastCalledWith(false)
+  await vi.advanceTimersByTimeAsync(650)
+  voices.push({ lang: 'ml-IN', localService: true })
+  synth.dispatchEvent(new Event('voiceschanged'))
+  expect(synth.speak).toHaveBeenCalledOnce()
+  audio.dispose()
+})
 
 const intentions = ['water', 'medicine', 'restroom', 'walk'] as const
 it.each(['horizontal', 'vertical'] as const)('fetches both directions together for %s but plays only that direction', async cue => {

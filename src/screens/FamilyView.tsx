@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { Play, Square, X } from 'lucide-react'
+import { FileChartColumn, Play, Square, X } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import { Switch } from '../components/Switch'
 import { ContactForm } from '../components/ContactForm'
@@ -30,6 +30,8 @@ interface Props {
   logFailed: boolean
   journal: Journal
   clearLog: () => void
+  hasReport: boolean
+  openReport: () => void
   contact: Contact | null
   save: (value: Contact | null) => boolean
   voiceAvailable: boolean
@@ -48,7 +50,7 @@ function SessionReport({ t, last }: { t: Copy, last?: SessionSummary }) {
           <dd>{clockText(last.activeSeconds)}</dd>
         </div>
         {last.mode === 'practice' && <>
-          {last.cycles !== undefined && <div><dt>{t.turnsSeen}</dt><dd>{last.cycles || '—'}</dd></div>}
+          {last.cycles !== undefined && <div><dt>{last.shifts ? t.shiftsSeen : t.turnsSeen}</dt><dd>{last.cycles || '—'}</dd></div>}
           <div><dt>{t.slowerCount}</dt><dd>{last.slowerCueCount}</dd></div>
           <div><dt>{t.coverage}</dt><dd>{coveragePercent(last.activeSeconds, last.trackedSeconds)}%</dd></div>
         </>}
@@ -124,9 +126,9 @@ function Telemetry({ t, session, history, reducedMotion }: Props) {
   const slower = replay ? demonstration?.slower : slowerVisible(session)
   const feedback = early ? t.earlyRest : slower ? t.slower : t.none
   const phaseLabel = replay ? (early ? t.restLabel : t.focusLabel)
-    : paused ? t.paused : phase === 'rest' ? t.restLabel : phase === 'focus' ? t.focusLabel : phase === 'clarity' ? t.clarityTitle
+    : paused ? t.paused : phase === 'rest' ? t.restLabel : phase === 'focus' ? t.focusLabel : phase === 'clarity' ? (session.twoTargets ? t.bothClear : t.clarityTitle)
       : phase === 'done' ? (!demo && session.last?.outcome === 'stopped' ? t.stopped : t.completed)
-        : phase === 'prepare' ? t.ready : phase === 'home' ? t.home : t.practiceTime
+        : phase === 'prepare' ? (session.twoTargets ? t.shiftReady : t.ready) : phase === 'home' ? t.home : t.practiceTime
   const fps = current && values.length > 1
     ? Math.round((values.length - 1) * 1000 / (current.timestampMs - values[0].timestampMs)) : 0
   const degrees = (n?: number) => n === undefined ? '—' : n.toFixed(1) + '°'
@@ -201,12 +203,15 @@ export function FamilyView(props: Props) {
         <button type="button" aria-label={t.close} onClick={close}><X aria-hidden="true" /></button>
       </div>
       <button className="action help-button mobile-help" onClick={props.unwell}>{t.unwell}</button>
+      {session.phase === 'home' && <button type="button" className="action secondary open-report" onClick={props.openReport}>
+        <FileChartColumn aria-hidden="true" />{props.hasReport ? t.viewReport : t.sampleReport}
+      </button>}
       <section className="demo-switch">
         <Switch label={t.demoVideo} checked={session.demo} onToggle={props.toggleDemo} describedBy={session.demo ? undefined : 'demo-help'} />
         {!session.demo && <p className="panel-note" id="demo-help">{t.demoHelp}</p>}
       </section>
       <Telemetry key={session.phase === 'home' ? 'demo' : 'practice'} {...props} />
-      <PracticeLog t={t} home={session.phase === 'home'} log={props.journal} logFailed={props.logFailed} clearLog={props.clearLog} />
+      <PracticeLog t={t} home={session.phase === 'home'} hasReport={props.hasReport} log={props.journal} logFailed={props.logFailed} clearLog={props.clearLog} />
       <SessionReport t={t} last={session.last} />
       <section>
         <Switch label={t.coaching} checked={session.coaching} onToggle={props.toggleCoaching} describedBy="demo-note" />

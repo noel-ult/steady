@@ -1,6 +1,7 @@
 import type { MovementAxis } from '../vision/movement'
 import type { TurnReading } from '../vision/turnDetector'
 import { BLOCK_MS, FOCUS_MS } from './clock'
+import { shiftHoldMs, type ShiftGuide } from './shiftGuide'
 
 // Leave each spoken phrase time to finish in both languages. These are
 // narration intervals, never a metronome or a prescribed movement rate.
@@ -23,10 +24,10 @@ export interface TurnGuide {
 // Check again as soon as a phrase has had room to finish. Rounding each
 // phrase up to the next clock second can lose the chance to acknowledge
 // both directions before the rest cutoff. No extra frames or polling.
-export function nextSessionTick(elapsed: number, turn?: TurnGuide) {
+export function nextSessionTick(elapsed: number, turn?: TurnGuide, shift?: ShiftGuide) {
   const nextSecond = (Math.floor(elapsed / 1000) + 1) * 1000
-  if (!turn) return nextSecond
-  const reviewAt = turn.since + narrationMs[turn.cue]
+  const reviewAt = shift && shift.cue !== 'restHead' ? shift.since + shiftHoldMs[shift.cue]
+    : turn ? turn.since + narrationMs[turn.cue] : nextSecond
   return reviewAt > elapsed ? Math.min(reviewAt, nextSecond) : nextSecond
 }
 

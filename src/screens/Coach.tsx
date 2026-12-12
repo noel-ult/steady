@@ -1,5 +1,5 @@
 import {
-  Armchair, ArrowLeft, ArrowLeftRight, ArrowUpDown, Bed, ChevronRight, CircleEllipsis,
+  Armchair, ArrowLeft, ArrowLeftRight, ArrowUpDown, Bed, Check, ChevronRight, CircleEllipsis,
   CirclePlay, House, Pause, Play, RotateCcw, ScanFace, Video, VideoOff,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -8,11 +8,13 @@ import { CoachHead } from '../components/CoachHead'
 import { LivePortrait } from '../components/LivePortrait'
 import { Repeat } from '../components/Repeat'
 import { Switch } from '../components/Switch'
+import { ShiftTargets, useExampleStep } from '../components/ShiftTargets'
 import { UnwellButton } from '../components/UnwellButton'
 import { VisualAnchor } from '../components/VisualAnchor'
 import type { MotionHistory } from '../family/summary'
 import type { Intent, Session } from '../session/machine'
 import { examplePose, mirrorPose } from '../session/lesson'
+import { shiftExamplePose } from '../session/shiftLesson'
 import { patterns } from '../types'
 
 interface CoachProps {
@@ -56,7 +58,9 @@ export function CameraHint({ t, welcome = false, children }: { t: Copy, welcome?
 }
 
 export function Coach({ t, session, send, repeat, history, reducedMotion }: CoachProps) {
-  const { phase, paused, camera, tracking, issue, lesson, lessonStart } = session
+  const { phase, paused, camera, tracking, issue, lesson, lessonStart, twoTargets } = session
+  const example = twoTargets && phase === 'example' && !paused && lesson === 'watchTurn'
+  const step = useExampleStep(example && !reducedMotion ? lessonStart : undefined)
   const home = () => send({ type: 'home' })
   const back = phase === 'welcome' || phase === 'planFirst' ? home : () => send({ type: 'coachBack' })
   const help = <UnwellButton label={t.unwell} onClick={() => send({ type: 'unwell' })} />
@@ -81,6 +85,15 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
       <div className="model-box"><CoachHead /></div>
       <figcaption>{t.guideModel}</figcaption>
     </figure>
+    if (twoTargets) return <figure className="coach-portrait picture-lesson">
+      <ShiftTargets t={t} cue={example && !reducedMotion ? step : undefined}>
+        <div className="model-box">
+          <CoachHead pose={example && !reducedMotion ? () => shiftExamplePose(performance.now() - (lessonStart ?? 0)) : undefined}
+            illustration={shiftExamplePose(lesson === 'watchEnd' ? 12000 : 5200)} />
+        </div>
+      </ShiftTargets>
+      <figcaption>{reducedMotion ? t.stillModel : t.eyesFirst + ' · ' + t.headFollows}</figcaption>
+    </figure>
     return <figure className="coach-portrait target-lesson">
       <div className="model-box">{child ?? <CoachHead illustration={{ yaw: 17, pitch: 0 }} fixedGaze />}</div>
       <div className="example-target"><VisualAnchor /></div>
@@ -97,11 +110,20 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
       : live ? t.cameraOnly : t.mirrorHint
     return <div className="activity coach coach-welcome beside">
       {heading(t.seatTitle, 'seat-copy')}
-      {camera && !reducedMotion ? <LivePortrait history={history} t={t} session={session} /> : guide()}
+      <div className="coach-select">
+        <div className="exercise-choice" role="group" aria-label={t.targetChoice}>
+          {(['oneTarget', 'twoTargets'] as const).map(type => {
+            const selected = (type === 'twoTargets') === !!twoTargets
+            return <button type="button" key={type} aria-pressed={selected}
+              onClick={() => send({ type })}>{selected && <Check aria-hidden="true" />} {t[type]}</button>
+          })}
+        </div>
+        {camera && !reducedMotion ? <LivePortrait history={history} t={t} session={session} /> : guide()}
+      </div>
       <div className="coach-body">
         <div id="seat-copy">
-          <p className="vor-name">{t.vorName}</p>
-          <p className="instruction">{camera ? t.mirrorIntro : t.sitWell}</p>
+          <p className="vor-name">{twoTargets ? t.shiftTitle : t.vorName}</p>
+          <p className="instruction">{camera ? t.mirrorIntro : twoTargets ? t.shiftAbout : t.sitWell}</p>
         </div>
         <div className="welcome-stack">
           {!reducedMotion && <div className="camera-choice">
@@ -160,18 +182,22 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
       : undefined
     const Direction = lesson === 'watchTurn' ? ArrowLeftRight : ArrowUpDown
     const Control = end ? RotateCcw : paused ? Play : Pause
+    const description = twoTargets ? reducedMotion ? t.shiftAbout : t[step] : lesson === 'watchNod' ? t.modelNod : t.modelTurn
+    const descriptions = twoTargets
+      ? [t.shiftAbout, t.exampleSunEyes, t.exampleSunHead, t.exampleLeafEyes, t.exampleLeafHead]
+      : [t.modelTurn, t.modelNod]
     return <div className="activity coach coach-example beside">
       {heading(t.stayStill, 'model-note')}
       {guide(<CoachHead pose={pose} illustration={illustration} fixedGaze />)}
       <div className="coach-body">
         <p id="model-note" className="instruction">{t.modelNote}</p>
         <div className="example-description">
-          {[t.modelTurn, t.modelNod, t.modelEnd, t.paused].map(text =>
+          {[...descriptions, t.modelEnd, t.paused].map(text =>
             <span key={text} aria-hidden="true">{text}</span>
           )}
           <p role="status">
-            {!paused && !end && <Direction aria-hidden="true" />}
-            <span>{paused ? t.paused : end ? t.modelEnd : lesson === 'watchNod' ? t.modelNod : t.modelTurn}</span>
+            {!twoTargets && !paused && !end && <Direction aria-hidden="true" />}
+            <span>{paused ? t.paused : end ? t.modelEnd : description}</span>
           </p>
         </div>
         <button type="button" className="control-example"
@@ -189,8 +215,8 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
   if (phase === 'target') {
     return <div className="activity coach coach-target">
       {heading(t.beforePractice, 'target-check')}
-      <div className="target-test"><VisualAnchor /></div>
-      <p className="instruction" id="target-check">{t.lookStill}</p>
+      <div className="target-test">{twoTargets ? <ShiftTargets t={t} /> : <VisualAnchor />}</div>
+      <p className="instruction" id="target-check">{twoTargets ? t.shiftCheck : t.lookStill}</p>
       <div className="action-stack">
         <button className="action primary target-clear" onClick={() => send({ type: 'clear' })}>{t.clearComfortable}</button>
         <button className="action secondary" onClick={() => send({ type: 'restNow' })}>{t.restNow}</button>

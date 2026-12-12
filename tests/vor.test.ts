@@ -5,7 +5,7 @@ import { initialSession, isRunning, reduceSession, type Intent } from '../src/se
 
 function practice() {
   let s = initialSession()
-  return (action: Exclude<Intent['type'], 'tracking' | 'movement'> | Intent, now = 0) => {
+  return (action: Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage'> | Intent, now = 0) => {
     const intent = typeof action === 'string' ? { type: action } : action
     s = reduceSession(s, { ...intent, now })
     return s

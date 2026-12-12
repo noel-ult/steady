@@ -1,6 +1,7 @@
 import { speakLocal } from './spokenText'
 import { intentions, patterns, type Intention, type Lesson, type Pattern } from '../types'
 import type { TurnCue } from '../session/turnGuide'
+import type { ShiftCue } from '../session/shiftGuide'
 
 export type Locale = 'en-IN' | 'ml-IN'
 export type Cue =
@@ -10,18 +11,32 @@ export type Cue =
   | 'guide' | 'horizontal' | 'vertical' | 'clarity' | 'vorCheck' | 'seated' | 'rising' | 'afterRise'
   | Pattern | Lesson | 'vorIntro' | 'vorStop' | 'standPurpose' | 'pattern' | 'planFirst' | 'targetCheck' | 'quietRest'
   | 'coachTurn' | 'coachNod' | 'otherTurn' | 'otherNod' | TurnCue | 'restHead'
+  | 'shiftIntro' | 'shiftExample' | 'shiftCheck' | 'shiftGuide' | ShiftCue
+  | 'shiftReview' | 'shiftCameraReview' | 'shiftStop'
 
 export const REPEAT_GUARD_MS = 1500
+// The longest eye cue is 3.44s. The head cue can follow after 4s.
+export const MAX_SHIFT_DELAY_MS = 550
+const shifts: readonly ShiftCue[] = ['sunEyes', 'sunHead', 'leafEyes', 'leafHead']
+export function isShiftCue(cue: Cue): cue is ShiftCue {
+  return shifts.some(name => name === cue)
+}
+
 // Make the first request independent of an answer, even before the PWA is
 // ready to respond locally. An incomplete group isn't kept between retries.
 const groups: readonly (readonly Cue[])[] = [
   intentions, patterns, ['horizontal', 'vertical'], ['coachTurn', 'coachNod'],
-  ['complete', 'vorStop'], ['clarity', 'vorCheck'],
-  ['findCentre', 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
+  ['vorIntro', 'shiftIntro'], ['watchTurn', 'watchNod', 'shiftExample'], ['targetCheck', 'shiftCheck'], ['guide', 'shiftGuide'],
+  ['complete', 'vorStop', 'shiftStop'], ['clarity', 'vorCheck', 'shiftReview', 'shiftCameraReview'],
+  ['findCentre', ...shifts, 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
     'restHead', 'otherTurn', 'otherNod', 'comfortablePace'],
 ]
 
-export function createAudio(onSpeaking: (active: boolean) => void, onError: () => void) {
+export function createAudio(
+  onSpeaking: (active: boolean) => void,
+  onError: () => void,
+  canStartShift: (cue: ShiftCue) => boolean = () => true,
+) {
   const decoded = new Map<string, AudioBuffer>()
   let context: AudioContext | undefined
   let active: AbortController | undefined
@@ -125,12 +140,20 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
       const fallback = () => {
         if (signal.aborted) return
         if (globalThis.document?.hidden) return stop()
+        if (isShiftCue(cue)) {
+          if (!canStartShift(cue)) return stop()
+          // Waiting for voiceschanged can outlast the gap before the next
+          // instruction. Only use an already available voice for these steps.
+          try {
+            if (!globalThis.speechSynthesis?.getVoices().length) return fail(signal)
+          } catch { return fail(signal) }
+        }
         const speech = startStage()
         timeout = setTimeout(() => fail(speech), 30_000)
         speakLocal(locale, cue, speech, next, () => fail(speech))
       }
-      // A suspended context or a stalled download must not strand the microphone.
-      timeout = setTimeout(fallback, 10_000)
+      // Release the microphone if the clip stalls beyond the usable window.
+      timeout = isShiftCue(cue) ? setTimeout(stop, MAX_SHIFT_DELAY_MS + 1) : setTimeout(fallback, 10_000)
       void playFile(cue, signal).catch(fallback)
     }
 
@@ -140,6 +163,7 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
       const buffer = await load(output, locale, cue, signal)
       if (signal.aborted) return
       if (globalThis.document?.hidden) return stop()
+      if (isShiftCue(cue) && !canStartShift(cue)) return stop()
       const node = output.createBufferSource()
       node.buffer = buffer
       node.connect(output.destination)

@@ -57,6 +57,41 @@ async function poseCamera(page: Page) {
   }
 }
 
+test('MediaPipe sees two settled shifts and the report uses the measured angles', async ({ page }) => {
+  test.setTimeout(55_000)
+  await page.setViewportSize({ width: 768, height: 1024 })
+  const camera = await poseCamera(page)
+  await page.goto('/')
+  for (const selector of ['.mode-card.practice', '.exercise-choice button:last-child', '.taught-exercise',
+    '.target-clear', '.prepare .switch-row']) await page.locator(selector).press('Enter')
+  await expect(page.locator('.prepare .mirror-portrait')).toBeVisible({ timeout: 15_000 })
+  await page.locator('.prepare .primary').press('Enter')
+  const practice = page.locator('.practice-view')
+  await expect(practice.locator('.face-mesh')).toBeInViewport()
+  const pictureBounds = () => practice.locator('.picture,.practice-mesh').evaluateAll(items =>
+    items.map(el => {
+      const { left, right } = el.getBoundingClientRect()
+      return [left, right]
+    }))
+  const initial = await pictureBounds()
+  const [sun, leaf, mesh] = initial
+  expect(sun[1]).toBeLessThan(mesh[0])
+  expect(leaf[0]).toBeGreaterThan(mesh[1])
+  for (const [index, cue, tile] of [[1, 'sunHead', 3], [2, 'leafHead', 15]] as const) {
+    await expect(practice).toHaveAttribute('data-shift-cue', cue, { timeout: 18_000 })
+    await camera.show(tile)
+    await expect(practice).toHaveAttribute('data-shift-stage', 'seen', { timeout: 8000 })
+    await expect(practice.locator('.motion-count strong')).toHaveText(String(index))
+    expect(await pictureBounds()).toEqual(initial)
+  }
+  await practice.locator('.blur-rest').press('Enter')
+  await expect.poll(camera.states).toEqual(['ended'])
+  await page.locator('.open-report').press('Enter')
+  await expect(page.locator('.finding')).toHaveText('The widest movement was side to side.')
+  await expect(page.locator('.axis-reading.roll dd').first()).toHaveText(/[0-9]+\.[0-9] °/)
+  await expect(page.locator('.report-rounds')).toContainText('Head shifts seen2')
+})
+
 for (const axis of ['horizontal', 'vertical'] as const) {
   test('MediaPipe observes opposite ' + axis + ' movements around a fixed target', async ({ page }) => {
     const horizontal = axis === 'horizontal'

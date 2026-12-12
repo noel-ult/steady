@@ -1,9 +1,10 @@
 import { useState, useSyncExternalStore } from 'react'
 import type { MotionHistory } from '../family/summary'
-import { ArrowLeft, ArrowLeftRight, ArrowUpDown, Check, CircleCheck, EyeOff, Leaf, Pause, Play, ScanFace } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ArrowUpDown, Check, CircleCheck, Eye, EyeOff, FileChartColumn, Leaf, Pause, Play, ScanFace } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import { VisualAnchor } from '../components/VisualAnchor'
 import { PracticeMesh } from '../components/PracticeMesh'
+import { ShiftTargets } from '../components/ShiftTargets'
 import { UnwellButton } from '../components/UnwellButton'
 import { SessionControls } from '../components/SessionControls'
 import { Switch } from '../components/Switch'
@@ -23,22 +24,28 @@ function PeripheralLeaves({ history }: { history: MotionHistory }) {
   )
 }
 
-export function Practice({ t, session, send, repeat, history, reducedMotion, familyOpen }: {
+export function Practice({ t, session, send, repeat, history, reducedMotion, familyOpen, openReport }: {
   history: MotionHistory, reducedMotion: boolean, familyOpen?: boolean
   t: Copy, session: Session, send: (event: Intent) => void, repeat?: () => void
+  openReport?: () => void
 }) {
   // Keep the user's choice across pauses, tracking gaps and round check-ins.
   const [hidden, setHidden] = useState(false)
   const { phase, elapsedMs, tracking, paused, issue } = session
   const vertical = session.axis === 'vertical'
-  const { turn } = session
+  const { turn, twoTargets, shift } = session
+  const blurText = twoTargets ? t.pictureBlur : t.blurRest
+  const countLabel = twoTargets ? t.shiftsSeen : t.turnsSeen
+  const title = twoTargets ? t.shiftReady : t.ready
   const first = vertical ? t.downFirst : t.sideFirst
   const other = vertical ? t.upNext : t.sideNext
-  const directions = [first, other, t.gentlePace, t.returnPrompt, t.turnAgain, t.continueTurns,
+  const directions = twoTargets ? [t.sunEyes, t.sunHead, t.leafEyes, t.leafHead, t.shiftObserved, t.restStill]
+    : [first, other, t.gentlePace, t.returnPrompt, t.turnAgain, t.continueTurns,
     t.frontPrompt, t.backAtCentre, t.restStill]
   const cue = session.secondCue ?? turn?.cue
-  const holding = tracking === 'lost' || turn?.cue === 'restHead'
+  const holding = (tracking === 'lost' && !shift) || turn?.cue === 'restHead' || shift?.cue === 'restHead'
   const movementLabel = holding ? t.restStill
+    : shift ? shift.stage === 'seen' ? t.shiftObserved : t[shift.cue]
     : cue === 'comfortablePace' ? t.gentlePace
     : turn?.stage === 'away' ? t.returnPrompt
     : turn?.responded ? t.backAtCentre
@@ -47,20 +54,21 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
     : turn?.stage === 'alternate' ? t.backAtCentre
     : cue === 'findCentre' ? t.frontPrompt
     : session.secondCue ? other : first
-  const Direction = turn?.stage === 'away' || turn?.responded || cue === 'findCentre'
+  const Direction = shift ? shift.cue.endsWith('Eyes') ? Eye : shift.stage === 'seen' ? Check : ScanFace
+    : turn?.stage === 'away' || turn?.responded || cue === 'findCentre'
     ? ScanFace : vertical ? ArrowUpDown : ArrowLeftRight
   const round = Math.min(PRACTICE_MS / BLOCK_MS, Math.floor(elapsedMs / BLOCK_MS) + 1)
   const measured = session.trackedMs > 0 || tracking === 'live'
   const count = (n: number) => (
-    <span className="motion-count">{t.turnsSeen} <strong>{n}</strong></span>
+    <span className="motion-count">{countLabel} <strong>{n}</strong></span>
   )
   function report(n: number) {
     return <div className="movement-report">
       {n > 0 && <div className="motion-totals">
         {count(n)}
-        <span className="pair-count">{t.pairLabel} <strong>{session.pairs}</strong></span>
+        {!twoTargets && <span className="pair-count">{t.pairLabel} <strong>{session.pairs}</strong></span>}
       </div>}
-      <p className="detail">{n > 0 ? t.pairNote : t.unconfirmed}</p>
+      <p className="detail">{twoTargets ? n > 0 ? t.shiftNote : t.shiftMissing : n > 0 ? t.pairNote : t.unconfirmed}</p>
     </div>
   }
   const help = <UnwellButton label={t.unwell} onClick={() => send({ type: 'unwell' })} />
@@ -78,7 +86,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
           <button className="tool square" aria-label={t.back} onClick={() => send({ type: 'coachBack' })}>
             <ArrowLeft aria-hidden="true" />
           </button>
-          <h1 tabIndex={-1}>{t.ready}</h1>
+          <h1 tabIndex={-1}>{title}</h1>
           {repeat && <Repeat label={t.repeat} onClick={repeat} />}
         </div>
         <div className="setup-instruction">
@@ -86,6 +94,8 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
             live={tracking === 'live' && !reducedMotion} />
           <p className="detail">{t.prepare}</p>
         </div>
+        {twoTargets ? <div className="move-select"><p className="instruction">{t.shiftGuide}</p>
+          <p className="detail">{t.shiftNote}</p></div> :
         <div className="move-select" role="group" aria-labelledby="movement-question">
           <p id="movement-question" className="instruction">{t.personal}</p>
           <div className="movement-choices">
@@ -100,7 +110,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
               </button>
             })}
           </div>
-        </div>
+        </div>}
         <div className="camera-choice">
           <Switch label={t.guidance} checked={session.camera} onToggle={() => send({ type: 'camera' })} describedBy="camera-help" />
           <CameraHint t={t}>{hint}</CameraHint>
@@ -124,7 +134,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
           <span>{t.round} {elapsedMs / BLOCK_MS} / {PRACTICE_MS / BLOCK_MS}</span>
           {repeat && <Repeat label={t.repeat} onClick={repeat} />}
         </div>
-        <h1 tabIndex={-1}>{t.clarityTitle}</h1>
+        <h1 tabIndex={-1}>{twoTargets ? t.bothClear : t.clarityTitle}</h1>
         <div id="round-hint"><p className="instruction">{t.asBefore}</p><p className="detail">{hint}</p></div>
         {measured && report(session.cycles)}
         <div className="action-stack">
@@ -144,13 +154,16 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
         {session.demo && <p className="demo-label">{t.demoVideo}</p>}
         <FinishIcon className="finish-check" aria-hidden="true" />
         <h1 tabIndex={-1}>{stopped ? t.restTitle : t.complete}</h1>
-        <p className="instruction">{stopped ? t.restHint : t.takeTime}</p>
+        <p className="instruction">{stopped ? twoTargets ? t.shiftRest : t.restHint : t.takeTime}</p>
         {!session.demo && <div className="practice-summary">
           <dl>
             <div><dt>{t.sessionTime}</dt><dd>{clockText(Math.floor(elapsedMs / 1000))}</dd></div>
             <div><dt>{t.clearRounds}</dt><dd className="clear-count">{session.clearRounds}</dd></div>
           </dl>
           {session.last?.cycles !== undefined && report(session.last.cycles)}
+          {openReport && <button className="action secondary open-report" type="button" onClick={openReport}>
+            <FileChartColumn aria-hidden="true" />{t.viewReport}
+          </button>}
         </div>}
         <div className="action-stack">
           <button className="action primary" onClick={() => send({ type: 'home' })}>{t.done}</button>
@@ -165,7 +178,8 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
     : tracking === 'timed' && issue ? holding ? t.lost : t.timed : ''
   const LeafIcon = session.leaves ? EyeOff : Leaf
   return (
-    <div className={'activity practice-view' + (session.demo ? '' : ' guided')}
+    <div className={'activity practice-view' + (session.demo ? '' : ' guided') + (twoTargets ? ' dual' : '')}
+      data-shift-cue={shift?.cue} data-shift-stage={tracking === 'live' ? shift?.stage : undefined}
       data-turn-stage={tracking === 'live' ? turn?.stage : undefined}>
       <div className="practice-caption">
         {session.demo ? <span className="demo-label">{t.demoVideo}</span> :
@@ -174,7 +188,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
       </div>
       <h1 tabIndex={-1} aria-live="polite">
         {slower ? <span role="status" className="text-berry">{t.slower}</span>
-          : paused ? t.paused : phase !== 'focus' ? t.rest : session.demo ? t.focus : t.ready}
+          : paused ? t.paused : phase !== 'focus' ? t.rest : session.demo ? t.focus : title}
       </h1>
       {!session.demo && <div className="motion-axis">
         {directions.map(text => <span aria-hidden="true" key={text}>{text}</span>)}
@@ -185,7 +199,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
       </div>}
       <div className={'anchor-slot' + (session.previewSlot ? ' with-preview' : '')}>
         {session.demo && canShowMotion && session.leaves && <PeripheralLeaves history={history} />}
-        {!paused && phase === 'focus' && <VisualAnchor />}
+        {!paused && phase === 'focus' && (twoTargets ? <ShiftTargets t={t} cue={shift?.cue} /> : <VisualAnchor />)}
         {session.previewSlot && canShowMotion && !familyOpen &&
           <PracticeMesh t={t} history={history} demo={session.demo} hidden={hidden} toggle={() => setHidden(value => !value)} />}
       </div>
@@ -193,11 +207,11 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
         <div className="cue-reserve" aria-hidden="true">
           {!session.demo && <>
             {session.previewSlot && <div className="reading-size">
-              <span className="count-size" data-size={t.turnsSeen + ' 999'} />
+              <span className="count-size" data-size={countLabel + ' 999'} />
               <span className="feedback-size" data-size={t.faceLost} />
               <span className="feedback-size" data-size={t.timed} />
             </div>}
-            <span className="action blur-action"><EyeOff />{t.blurRest}</span>
+            <span className="action blur-action"><EyeOff />{blurText}</span>
           </>}
           {session.demo && (!reducedMotion || session.previewSlot) &&
             <span className="action leaf-size" data-size={t.showLeaves}><LeafIcon /></span>}
@@ -208,7 +222,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion, fam
           {!slower && !canShowMotion && <span role="status">{feedback}</span>}
           {!session.demo && !paused && phase === 'focus' &&
             <button type="button" className="action blur-action blur-rest" onClick={() => send({ type: 'blur' })}>
-              <EyeOff aria-hidden="true" />{t.blurRest}
+              <EyeOff aria-hidden="true" />{blurText}
             </button>}
           {session.demo && canShowMotion && <button type="button" className="action leaf-control"
             onClick={() => send({ type: 'leaves' })}>

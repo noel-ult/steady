@@ -48,6 +48,50 @@ for (const locale of ['en-IN', 'ml-IN']) {
   })
 }
 
+test('offline two-target narration follows the example, then the eyes and head, with one rest', async ({ page, context }) => {
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(5000)
+  const plays = await observeAudio(page, 'ml-IN')
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await context.setOffline(true)
+  expect((await page.reload())?.fromServiceWorker()).toBe(true)
+  // Malayalam has distinct lengths for all four directions. Compare playback
+  // with real offline clips, since downloads include the unselected options.
+  const lengths = await page.evaluate(async () => {
+    const ctx = new AudioContext()
+    const frames: Record<string, number> = {}
+    for (const cue of ['vorIntro', 'shiftIntro', 'shiftExample', 'watchEnd', 'shiftCheck', 'shiftGuide',
+      'sunEyes', 'sunHead', 'leafEyes', 'leafHead', 'restHead', 'shiftReview', 'shiftStop']) {
+      const response = await fetch('/audio/ml-IN/' + cue + '.mp3')
+      frames[cue] = (await ctx.decodeAudioData(await response.arrayBuffer())).length
+    }
+    await ctx.close()
+    return frames
+  })
+  const expected: number[] = []
+  async function step(trigger: string | number, cue: string) {
+    if (typeof trigger === 'number') await page.clock.fastForward(trigger)
+    else await page.locator(trigger).press('Enter')
+    expected.push(lengths[cue])
+    await expect.poll(plays).toEqual(expected)
+  }
+  await step('.mode-card.practice', 'vorIntro')
+  await step('.exercise-choice button:last-child', 'shiftIntro')
+  await step('.live-start', 'shiftExample')
+  await step(12_100, 'watchEnd')
+  await step('.taught-exercise', 'shiftCheck')
+  await step('.target-clear', 'shiftGuide')
+  await step('.prepare .action.primary', 'sunEyes')
+  await step(4000, 'sunHead')
+  await step(5000, 'leafEyes')
+  await step(4000, 'leafHead')
+  await step(5000, 'restHead')
+  await page.clock.fastForward(2000)
+  await step(10_000, 'shiftReview')
+  await step('.clarity-view .action.secondary', 'shiftStop')
+})
+
 test('returning during a rise restores only the follow-up cue and describes what to do if dizzy', async ({ page }) => {
   await page.clock.install()
   const plays = await observeAudio(page, 'en-IN')
@@ -139,18 +183,23 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
       'coachTurn', 'coachNod', 'otherTurn', 'otherNod', 'comfortablePace', 'restHead',
       'vorIntro', 'vorStop', 'vorCheck', 'standPurpose',
       'findCentre', 'smallTurn', 'smallNod', 'returnCentre', 'otherWay', 'bothWays',
-      'pattern', 'gettingUp', 'rolling', 'unsure', 'quietRest']
+      'pattern', 'gettingUp', 'rolling', 'unsure', 'quietRest',
+      'shiftIntro', 'shiftExample', 'shiftCheck', 'shiftGuide', 'sunEyes', 'sunHead', 'leafEyes', 'leafHead',
+      'shiftReview', 'shiftCameraReview', 'shiftStop']
     const decoded: number[] = []
     for (const language of ['en-IN', 'ml-IN']) {
       for (const cue of cues) {
         const response = await fetch('/audio/' + language + '/' + cue + '.mp3')
         const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+        if (/^(sun|leaf)(Eyes|Head)$/.test(cue) && buffer.duration > 3.45) {
+          throw new Error(language + '/' + cue + ' could overlap the next instruction')
+        }
         decoded.push(buffer.duration)
       }
     }
     await ctx.close()
     return decoded
   })
-  expect(durations).toHaveLength(104)
+  expect(durations).toHaveLength(126)
   expect(Math.min(...durations)).toBeGreaterThan(0.1)
 })
