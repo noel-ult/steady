@@ -1,7 +1,7 @@
 import { MAX_FRAME_GAP_MS, type MotionSample } from './angles'
 import type { FaceReply, FrameRequest } from './face.worker'
 
-export type CameraIssue = 'denied' | 'unavailable' | 'model' | 'tracking'
+export type CameraIssue = 'denied' | 'noCamera' | 'unavailable' | 'model' | 'tracking'
 export type CameraStatus = 'loading' | 'live' | 'lost' | 'timed'
 
 interface CameraCallbacks {
@@ -150,7 +150,8 @@ export function startCamera({ onStatus, onSample }: CameraCallbacks): () => void
         video: {
           facingMode: { ideal: 'user' },
           width: { ideal: 640 }, height: { ideal: 480 },
-          frameRate: { ideal: 15, max: 30 },
+          // The capture loop already limits inference. Accept fixed-rate cameras too.
+          frameRate: { ideal: 15 },
         },
       })
       if (stopped) return release(granted)
@@ -163,8 +164,10 @@ export function startCamera({ onStatus, onSample }: CameraCallbacks): () => void
       timeout('unavailable', STARTUP_MS)
       await video.play()
     } catch (error) {
-      const denied = error instanceof Error && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
-      return timed(denied ? 'denied' : 'unavailable')
+      const name = error instanceof Error ? error.name : ''
+      if (name === 'NotAllowedError' || name === 'SecurityError') return timed('denied')
+      if (name === 'NotFoundError') return timed('noCamera')
+      return timed('unavailable')
     }
     if (stopped) return
     try {

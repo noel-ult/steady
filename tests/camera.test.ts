@@ -130,6 +130,7 @@ describe('camera lifecycle', () => {
       audio: false,
       video: expect.objectContaining({
         facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 },
+        frameRate: { ideal: 15 },
       }),
     })
     expect(c.Worker).toHaveBeenCalledWith(expect.any(URL), { type: 'module' })
@@ -158,7 +159,10 @@ describe('camera lifecycle', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it.each([['NotAllowedError', 'denied'], ['NotFoundError', 'unavailable']])(
+  it.each([
+    ['NotAllowedError', 'denied'], ['SecurityError', 'denied'],
+    ['NotFoundError', 'noCamera'], ['NotReadableError', 'unavailable'],
+  ])(
     'falls back on %s without starting a model', async (name, reason) => {
       const c = camera()
       c.getUserMedia.mockRejectedValueOnce(new DOMException('Camera', name))

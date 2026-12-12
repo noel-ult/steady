@@ -40,6 +40,24 @@ test('declining camera access still allows timed practice', async ({ page }) => 
   await expect(page.getByRole('timer')).toBeVisible()
 })
 
+test('a missing camera explains the switch and retries only on request', async ({ page }) => {
+  await page.addInitScript(() => {
+    let attempts = 0
+    navigator.mediaDevices.getUserMedia = async () => {
+      throw new DOMException('Camera', ++attempts === 1 ? 'NotFoundError' : 'NotAllowedError')
+    }
+  })
+  await page.goto('/')
+  await enableCamera(page)
+  const camera = page.getByRole('switch', { name: 'Camera guidance' })
+  await expect(camera).not.toBeChecked()
+  await expect(camera).toHaveAccessibleDescription('No camera found. Check your camera switch. Timed practice only.')
+  await camera.click()
+  await expect(camera).toHaveAccessibleDescription('Camera permission declined. Timed practice only.')
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await expect(page.getByRole('timer')).toBeVisible()
+})
+
 test('starting without the camera releases a subsequently granted track', async ({ page }) => {
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => new Promise(resolve => {
