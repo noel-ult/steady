@@ -1,10 +1,12 @@
 # Offline voice prompts
 
-Steady includes 18 **synthetic demo clips** per language. They were generated locally, paced with pauses and normalized to about −18 LUFS. Playback needs only the MP3s. No microphone, model download or speech service is needed to play them.
+Steady includes 25 **synthetic demo clips** per language. They were generated locally, paced with pauses and normalized to about −18 LUFS. Playback needs only the MP3s. No microphone, model download or speech service is needed to play them.
 
-The seated transition asks one question and repeats the selected intention. “Medicine” names the user's choice. The prompt gives no dosing instructions or reminders to take medication.
+During seated practice, the voice describes the movement the user selected and asks whether the letter stayed clear. The demonstration uses the shorter `focus.mp3` cue.
 
-The earlier `feet.mp3` and `send.mp3` recordings remain available in both languages for compatibility. The current guide uses the intention instead of a separate ankle exercise. Message and call buttons stop speech to keep the handoff quiet. Steady can play all current instructions without these two older recordings.
+The standing guide asks how the user feels while seated, repeats the selected intention and checks in again after the optional rise. “Medicine” names the user's choice. The prompt gives no dosing instructions or reminders to take medication.
+
+Both languages retain four older files for compatibility. `guide.mp3` replaces `prepare.mp3` and `rising.mp3` replaces `rise.mp3`. The seated pause uses the intention cue in place of `feet.mp3`. Message and call buttons stop speech, so the handoff stays quiet and `send.mp3` is unused.
 
 ## Recording replacements
 
@@ -16,11 +18,16 @@ With the speaker’s permission, record the lines below in a quiet room. Replace
 | File | Indian English | മലയാളം |
 | --- | --- | --- |
 | home.mp3 | How are you feeling? | ഇപ്പോൾ എങ്ങനെയുണ്ട്? |
+| guide.mp3 | Sit comfortably. Choose only the head movement your therapist has shown you. | സുഖമായി ഇരിക്കൂ. തെറാപ്പിസ്റ്റ് കാണിച്ചുതന്ന തലയുടെ ചലനം മാത്രം തിരഞ്ഞെടുക്കൂ. |
+| horizontal.mp3 | Keep the letter clear. Turn your head gently from side to side, as you were shown. | അക്ഷരം വ്യക്തമായി കാണാൻ ശ്രദ്ധിക്കൂ. പഠിപ്പിച്ചതുപോലെ തല പതുക്കെ ഇരുവശത്തേക്കും തിരിക്കൂ. |
+| vertical.mp3 | Keep the letter clear. Move your head gently up and down, as you were shown. | അക്ഷരം വ്യക്തമായി കാണാൻ ശ്രദ്ധിക്കൂ. പഠിപ്പിച്ചതുപോലെ തല പതുക്കെ മുകളിലേക്കും താഴേക്കും ചലിപ്പിക്കൂ. |
+| clarity.mp3 | Did the letter stay clear? Stop if you feel unwell. | അക്ഷരം വ്യക്തമായി കാണാനായോ? സുഖമില്ലെങ്കിൽ നിർത്തൂ. |
 | prepare.mp3 | Sit comfortably. Place your device securely at eye level. | സുഖമായി ഇരിക്കൂ. ഫോൺ കണ്ണിന്റെ ഉയരത്തിൽ ഉറപ്പിച്ച് വയ്ക്കൂ. |
 | focus.mp3 | Look at the letter. | അക്ഷരത്തിലേക്ക് നോക്കൂ. |
 | rest.mp3 | Relax and rest. | ശരീരം അയച്ച് വിശ്രമിക്കൂ. |
 | slower.mp3 | Slower. | കുറച്ചുകൂടി പതുക്കെ. |
 | choose.mp3 | What are you getting up for? | എന്തിനാണ് എഴുന്നേൽക്കുന്നത്? |
+| seated.mp3 | Stay seated. Do you feel dizzy, faint, or unsteady? | ഇരുന്നിടത്തു തന്നെ ഇരിക്കൂ. തല കറങ്ങുന്നുണ്ടോ? ബോധം പോകുന്നതുപോലെയോ ബാലൻസ് തെറ്റുന്നതുപോലെയോ തോന്നുന്നുണ്ടോ? |
 | water.mp3 | Stay seated. Take a breath. Hold your support. Next, water. | ഇരിക്കൂ. പതുക്കെ ശ്വാസമെടുക്കൂ. കൈത്താങ്ങിൽ പിടിക്കൂ. അടുത്തത് വെള്ളം. |
 | medicine.mp3 | Stay seated. Take a breath. Hold your support. Next, medicine. | ഇരിക്കൂ. പതുക്കെ ശ്വാസമെടുക്കൂ. കൈത്താങ്ങിൽ പിടിക്കൂ. അടുത്തത് മരുന്ന്. |
 | restroom.mp3 | Stay seated. Take a breath. Hold your support. Next, the restroom. | ഇരിക്കൂ. പതുക്കെ ശ്വാസമെടുക്കൂ. കൈത്താങ്ങിൽ പിടിക്കൂ. അടുത്തത് ശുചിമുറി. |
@@ -28,6 +35,8 @@ With the speaker’s permission, record the lines below in a quiet room. Replace
 | feet.mp3 | Stay seated. Gently move your feet up and down. | ഇരുന്നുകൊണ്ട് പാദങ്ങൾ പതുക്കെ മുകളിലേക്കും താഴേക്കും ചലിപ്പിക്കൂ. |
 | settle.mp3 | Rest your feet on the floor. Keep steady support nearby. | പാദങ്ങൾ തറയിൽ വയ്ക്കൂ. പിടിക്കാൻ ഉറപ്പുള്ളൊരു താങ്ങ് അടുത്തുണ്ടാകണം. |
 | steady.mp3 | Do you feel steady? | ഇപ്പോൾ ബാലൻസ് ഉണ്ടെന്ന് തോന്നുന്നുണ്ടോ? |
+| rising.mp3 | If you choose to stand, hold your support. Rise slowly. Pause before walking. | എഴുന്നേൽക്കാൻ തീരുമാനിച്ചാൽ താങ്ങിൽ പിടിക്കൂ. പതുക്കെ എഴുന്നേൽക്കൂ. നടക്കുന്നതിന് മുൻപ് അൽപം നിൽക്കൂ. |
+| afterRise.mp3 | If you stood up, how do you feel? If you feel dizzy, sit back down safely and ask for help. | എഴുന്നേറ്റെങ്കിൽ ഇപ്പോൾ എങ്ങനെയുണ്ട്? തല കറങ്ങുന്നെങ്കിൽ സുരക്ഷിതമായി വീണ്ടും ഇരിക്കൂ. സഹായം ചോദിക്കൂ. |
 | rise.mp3 | Hold your support. Rise slowly. Pause before walking. | താങ്ങിൽ പിടിക്കൂ. പതുക്കെ എഴുന്നേൽക്കൂ. നടക്കുന്നതിന് മുൻപ് അൽപം നിൽക്കൂ. |
 | complete.mp3 | All done. Take your time. | കഴിഞ്ഞു. ധൃതി വേണ്ട. |
 | unwell.mp3 | Sit or lie down safely. Don’t stand while dizzy. | സുരക്ഷിതമായി ഇരിക്കുകയോ കിടക്കുകയോ ചെയ്യൂ. തലകറങ്ങുമ്പോൾ എഴുന്നേൽക്കരുത്. |
@@ -45,4 +54,4 @@ Sulabh Katiyar’s 2026 Indic Tiny TTS female voices and their training datasets
 
 Both models use the [Matcha-TTS](https://github.com/shivammehta25/Matcha-TTS) architecture by Mehta et al. and [Vocos](https://huggingface.co/charactr/vocos-mel-24khz) by Hubert Siuzdak. The app includes only rendered speech.
 
-The question and four intention clips in each language use the female voices from these [Indian English](https://huggingface.co/sulabhkatiyar/indic-tiny-tts-english/tree/c2b1dd7607a2198483a7373a4d861e6663cc1c7c) and [Malayalam](https://huggingface.co/sulabhkatiyar/indic-tiny-tts-malayalam/tree/4a95a196354826c52729065d46da2fa3d4d1dd31) model revisions. They were rendered locally with ONNX Runtime at 90% speed, with short gaps between sentences. The walk clips reuse the first three sentences of the existing cues with newly synthesized endings. FFmpeg reduced low-frequency noise, normalized loudness and encoded the MP3s. Each file embeds model and training data credits.
+The question and four intention clips, the guided head movements and the new check-ins use the female voices from these [Indian English](https://huggingface.co/sulabhkatiyar/indic-tiny-tts-english/tree/c2b1dd7607a2198483a7373a4d861e6663cc1c7c) and [Malayalam](https://huggingface.co/sulabhkatiyar/indic-tiny-tts-malayalam/tree/4a95a196354826c52729065d46da2fa3d4d1dd31) model revisions. They were rendered locally with ONNX Runtime at 90% speed, with short gaps between sentences. The walk clips reuse the first three sentences of the existing cues with newly synthesized endings. FFmpeg reduced low-frequency noise, normalized loudness and encoded the MP3s. Each file embeds model and training data credits.

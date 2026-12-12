@@ -1,4 +1,5 @@
 import { MotionTracker, type MotionSample } from './angles'
+import { faceCenter } from './movement'
 
 export interface FrameRequest {
   bitmap: ImageBitmap
@@ -70,6 +71,7 @@ async function initialize() {
     try {
       const result = landmarker.detectForVideo(bitmap, timestampMs)
       const sample = tracker.measure(result.facialTransformationMatrixes[0], timestampMs)
+      if (sample) Object.assign(sample, faceCenter(result.faceLandmarks[0]))
       const data = { type: 'result', tracked: tracker.tracking, sample } as const
       const points = mesh && sample && meshPoints(result.faceLandmarks[0])
       if (points && bitmap.width > 0 && bitmap.height > 0) {

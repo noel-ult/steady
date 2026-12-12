@@ -161,6 +161,11 @@ it.each([
   ['I feel dizzy', 'unwell'], ['I’m dizzy', 'unwell'], ['തല ചുറ്റുന്നു', 'unwell'], ['തലകറക്കം', 'unwell'], ['വയ്യ', 'unwell'],
   ['STOP', 'stop'], ['നിർത്തൂ', 'stop'], ['നിര്‍ത്തൂ', 'stop'],
   ['Start', 'start'], ['തുടങ്ങൂ', 'start'], ['Pause', 'pause'], ['പോസ്', 'pause'], ['കാത്തിരിക്കൂ', 'pause'],
+  ['Side to side', 'horizontal'], ['ഇരുവശത്തേക്കും', 'horizontal'],
+  ['Up and down', 'vertical'], ['മുകളിലേക്കും താഴേക്കും', 'vertical'],
+  ['Clear and comfortable', 'clear'], ['വ്യക്തമായി കണ്ടു, സുഖമാണ്', 'clear'],
+  ['I feel faint', 'unwell'], ['I feel unsteady', 'unwell'], ['സഹായിക്കൂ', 'unwell'],
+  ['Done', 'reportedOkay'], ['കഴിഞ്ഞു', 'reportedOkay'],
   ['Resume', 'resume'], ['തുടരൂ', 'resume'],
 ])('matches the complete phrase %s', async (text, command) => {
   const { controls, started, onCommand } = setup(/[ഀ-ൿ]/u.test(text) ? 'ml-IN' : 'en-IN')

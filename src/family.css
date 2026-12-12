@@ -108,6 +108,14 @@
   .fixed-target.with-family .practice-view {
     max-width: calc(100% - 2 * var(--panel-width) - 2.6rem);
   }
+  /* Reserve the same lines for bilingual guidance before opening the drawer.
+     A change in line wrapping would displace the fixation target. */
+  .fixed-target .guided :is(h1,.practice-caption,.motion-axis,.cue-slot) {
+    max-width: calc(100cqi - 2 * var(--panel-width) - 2.6rem);
+  }
+  .fixed-target .guided h1:lang(ml) { font-size:clamp(1.25rem,1.78vw,2rem); }
+  .fixed-target .guided .motion-axis { font-size:clamp(1.1rem,1.42vw,1.6rem); }
+  .fixed-target .guided .motion-axis:lang(ml) { min-height: 3em; }
   .fixed-target.with-family .action-stack {
     width: min(56rem, calc(100cqi - var(--panel-width) - 4rem));
     justify-self: end;

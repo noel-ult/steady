@@ -4,6 +4,8 @@ export interface MotionSample {
   pitchDeg: number
   smoothedYawDeg: number
   smoothedPitchDeg: number
+  faceCenterX?: number
+  faceCenterY?: number
   swayDeg: number
   yawSpeedDps: number
   totalSpeedDps: number
@@ -21,7 +23,7 @@ export const POSE_ALPHA = 0.25
 const SWAY_WINDOW_MS = 600
 const DEG_PER_RAD = 180 / Math.PI
 
-function wrap(deg: number) {
+export function wrap(deg: number) {
   return deg - 360 * Math.floor((deg + 180) / 360)
 }
 

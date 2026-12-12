@@ -46,6 +46,7 @@ function SessionReport({ t, last }: { t: Copy, last?: SessionSummary }) {
           <dd>{clockText(last.activeSeconds)}</dd>
         </div>
         {last.mode === 'practice' && <>
+          {last.cycles !== undefined && <div><dt>{t.turnsSeen}</dt><dd>{last.cycles}</dd></div>}
           <div><dt>{t.slowerCount}</dt><dd>{last.slowerCueCount}</dd></div>
           <div><dt>{t.coverage}</dt><dd>{coveragePercent(last.activeSeconds, last.trackedSeconds)}%</dd></div>
         </>}
@@ -117,8 +118,9 @@ function Telemetry({ t, session, history, reducedMotion }: Props) {
   const slower = replay ? demonstration?.slower : slowerVisible(session)
   const feedback = early ? t.earlyRest : slower ? t.slower : t.none
   const phaseLabel = replay ? (early ? t.restLabel : t.focusLabel)
-    : paused ? t.paused : phase === 'rest' ? t.restLabel : phase === 'focus' ? t.focusLabel
-      : phase === 'done' ? t.completed : phase === 'prepare' ? t.ready : t.home
+    : paused ? t.paused : phase === 'rest' ? t.restLabel : phase === 'focus' ? t.focusLabel : phase === 'clarity' ? t.clarityTitle
+      : phase === 'done' ? (!demo && session.last?.outcome === 'stopped' ? t.stopped : t.completed)
+        : phase === 'prepare' ? t.ready : t.home
   const fps = current && values.length > 1
     ? Math.round((values.length - 1) * 1000 / (current.timestampMs - values[0].timestampMs)) : 0
   const degrees = (n?: number) => n === undefined ? '—' : n.toFixed(1) + '°'

@@ -12,15 +12,78 @@ function session() {
 }
 
 describe('seated practice', () => {
+  it('prevents a delayed camera callback from overstating later round coverage', () => {
+    const go = session()
+    go('practice')
+    go('horizontal')
+    go('camera')
+    go({ type: 'tracking', status: 'live' })
+    go('start')
+    go('tick', 29_000)
+    go({ type: 'tracking', status: 'lost' }, 90_000)
+    go({ type: 'tracking', status: 'timed' }, 90_100)
+    expect(go('tick', 90_200)).toMatchObject({ phase: 'clarity', elapsedMs: 30_000, trackedMs: 30_000 })
+    go('clear', 90_500)
+    go('tick', 120_500)
+    expect(go('restNow', 125_000).last).toMatchObject({ activeSeconds: 60, trackedSeconds: 30 })
+  })
+
+  it('limits a delayed timer to the first check-in and waits for a fresh response', () => {
+    const go = session()
+    go('practice')
+    expect(go('start').phase).toBe('prepare')
+    go('vertical')
+    go('start')
+    expect(go('horizontal', 1_000).axis).toBe('vertical')
+    const check = go('tick', 160_000)
+    expect(check).toMatchObject({ phase: 'clarity', elapsedMs: 30_000, originMs: null })
+    for (const event of ['resume', 'tick', 'camera', 'steady', 'well', 'start'] as const) {
+      expect(go(event, 220_000)).toBe(check)
+    }
+    expect(go('clear', 300_000)).toMatchObject({phase: 'focus', axis: 'vertical', elapsedMs: 30_000})
+    expect(go('tick', 330_000).phase).toBe('clarity')
+    expect(go('restNow', 400_000)).toMatchObject({
+      phase: 'done', camera: false, last: { outcome: 'stopped', activeSeconds: 60 },
+    })
+  })
+
+  it('counts measured returns only on live focus and keeps check-in time out of history', () => {
+    const go = session()
+    const measured = { type: 'movement', cycles: 3, moving: true } as const
+    go('practice')
+    go('horizontal')
+    go('camera')
+    go({type: 'tracking', status: 'live'})
+    expect(go(measured).cycles).toBe(0)
+    go('start')
+    expect(go(measured, 5_000)).toMatchObject({ cycles: 3, moving: true })
+    expect(go('tick', 20_000).moving).toBe(false)
+    expect(go({ ...measured, cycles: 6 }, 24_000).cycles).toBe(3)
+    const waiting = go('tick', 35_000)
+    expect(waiting).toMatchObject({ phase: 'clarity', cycles: 3, trackedMs: 30_000, tracking: 'off' })
+    expect(go({ type: 'tracking', status: 'live' }, 40_000)).toBe(waiting)
+    expect(go('clear', 60_000).tracking).toBe('loading')
+    go({type: 'tracking', status: 'live'}, 62_000)
+    expect(go('unwell', 65_000).last).toEqual({
+      mode: 'practice', outcome: 'unwell', activeSeconds: 35, trackedSeconds: 33, cycles: 3, slowerCueCount: 0,
+    })
+  })
+
   it('waits for Start and runs exactly four blocks of focus and rest', () => {
     const go = session()
     go('practice')
+    expect(go('start').phase).toBe('prepare')
+    go('horizontal')
     expect(go('tick', 100_000).phase).toBe('prepare')
     expect(go('start', 100_000).tracking).toBe('timed')
     for (const offset of [100_000,130_000,160_000,190_000]) {
       expect(go('tick', offset).phase).toBe('focus')
       expect(go('tick', offset + 19_999).phase).toBe('focus')
       expect(go('tick', offset + 20_000).phase).toBe('rest')
+      const waiting = go('tick', offset + 30_000)
+      expect(waiting).toMatchObject({ phase: 'clarity', originMs: null })
+      expect(go('start', offset + 30_000)).toBe(waiting)
+      go('clear', offset + 30_000)
     }
     expect(go('tick', 224_500)).toMatchObject({phase:'done', camera:false,
       last: { mode: 'practice', activeSeconds:120, slowerCueCount:0, trackedSeconds:0, outcome:'completed' }})
@@ -29,6 +92,7 @@ describe('seated practice', () => {
   it('supports an immediate timed start during a pending grant and ignores the late result', () => {
     const go = session()
     go('practice')
+    go('horizontal')
     go('camera')
     expect(go('start', 500)).toMatchObject({ camera:false, tracking:'timed', phase:'focus' })
     expect(go({ type:'tracking',status:'live' }, 1000).tracking).toBe('timed')
@@ -37,6 +101,7 @@ describe('seated practice', () => {
   it('a demonstration cue needs explicit opt-in, live tracking and a focus block', () => {
     const go = session()
     go('practice')
+    go('horizontal')
     go('camera')
     go({ type:'tracking', status:'live' })
     go('start', 1000)
@@ -46,10 +111,16 @@ describe('seated practice', () => {
     expect(slowerVisible(go('tick', 3700))).toBe(false)
     expect(go('earlyRest', 4200)).toMatchObject({phase:'rest', earlyRest:true})
     expect(go('slower', 5900).cueCount).toBe(1)
-    expect(go('tick',31000)).toMatchObject({phase:'focus', earlyRest:false})
+    expect(go('tick',31000)).toMatchObject({phase:'clarity', earlyRest:false})
+    go('clear',31_000)
+    go({ type:'tracking',status:'live' },31_000)
     go({ type:'tracking',status:'lost',issue:'tracking' },32000)
     expect(go('slower',33000).cueCount).toBe(1)
     go({ type:'tracking',status:'timed',issue:'tracking' },34000)
+    for (const now of [61_000,91_000,121_000]) {
+      go('tick',now)
+      go('clear',now)
+    }
     expect(go('tick',121000).last).toMatchObject({activeSeconds:120,trackedSeconds:31,slowerCueCount:1})
   })
 
@@ -57,6 +128,7 @@ describe('seated practice', () => {
     const go = session()
     go('coaching')
     go('practice')
+    go('horizontal')
     go('camera')
     go({ type:'tracking', status:'live' })
     go('start')
@@ -69,6 +141,7 @@ describe('seated practice', () => {
   it('excludes camera setup and paused time from both tracking and activity durations', () => {
     const go = session()
     go('practice')
+    go('horizontal')
     go('camera')
     go({ type: 'tracking', status: 'live' }, 1_000)
     go('start', 3_000)
@@ -82,6 +155,7 @@ describe('seated practice', () => {
   it('requires live focus and explicit opt-in for leaves and cancels that choice on tracking loss', () => {
     const go = session()
     go('practice')
+    go('horizontal')
     go('camera')
     go({ type: 'tracking', status: 'live' })
     expect(go('leaves').leaves).toBe(false)
@@ -93,6 +167,8 @@ describe('seated practice', () => {
     go('tick', 20_000)
     expect(go('leaves', 21_000).leaves).toBe(false)
     go('tick', 30_000)
+    go('clear', 30_000)
+    go({ type: 'tracking', status: 'live' }, 30_000)
     expect(go('leaves', 31_000).leaves).toBe(true)
     expect(go('still', 32_000).leaves).toBe(false)
     go('leaves', 33_000)
@@ -103,6 +179,7 @@ describe('seated practice', () => {
   it('keeps the real session summary when a demo replaces live practice and finishes', () => {
     const go = session()
     go('practice')
+    go('horizontal')
     go('camera')
     go({ type: 'tracking', status: 'live' })
     go('start', 1_000)
@@ -156,13 +233,50 @@ describe('seated practice', () => {
 })
 
 describe('transition and interruptions', () => {
-  it.each(intentions)('starts on selecting %s and waits for confirmation after 30 active seconds', intention => {
+  it('treats camera movement as descriptive only and never completes a guide after an interruption', () => {
+    const go = session()
+    go('walk')
+    go('camera')
+    go({type:'tracking', status:'live'})
+    const motion = { type: 'movement', cycles: 9, moving: true } as const
+    expect(go(motion)).toMatchObject({ phase:'seated', moving:true, cycles:0, originMs:null })
+    expect(go('tick', 60_000).phase).toBe('seated')
+    go('well', 60_000)
+    const waiting = go('tick', 91_000)
+    expect(waiting).toMatchObject({ phase:'check', camera:true })
+    expect(waiting.last).toBeUndefined()
+    expect(go(motion, 92_000).phase).toBe('check')
+    expect(go('well', 95_000).phase).toBe('check')
+    go('steady', 99_000)
+    expect(go('followUp', 113_000).phase).toBe('afterRise')
+    expect(go('cameraOff', 143_000)).toMatchObject({ phase:'afterRise', camera:false, moving:false })
+    expect(go('unwell', 150_000).last).toEqual({
+      mode:'standing', outcome:'unwell', activeSeconds:30, trackedSeconds:0, slowerCueCount:0,
+    })
+  })
+
+  it('turns off the optional standing camera on hide and discards pending approvals', () => {
+    const go = session()
+    go('water')
+    go('camera')
+    go('well', 0)
+    const hidden = go('hidden', 4_000)
+    expect(hidden).toMatchObject({ paused:true, camera:false, tracking:'off' })
+    expect(go({type:'tracking',status:'live'}, 5_000)).toBe(hidden)
+    expect(go('resume', 10_000)).toMatchObject({ camera:false, phase:'buffer' })
+    expect(go('tick', 36_000).phase).toBe('check')
+    expect(go('home', 40_000).last?.outcome).toBe('stopped')
+  })
+  it.each(intentions)('checks symptoms before %s and waits for confirmation after 30 active seconds', intention => {
     const go = session()
     const choose = go('standing')
     expect(choose).toMatchObject({ phase: 'choose', originMs: null })
     expect(go('steady', 500)).toBe(choose)
     expect(go('tick', 60_000)).toBe(choose)
-    expect(go(intention, 60_000)).toMatchObject({ phase: 'buffer', intention })
+    const seated = go(intention, 60_000)
+    expect(seated).toMatchObject({ phase: 'seated', intention })
+    expect(go('steady', 60_000)).toBe(seated)
+    expect(go('well', 60_000)).toMatchObject({ phase: 'buffer', intention })
     expect(go('steady', 65_000).phase).toBe('buffer')
     expect(go('tick', 74_999).phase).toBe('buffer')
     expect(go('tick', 75_000).phase).toBe('settle')
@@ -170,8 +284,10 @@ describe('transition and interruptions', () => {
     expect(go('tick', 90_000)).toMatchObject({ phase: 'check', intention })
     expect(go('tick', 300_000).phase).toBe('check')
     expect(go('steady', 310_000)).toMatchObject({ phase: 'rise', intention })
-    expect(go('hidden', 315_000).phase).toBe('check')
-    const home = go('home', 330_000)
+    expect(go('hidden', 315_000).phase).toBe('afterRise')
+    expect(go('steady', 320_000).phase).toBe('afterRise')
+    const home = go('reportedOkay', 330_000)
+    expect(home.phase).toBe('home')
     expect(home.intention).toBeUndefined()
     expect(home.last).toMatchObject({ mode: 'standing', activeSeconds: 30, outcome: 'completed' })
     expect(home.last).not.toHaveProperty('intention')
@@ -179,7 +295,10 @@ describe('transition and interruptions', () => {
 
   it.each(intentions)('locks the spoken intention %s from Home', intention => {
     const go = session()
-    expect(go(intention, 5_000)).toMatchObject({ phase: 'buffer', intention })
+    const seated = go(intention)
+    expect(seated).toMatchObject({ phase: 'seated', intention })
+    expect(go('tick', 5_000)).toBe(seated)
+    expect(go('well', 5_000)).toMatchObject({ phase: 'buffer', intention })
     for (const time of [6_000, 20_000, 35_000]) {
       const step = go('tick', time)
       for (const event of [...intentions, 'practice', 'standing', 'demo'] as const)
@@ -191,8 +310,14 @@ describe('transition and interruptions', () => {
   it('leaves a completed practice intact when the user exits before picking an intention', () => {
     const go = session()
     go('practice')
+    go('horizontal')
     go('start')
+    for (const now of [30_000,60_000,90_000,120_000]) {
+      go('tick', now)
+      go('clear', now)
+    }
     const completed = go('tick', 120_000).last
+    expect(completed?.outcome).toBe('completed')
     go('home', 121_000)
     go('standing', 122_000)
     expect(go('unwell', 135_000).last).toBe(completed)
@@ -203,6 +328,7 @@ describe('transition and interruptions', () => {
     const go = session()
     go('standing')
     go('restroom')
+    go('well')
     go('hidden',at)
     expect(go('tick',90_000)).toMatchObject({elapsedMs:at, paused:true, intention:'restroom'})
     go('resume',100_000)
@@ -213,6 +339,7 @@ describe('transition and interruptions', () => {
     const go = session()
     if (activity === 'practice') {
       go('practice')
+      go('horizontal')
       go('camera')
       go({type:'tracking',status:'live'})
       go('start')
@@ -220,6 +347,7 @@ describe('transition and interruptions', () => {
     } else {
       go('standing')
       go(activity)
+      go('well')
     }
     const interrupted = go('unwell', 2000)
     expect(interrupted).toMatchObject({

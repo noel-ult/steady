@@ -6,13 +6,13 @@ Steady is a bilingual, offline-first web app for older adults. It opens directly
 
 **Track 01 · Software-Based Solutions** · [Live app](https://steady.noelbiju.in/) · [Screen flow, architecture and 12-hour plan](docs/architecture.md)
 
-Steady supports selective attention, working memory and orientation. A seated user can focus on one letter, keep a single intention in view before standing, or reach help without navigating menus.
+Steady supports selective attention, working memory and orientation. It guides an exercise an older adult has already learned, keeps a single intention visible before standing and provides a quick route to family help.
 
 | Choice | What happens |
 | --- | --- |
 | **I feel dizzy or unwell** | Stops the routine, camera and commands. Shows the local weekday and time of day, a static horizon, family contact options and India’s emergency link. |
-| **I’m feeling okay** | Four 20-second periods of focus alternate with 10-second rests. The optional camera estimates head movement on the device. If the user chooses moving leaves, the app fades them as movement increases. |
-| **I’m about to stand up** | Tap or say **Water**, **Medicine**, **Restroom** or **Walk around**. A single reminder stays visible during a 30-second seated pause. Only **I feel steady** reveals the slow-rise cue. **Stay seated** exits. |
+| **I’m feeling okay** | Choose a therapist-taught head movement and use the stationary X as a visual reference. Opt in to on-device counting or use spoken guidance alone. Check clarity and comfort between rounds. |
+| **I’m about to stand up** | Choose **Water**, **Medicine**, **Restroom** or **Walk around**. Answer a seated symptom question, pause for 30 seconds, then decide whether to continue. The app checks in again after a possible rise. Optional camera feedback describes visible movement. |
 
 This is a hackathon prototype. It cannot measure balance, check eye fixation, diagnose dizziness or decide when it is safe to stand. Follow only head movements already taught by a qualified therapist. The [safety notes and design rationale](docs/architecture.md#safety-boundaries) describe the limits of the demo.
 
@@ -35,13 +35,13 @@ Calls and messages require an appropriate device, app and service. WhatsApp need
 
 - **Offline first.** Open the HTTPS site online once. Check **Activities and audio saved** in the family panel. Wait for **Camera files saved** if you want offline camera inference. Disconnect, reload and switch languages. A browser can evict cached files, so recheck on the demo device.
 - **Start the laptop demo.** Press **Shift+D**, then enable **Demo video**. The [local 3D clip](docs/demo-video.md) runs through MediaPipe without opening the webcam. Follow the mesh, smoothed angles, speed, recent sway and leaf visibility. The character turns about six seconds into each 16-second loop. The leaves fade and recover while the X remains still. Reduced motion and forced colors keep leaves off. Demo sessions never enter the journal.
-- **Show real tracking.** Turn off Demo video. Keep the drawer open, choose **I’m feeling okay**, enable **Camera guidance** and wait for **Camera · Live**. Start and choose **Show moving leaves** if desired. Hiding the drawer removes the mesh. Loss of tracking clears the leaves, and the timer continues.
+- **Show real tracking.** Exit Demo video. On **I’m feeling okay**, select the movement the therapist has already taught. **Camera guidance** is optional. With a steady screen and a visible face, the app estimates returns to centre. Each round has 20 seconds of guided focus and 10 seconds of rest. At the question, choose **Clear and comfortable**, **Stop and rest** or **I feel dizzy or unwell**. Do not demonstrate a movement that is unfamiliar or uncomfortable. The synthetic demo can show the technology without exercising.
 - **If video or model loading fails**, use **Replay sample** on Home. The synthetic trace shows Slower and an early rest without asking anyone to make rapid head movements. **Demo coaching** separately enables the illustrative rule during a tracked focus block.
-- **Show the memory and help paths.** Choose **I’m about to stand up** and select **Water**. Wait for the readiness question without standing. Press **I feel dizzy or unwell**. Only Help remains. Inspect the draft and contact options without transmitting a message or placing a call.
+- **Show the standing and help paths.** Remain seated for the walkthrough. Choose **I’m about to stand up** and **Walk around**. Optional **Camera feedback** can show a face in view, a change in head position or loss of tracking. Choose **I feel well** to start the seated timer. At the readiness question, **Stay seated** exits. A separate **I feel steady** tap reveals conditional guidance. After 14 seconds the app asks how the person feels, without assuming they stood. Help stops capture at every stage. Inspect contact options without sending messages or placing calls.
 
 ## Sound and hands-free controls
 
-Use the speaker button to mute or unmute. The language button changes the text and audio. The app includes 18 [locally bundled synthetic clips](docs/voice.md) per language. A matching local device voice can cover a failed recording. Test the translations and recordings with fluent speakers before participant use.
+Use the speaker button to mute or unmute. The language button changes the text and audio. The app includes 25 [locally bundled synthetic clips](docs/voice.md) per language. A matching local device voice can cover a failed recording. Test the translations and recordings with fluent speakers before participant use.
 
 **Local voice commands** in the family panel is optional. A compatible browser and an installed language pack are required. Speak between audio prompts when the microphone indicates listening.
 
@@ -51,9 +51,12 @@ Use the speaker button to mute or unmute. The language button changes the text a
 | Open seated preparation | Stand up | എഴുന്നേൽക്കണം |
 | Choose an intention | Water, Medicine, Restroom, Walk around | വെള്ളം, മരുന്ന്, ശുചിമുറി, ഒന്നു നടക്കാൻ |
 | Open help | I feel dizzy | തല ചുറ്റുന്നു |
+| Choose a taught head movement | Side to side, Up and down | ഇരുവശത്തേക്കും, മുകളിലേക്കും താഴേക്കും |
+| Answer the practice question | Clear and comfortable | വ്യക്തമായി കണ്ടു, സുഖമാണ് |
+| End the follow-up | Done | കഴിഞ്ഞു |
 | Control practice | Start, Pause, Resume, Stop | തുടങ്ങൂ, കാത്തിരിക്കൂ, തുടരൂ, നിർത്തൂ |
 
-Voice commands cannot confirm standing, place calls or send messages. If [on-device speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API) is unavailable, the buttons and recorded prompts still work. Supported devices can also use [Android Voice Access](https://support.google.com/accessibility/android/answer/6151854?hl=en).
+Only a tap can start the standing timer or reveal the rise cue. Voice commands cannot place calls or send messages. The guide never assumes that no response means the person is well. If [on-device speech recognition](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API) is unavailable, the buttons and recorded prompts still work. Supported devices can also use [Android Voice Access](https://support.google.com/accessibility/android/answer/6151854?hl=en).
 
 ## Run locally
 
@@ -82,6 +85,6 @@ STEADY_CAMERA=/tmp/steady-camera/face.y4m npm run test:e2e
 ## Privacy and architecture
 
 - This device stores the language, sound preference and optional family contact in browser storage. Anyone with access to the browser can see the contact. A tab-level flag restores the help screen after navigating away or reloading.
-- A dedicated worker processes video locally. Raw frames, face geometry, speech, selected intentions and individual movement samples stay out of storage. The last real session summary is kept in memory.
+- A dedicated worker processes video locally. Raw frames, face geometry, speech, selected intentions, symptom answers, turn counts and movement samples stay out of storage. The last real session summary is kept in memory.
 - The seven-day journal stores daily counts, active time, tracked time, background reductions and a movement baseline. These are local display and usage measurements. Anyone with access to the browser can view them. **Clear history and baseline** on Home in the family drawer preserves the contact and preferences.
 - React, TypeScript, Vite, Tailwind, Workbox and MediaPipe run from the same origin. [Architecture, screen flow, velocity math and the 12-hour build sequence](docs/architecture.md) explain how the pieces fit together.

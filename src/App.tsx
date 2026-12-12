@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Header } from './components/Header'
 import { Home } from './screens/Home'
 import { Practice } from './screens/Practice'
@@ -42,6 +42,26 @@ export function App() {
   const main = useRef<HTMLElement>(null)
   const activePractice = screen === 'focus'
   const [startedWithPanel, setStartedWithPanel] = useState(false)
+  const pointer = useRef<{ screen: string, x: number, y: number, time: number } | null>(null)
+
+  // A double tap can hit a different control on the screen that just opened.
+  // Never delay Help, a keyboard activation or a click from assistive technology.
+  function activate(event: MouseEvent<HTMLDivElement>) {
+    if (event.detail > 0 && event.target instanceof Element) {
+      const control = event.target.closest('button, a')
+      const last = pointer.current
+      const { clientX: x, clientY: y, timeStamp: time } = event
+      if (control && !control.matches('.help-button, .mode-card.unwell') &&
+          last && last.screen !== screen && time - last.time < 450 &&
+          Math.hypot(x - last.x, y - last.y) <= 22) {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+      pointer.current = control ? { screen, x, y, time } : null
+    } else pointer.current = null
+    guidance.unlock()
+  }
 
   useEffect(() => {
     if (!familyAllowed) return
@@ -83,7 +103,7 @@ export function App() {
   }
 
   return (
-    <div className="app" lang={locale} data-mode={mode} onClickCapture={guidance.unlock}>
+    <div className="app" lang={locale} data-mode={mode} onClickCapture={activate}>
       <Header
         locale={locale} changeLocale={guidance.changeLocale}
         sound={sound} toggleSound={guidance.toggleSound}
@@ -96,7 +116,7 @@ export function App() {
         <main ref={main}>
           {mode === 'home' && <Home t={t} choose={type => send({ type })} />}
           {mode === 'practice' && <Practice t={t} history={history} reducedMotion={reducedMotion} session={session} send={send} repeat={sound ? repeat : undefined} />}
-          {mode === 'standing' && <Standing t={t} session={session} send={send} repeat={sound ? repeat : undefined} />}
+          {mode === 'standing' && <Standing t={t} session={session} send={send} listening={guidance.listening} repeat={sound ? repeat : undefined} />}
           {mode === 'unwell' && <Unwell t={t} contact={contact} home={() => send({ type: 'home' })} speak={sound ? repeat : undefined} quiet={guidance.quiet} />}
         </main>
         {familyOpen && <FamilyView t={t} session={session} history={history} close={() => setShowFamily(false)} unwell={() => send({ type: 'unwell' })}

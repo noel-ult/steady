@@ -6,6 +6,7 @@ export type Cue =
   | 'home' | 'prepare' | 'focus' | 'rest' | 'slower' | 'feet' | 'settle'
   | 'steady' | 'rise' | 'complete' | 'unwell' | 'urgent' | 'send'
   | 'choose' | Intention
+  | 'guide' | 'horizontal' | 'vertical' | 'clarity' | 'seated' | 'rising' | 'afterRise'
 
 const REPEAT_GUARD_MS = 1500
 
@@ -49,7 +50,8 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
     // Before the service worker takes control, a single filename could reveal
     // an intention to the host. Request and cache all choices as a unit, even
     // on retries. Playback waits only for the selected recording.
-    const group: readonly Cue[] = intentions.some(name => name === cue) ? intentions : [cue]
+    const group: readonly Cue[] = intentions.some(name => name === cue) ? intentions
+      : cue === 'horizontal' || cue === 'vertical' ? ['horizontal', 'vertical'] : [cue]
     const clips = group.map(name => decode(output, path(name), signal))
     void Promise.allSettled(clips).then(results => {
       if (!signal.aborted && results.every(result => result.status === 'fulfilled')) {

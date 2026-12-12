@@ -230,6 +230,25 @@ it('guards duplicate cues for 1.5 seconds, keeping new instructions and help imm
 })
 
 const intentions = ['water', 'medicine', 'restroom', 'walk'] as const
+it.each(['horizontal', 'vertical'] as const)('fetches both directions together for %s but plays only that direction', async cue => {
+  const { audio, get, output, sources } = setup()
+  const names = ['horizontal', 'vertical']
+  for (const locale of ['en-IN', 'ml-IN'] as const) {
+    const urls = names.map(name => import.meta.env.BASE_URL + 'audio/' + locale + '/' + name + '.mp3')
+    get.mockClear()
+    get.mockImplementation(async url => new Response(String(urls.indexOf(url) + 1)))
+    output.decodeAudioData.mockImplementation(async data => ({ duration: Number(new TextDecoder().decode(data)) }))
+    const count = sources.length
+    audio.play(locale, cue)
+    await flush()
+    expect(get.mock.calls.map(([url]) => url)).toEqual(urls)
+    expect(sources.length).toBe(count + 1)
+    expect(sources[count].buffer?.duration).toBe(names.indexOf(cue) + 1)
+    sources[count].onended?.()
+  }
+  audio.dispose()
+})
+
 const intentionURLs = (locale: string) => intentions.map(name => import.meta.env.BASE_URL + 'audio/' + locale + '/' + name + '.mp3')
 
 it.each(intentions)('requests the same group for %s and plays only the selection', async cue => {
