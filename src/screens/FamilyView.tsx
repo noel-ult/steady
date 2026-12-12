@@ -113,7 +113,7 @@ function Telemetry({ t, session, history, reducedMotion }: Props) {
   const live = tracking === 'live' && !paused && !replay
   // Keep the renderer warm while waiting for a fresh reading. Recreating a
   // GPU context on every missed frame can cause more gaps on slower devices.
-  const showHead = !reducedMotion && phase === 'focus' && session.camera && !paused && !replay
+  const showHead = !reducedMotion && (phase === 'focus' || demo) && session.camera && !paused && !replay
   const mesh = live ? readings.mesh : null
   const values = replay ? replay.slice(0, cursor) : live ? readings.samples : []
   const background = live && phase === 'focus' ? readings.background : null

@@ -67,6 +67,27 @@ test('Shift+D respects contact editing, closes with Escape and is disabled in st
   await expect(page.locator('#family, #toggle-family')).toHaveCount(0)
 })
 
+test('the phone demo opens on the moving face and mesh, with Help and a way back to the X', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await forbidCamera(page)
+  await reopenOffline(page, context)
+  await page.getByRole('switch', { name: 'Demo video' }).click()
+  const face = page.locator('#family .coach-head')
+  await expect(page.locator('#family-heading')).toBeFocused()
+  await expect(face).toBeInViewport({ ratio: 0.99, timeout: 15_000 })
+  await expect(page.locator('.face-mesh')).toBeInViewport({ ratio: 0.99 })
+  await expect(page.locator('.mobile-help')).toBeInViewport({ ratio: 0.99 })
+  await page.locator('.panel-heading button').click()
+  await expect(page.locator('.anchor-letter')).toBeInViewport()
+  await expect(page.locator('#toggle-family')).toBeFocused()
+  await page.locator('#toggle-family').click()
+  await expect(face).toBeInViewport({ ratio: 0.99 })
+  await page.locator('.mobile-help').click()
+  await expect(page.locator('.unwell-view')).toBeInViewport()
+  await expect(page.locator('#family,.coach-head,.face-mesh')).toHaveCount(0)
+  await expect(page.locator('html')).not.toHaveAttribute('data-camera-requested')
+})
+
 test('offline demo runs the real model, fades and restores leaves, loops without a camera or journal', async ({ page, context }) => {
   test.setTimeout(85_000)
   await forbidCamera(page)

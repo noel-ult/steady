@@ -80,20 +80,24 @@ export function App() {
 
   useLayoutEffect(() => {
     if (!familyAllowed) setShowFamily(false)
-    if (previous.current.screen !== screen) {
-      if (activePractice) setStartedWithPanel(familyOpen)
+    const changedScreen = previous.current.screen !== screen
+    const narrow = window.matchMedia('(max-width: 67.99rem)').matches
+    if (changedScreen && activePractice) setStartedWithPanel(familyOpen)
+    // On a phone the panel follows the target. Keep the synthetic demo on its
+    // face and mesh when started or reopened. Never scroll real practice away.
+    const showDemoPanel = familyOpen && narrow && activePractice && session.demo
+    if (changedScreen && !showDemoPanel) {
       main.current?.querySelector('h1')?.focus({ preventScroll: true })
       window.scrollTo(0, 0)
-    } else if (familyOpen !== previous.current.familyOpen) {
-      const heading = document.getElementById(familyOpen ? 'family-heading' : 'toggle-family')
-      const narrow = window.matchMedia('(max-width: 67.99rem)').matches
-      if (!familyOpen || !activePractice || !narrow) heading?.focus({ preventScroll: true })
-      if (familyOpen && narrow && !activePractice)
-        document.getElementById('family')?.scrollIntoView({ block: 'start' })
-      else if (!familyOpen) window.scrollTo(0, 0)
+    } else if (showDemoPanel || (familyOpen && !previous.current.familyOpen && (!activePractice || !narrow))) {
+      document.getElementById('family-heading')?.focus({ preventScroll: true })
+      if (narrow) document.getElementById('family')?.scrollIntoView({ block: 'start' })
+    } else if (!familyOpen && previous.current.familyOpen) {
+      document.getElementById('toggle-family')?.focus({ preventScroll: true })
+      window.scrollTo(0, 0)
     }
     previous.current = { screen, familyOpen }
-  }, [screen, familyOpen, familyAllowed, activePractice])
+  }, [screen, familyOpen, familyAllowed, activePractice, session.demo])
 
   function save(value: Contact | null) {
     setContact(value)
