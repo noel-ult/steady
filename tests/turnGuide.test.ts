@@ -6,7 +6,7 @@ import type { TurnReading } from '../src/vision/turnDetector'
 
 function setup(camera = true) {
   let state = initialSession()
-  function send(action: Exclude<Intent['type'], 'tracking' | 'movement'> | Intent, now = 0) {
+  function send(action: Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage'> | Intent, now = 0) {
     const event = typeof action === 'string' ? { type: action } : action
     state = reduceSession(state, { ...event, now })
     return state

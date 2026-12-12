@@ -7,12 +7,13 @@ import { clockText } from '../session/clock'
 interface Props {
   t: Copy
   home: boolean
+  hasReport: boolean
   log: Journal
   logFailed: boolean
   clearLog: () => void
 }
 
-export function PracticeLog({ t, home, log, logFailed, clearLog }: Props) {
+export function PracticeLog({ t, home, hasReport, log, logFailed, clearLog }: Props) {
   const [confirm, setConfirm] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { setConfirm(false) }, [log, home])
@@ -36,7 +37,7 @@ export function PracticeLog({ t, home, log, logFailed, clearLog }: Props) {
       </> : <p>{t.noPractice}</p>}
       <p className="panel-note">{t.journalNote}</p>
       {logFailed && <p role="status" className="text-berry">{t.journalError}</p>}
-      {home && log.days.length > 0 && (confirm ? <>
+      {home && (hasReport || log.days.length > 0) && (confirm ? <>
         <button type="button" className="action urgent" onClick={() => {
           clearLog()
           setConfirm(false)

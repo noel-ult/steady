@@ -1,5 +1,7 @@
 // The renderer and the fallback generator use the same local, pinned CC0 mesh.
-export type HeadPose = { yaw: number, pitch: number }
+// Yaw and optional illustrated gaze are absolute angles in degrees, positive
+// towards the viewer's right. A camera pose never estimates the user's gaze.
+export type HeadPose = { yaw: number, pitch: number, gazeYaw?: number }
 export const neutral: HeadPose = { yaw: 0, pitch: 0 }
 
 // Keep a whole bust in frame. These bounds affect the picture only.
@@ -7,8 +9,10 @@ function angle(value: number, limit: number) {
   return Number.isFinite(value) ? Math.round(Math.min(limit, Math.max(-limit, value)) * 10) / 10 : 0
 }
 
-export function displayPose({ yaw, pitch }: HeadPose) {
-  return { yaw: angle(yaw, 30), pitch: angle(pitch, 20) }
+export function displayPose({ yaw, pitch, gazeYaw }: HeadPose): HeadPose {
+  const pose: HeadPose = { yaw: angle(yaw, 30), pitch: angle(pitch, 20) }
+  if (gazeYaw !== undefined) pose.gazeYaw = angle(gazeYaw, 30)
+  return pose
 }
 
 // The centre, six turns and six nods on either side fit in a 5 × 5 sheet.
@@ -70,21 +74,20 @@ const fragment = `#version 300 es
   in vec3 coords;
   out vec4 color;
   uniform sampler2D tex;
-  uniform vec2 rotation;
-  uniform bool fixedGaze;
+  uniform vec2 eyeOffset;
   void main() {
     vec3 n = normalize(surface);
     float key = max(dot(normalize(vec3(-.6,.9,1.4)),n),0.);
     vec2 sampleUV = uv;
-    // Only the teaching example counter-rotates its gaze. This particular
-    // mesh has painted eyes, so move each iris locally within its eyelids.
-    if (fixedGaze) {
+    // The mesh has painted eyes. In teaching examples, shift each iris
+    // within its own eyelids, leaving the rest of the face unchanged.
+    if (any(notEqual(eyeOffset, vec2(0.)))) {
       vec2 eye = vec2(abs(coords.x-.001)-.2, coords.y-.146);
       float mask = 1.-smoothstep(.5,1.,length(eye/vec2(.087,.036)));
       mat2 modelStep = mat2(dFdx(coords.xy),dFdy(coords.xy));
       mat2 uvStep = mat2(dFdx(uv),dFdy(uv));
       if (coords.z>.30 && mask>0. && abs(determinant(modelStep))>.0000001) {
-        vec2 offset = sin(rotation)*vec2(.077,-.043);
+        vec2 offset = sin(eyeOffset)*vec2(.077,-.043);
         sampleUV += mask*uvStep*inverse(modelStep)*offset;
       }
     }
@@ -139,12 +142,16 @@ export async function createBust(gl: WebGL2RenderingContext, model: ArrayBuffer)
   gl.enable(gl.DEPTH_TEST)
   gl.clearColor(.826, .923, .91, 1)
   const rotation = gl.getUniformLocation(program, 'rotation')
-  const gaze = gl.getUniformLocation(program, 'fixedGaze')
+  const eyes = gl.getUniformLocation(program, 'eyeOffset')
   const radians = Math.PI / 180
   const count = manifest.accessors[3].count
   return (pose: HeadPose, fixedGaze = false) => {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    gl.uniform1i(gaze, Number(fixedGaze))
+    // Sampling the texture in the opposite direction moves the painted
+    // irises towards the target. At matching head and gaze angles the eyes
+    // are centred in their sockets, as they are in a plain mirror pose.
+    const gazeYaw = fixedGaze ? 0 : pose.gazeYaw ?? pose.yaw
+    gl.uniform2f(eyes, (pose.yaw - gazeYaw) * radians, fixedGaze ? pose.pitch * radians : 0)
     gl.uniform2f(rotation, pose.yaw * radians, pose.pitch * radians)
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0)
   }

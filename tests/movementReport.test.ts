@@ -1,0 +1,242 @@
+import { describe, expect, it } from 'vitest'
+import { BLOCK_MS, FOCUS_MS } from '../src/session/clock'
+import { initialSession, reduceSession, type Intent } from '../src/session/machine'
+import { MovementRecorder } from '../src/session/movementReport'
+import { MotionTracker, type MotionSample } from '../src/vision/angles'
+
+const origin = 25_000
+const live = { type: 'tracking', status: 'live' } as const
+const lost = { type: 'tracking', status: 'lost' } as const
+const ready = { type: 'movement', moving: false, cycles: 0, stage: 'ready' } as const
+type Action = Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage'> | Intent
+
+// Use the same action clock as the session hook. Only the detector's inputs
+// are scripted. The reducer owns the real boundaries, totals and outcome.
+function practice(kind: 'horizontal' | 'vertical' | 'twoTargets' = 'horizontal', camera = true) {
+  let state = initialSession()
+  const recorder = new MovementRecorder(kind === 'vertical' ? kind : 'horizontal', kind === 'twoTargets')
+
+  function send(action: Action, ms = 0) {
+    const intent = typeof action === 'string' ? { type: action } : action
+    if (intent.type === 'tracking' && intent.status !== 'live') recorder.interrupt()
+    state = reduceSession(state, { ...intent, now: origin + ms })
+    if (!state.last) recorder.sync(state)
+    return state
+  }
+  function frame(ms: number, yaw = 0, speed = 0) {
+    const sample: MotionSample = {
+      timestampMs: origin + ms, yawDeg: yaw, smoothedYawDeg: yaw, pitchDeg: 0, smoothedPitchDeg: 0,
+      faceCenterX: .412, faceCenterY: .514, filteredSpeedDps: speed, totalSpeedDps: speed,
+      yawSpeedDps: speed, swayDeg: 0,
+    }
+    recorder.observe(sample)
+  }
+  function finish() {
+    if (!state.last) throw new Error('Expected an accepted practice summary')
+    return recorder.finish(state.last)
+  }
+
+  send('practice')
+  if (kind === 'twoTargets') send(kind)
+  send('taught')
+  send('clear')
+  if (kind !== 'twoTargets') send(kind)
+  if (camera) {
+    send('camera')
+    send(live)
+    frame(-100, 70)
+  }
+  send('start')
+  return { recorder, send, frame, finish }
+}
+
+describe('practice movement reports', () => {
+  it('restarts smoothing at the first focus frame, excluding motion in the preview', () => {
+    const { recorder, send, finish } = practice()
+    const tracker = new MotionTracker()
+    for (let ms = -1000; ms <= 2000; ms += 100) {
+      const angle = ms < 0 ? Math.PI / 6 : 0
+      const c = Math.cos(angle), s = Math.sin(angle)
+      const sample = tracker.measure({
+        rows: 4, columns: 4,
+        data: [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1],
+      }, origin + ms)
+      if (!ms) expect(sample?.smoothedYawDeg).toBeCloseTo(22.5)
+      if (sample) recorder.observe(sample)
+    }
+    send('home', 2200)
+    expect(finish().stats).toMatchObject({
+      meanSpeed: 0, peakSpeed: 0, yaw: { span: 0 }, meanSpread: 0, mean3dSpeed: 0, observedMs: 2000,
+    })
+  })
+
+  it('rejects late preview frames, scheduled rest and check-in time even when the clock tick lags', () => {
+    const { send, frame, finish } = practice('vertical')
+    frame(-1, 50)
+    frame(0, 0)
+    frame(100, 1, 10)
+    frame(FOCUS_MS - 100, 20)
+    frame(FOCUS_MS - 50, 21, 20)
+    frame(FOCUS_MS, 80, 900)
+    frame(FOCUS_MS + 100, 81, 900)
+    send('tick', 24_000)
+    frame(24_120, -80)
+    send('tick', BLOCK_MS)
+    frame(32_000, 60)
+    const end = send('restNow', 120_000)
+    const report = finish()
+    expect(report.summary).toBe(end.last)
+    expect(report).toMatchObject({
+      axis: 'vertical', twoTargets: false, focusMs: FOCUS_MS, cameraUsed: true,
+      summary: { activeSeconds: 30, outcome: 'stopped', trackedSeconds: 30 },
+      stats: { samples: 4, observedMs: 150, yaw: { span: .25 }, peakSpeed: 5 },
+    })
+    expect(report.rounds).toHaveLength(1)
+    expect(report.rounds[0].stats).toEqual(report.stats)
+  })
+
+  it('totals four rounds of shifts separately from rests and individual answers', () => {
+    const { send, frame, finish } = practice('twoTargets')
+    for (let i = 0; i < 4; i++) {
+      const start = i * (BLOCK_MS + 5000)
+      if (i) {
+        frame(start + 20, 50)
+        send(live, start + 200)
+        frame(start + 100, 80)
+      }
+      send({ type: 'shiftStage', cue: 'sunEyes', stage: 'ready' }, start + 900)
+      send('tick', start + 4000)
+      frame(start + 5200, 20 * i)
+      frame(start + 5300, 20 * i + i + 1, 10 * (i + 1))
+      send({ type: 'shiftStage', cue: 'sunHead', stage: 'seen' }, start + 5500)
+      send('tick', start + 9000)
+      send({ type: 'shiftStage', cue: 'leafEyes', stage: 'ready' }, start + 9900)
+      send('tick', start + 13_000)
+      if (i % 2 === 0) send({ type: 'shiftStage', cue: 'leafHead', stage: 'seen' }, start + 15_000)
+      send('tick', start + 18_000)
+      frame(start + 18_100, -70)
+      send('tick', start + BLOCK_MS)
+      send('clear', start + BLOCK_MS + 5000)
+    }
+    const report = finish()
+    expect(report).toMatchObject({
+      axis: 'horizontal', twoTargets: true, focusMs: 72_000, losses: 0, pauses: 0, earlyRests: 0,
+      summary: { shifts: true, activeSeconds: 120, cycles: 6, outcome: 'completed' },
+      stats: { samples: 8, observedMs: 400, meanSpeed: 6.25, peakSpeed: 10, yaw: { span: 1 } },
+    })
+    expect(report.rounds.map(r => r.cycles)).toEqual([2, 1, 2, 1])
+    expect(report.rounds.map(r => r.stats.peakSpeed)).toEqual([2.5, 5, 7.5, 10])
+    expect(report.rounds.map(r => r.index)).toEqual([0, 1, 2, 3])
+    expect(JSON.stringify(report)).not.toMatch(/timestampMs|faceCenter|yawDeg|clearRounds|pairs|landmark|mesh/i)
+  })
+
+  it('excludes the whole rest prompt across a camera loss and a fresh centre cue', () => {
+    const { send, frame, finish } = practice()
+    frame(500, 1)
+    frame(600, 3)
+    send(lost, 1000)
+    send(live, 1200)
+    send(ready, 2000)
+    frame(2200, 80)
+    expect(send('tick', 6300).turn?.cue).toBe('findCentre')
+    frame(6299, 90)
+    frame(6400, -10)
+    frame(6500, -14)
+    send(lost, 7800)
+    send(lost, 8000)
+    send(live, 8500)
+    frame(8600, 60)
+    send('unwell', 10_000)
+    expect(finish()).toMatchObject({
+      losses: 2, focusMs: 2500, earlyRests: 0, summary: { outcome: 'unwell', activeSeconds: 10 },
+      stats: { observedMs: 200, samples: 4, yaw: { span: 1 } },
+    })
+  })
+
+  it('does not count loss in a scheduled rest when a camera callback beats the next tick', () => {
+    const { send, finish } = practice()
+    send(lost, FOCUS_MS + 100)
+    send('restNow', FOCUS_MS + 500)
+    expect(finish()).toMatchObject({ losses: 0, focusMs: FOCUS_MS })
+  })
+
+  it('stops accepting frames immediately, before a camera interruption commits', () => {
+    const { send, recorder, frame, finish } = practice()
+    frame(0)
+    frame(80, 1)
+    recorder.interrupt()
+    frame(100, 60, 900)
+    send({ type: 'tracking', status: 'timed' }, 120)
+    frame(160, 70)
+    send('home', 1000)
+    expect(finish()).toMatchObject({
+      cameraUsed: true, losses: 1, focusMs: 120, stats: { samples: 2, observedMs: 80, yaw: { span: .25 } },
+    })
+  })
+
+  it('attributes cumulative returns, slower cues and an early rest only to the rounds that earned them', () => {
+    const { send, frame, finish } = practice()
+    send('coaching', 100)
+    send({ ...ready, cycles: 2, pairs: 1 }, 6000)
+    send('slower', 6300)
+    frame(7800, 10)
+    frame(7900, 11)
+    send('earlyRest', 8000)
+    frame(8050, 70)
+    send('tick', 15_000)
+    send('tick', BLOCK_MS)
+    send('clear', 42_000)
+    send(live, 42_200)
+    send({ ...ready, cycles: 3, pairs: 1 }, 47_000)
+    send('blur', 47_150)
+    const report = finish()
+    expect(report).toMatchObject({
+      earlyRests: 1, focusMs: 13_150, stats: { samples: 2, observedMs: 100 },
+      summary: { activeSeconds: 35.15, cycles: 3, slowerCueCount: 1, outcome: 'stopped' },
+    })
+    expect(report.rounds).toMatchObject([
+      { earlyRest: true, cycles: 2, slowerCueCount: 1, focusMs: 8000 },
+      { earlyRest: false, cycles: 1, slowerCueCount: 0, focusMs: 5150 },
+    ])
+  })
+
+  it.each(['horizontal', 'twoTargets'] as const)('handles hiding, pause and camera resumption in %s', kind => {
+    const { send, frame, finish } = practice(kind)
+    frame(850, -5)
+    frame(950, -4)
+    send('hidden', 1000)
+    send('pause', 1100)
+    frame(1200, 60)
+    send('resume', 11_000)
+    send(live, 11_050)
+    frame(11_020, 60)
+    frame(11_100, 35)
+    frame(11_200, 37)
+    send('home', 12_000)
+    const report = finish()
+    expect(report).toMatchObject({ pauses: 1, losses: 0, summary: { activeSeconds: 2 } })
+    if (kind === 'twoTargets') {
+      expect(report).toMatchObject({ focusMs: 1000, stats: { samples: 2, observedMs: 100, yaw: { span: .25 } } })
+    } else {
+      expect(report).toMatchObject({ focusMs: 2000, stats: { samples: 4, observedMs: 200, yaw: { span: .5 } } })
+    }
+  })
+
+  it('keeps timed guidance distinct from camera input and never fills it with demo measurements', () => {
+    const { send, frame, recorder, finish } = practice('twoTargets', false)
+    frame(100)
+    frame(200, 60)
+    for (const ms of [4000, 9000, 13_000, 18_000]) send('tick', ms)
+    send('demo', 19_000)
+    recorder.sync(send(live, 19_050))
+    frame(19_100, 30)
+    frame(19_200, 50)
+    const report = finish()
+    expect(report).toMatchObject({
+      cameraUsed: false, losses: 0, focusMs: 18_000,
+      summary: { activeSeconds: 19, trackedSeconds: 0, outcome: 'stopped' },
+      stats: { samples: 0, observedMs: 0, yaw: null, pitch: null, roll: null, peakSpeed: null },
+    })
+    expect(report.summary).not.toHaveProperty('cycles')
+  })
+})

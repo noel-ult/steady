@@ -17,5 +17,6 @@ export interface SessionSummary {
   slowerCueCount: number
   trackedSeconds: number
   cycles?: number
+  shifts?: true
   outcome: 'completed' | 'stopped' | 'unwell'
 }

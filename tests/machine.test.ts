@@ -136,6 +136,8 @@ describe('seated practice', () => {
     go('camera')
     go({ type:'tracking', status:'live' })
     go('start')
+    // With no reference the guide asks for rest, which blocks all pace cues.
+    go({ type: 'movement', stage: 'ready', cycles: 0, moving: false }, 900)
     expect(slowerVisible(go('slower',19_900))).toBe(true)
     expect(slowerVisible(go('tick',20_000))).toBe(false)
     expect(go('earlyRest',20_100).earlyRest).toBe(false)

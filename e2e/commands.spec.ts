@@ -59,6 +59,20 @@ async function guardReleasedCamera(page: Page) {
   expect(state).toBe('ended')
 }
 
+test('spoken Stop dismisses the sample report and releases the microphone on Home', async ({ page }) => {
+  await mockVoice(page)
+  await page.locator('.sound').press('Enter')
+  await page.locator('#toggle-family').press('Enter')
+  await page.getByRole('switch', { name: 'Local voice commands' }).press('Enter')
+  await beginCapture(page, 'en-IN')
+  await page.locator('.open-report').press('Enter')
+  await expect(page.locator('#report-title')).toBeFocused()
+  await speak(page, 'Stop')
+  await expect(page.locator('.home-view h1')).toBeFocused()
+  await expect(page.locator('html')).toHaveAttribute('data-recognizer', 'off')
+  await expect(page.locator('#family, .session-report')).toHaveCount(0)
+})
+
 test.describe('voice in the gaze exercise', () => {
   for (const ml of [false, true]) {
     test('voice can watch and report blur but cannot confirm training or reopen the camera in ' +

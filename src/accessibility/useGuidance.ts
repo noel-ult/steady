@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { loadPreference, remember } from '../family/contact'
 import { slowerVisible, type Intent, type Session } from '../session/machine'
-import { createAudio, REPEAT_GUARD_MS, type Cue, type Locale } from './audio'
+import { createAudio, isShiftCue, MAX_SHIFT_DELAY_MS, REPEAT_GUARD_MS, type Cue, type Locale } from './audio'
 import { createCommands, supportsLocalVoice, type Command } from './commands'
 import type { Phase } from '../types'
 import { BLOCK_MS, FOCUS_MS, FOLLOW_UP_PRIVACY_MS, PRACTICE_MS } from '../session/clock'
@@ -16,6 +16,17 @@ const cueByPhase: Record<Phase, Cue> = {
 
 export function cueFor(s: Session): Cue {
   if (slowerVisible(s)) return 'slower'
+  if (s.twoTargets && !s.demo) {
+    switch (s.phase) {
+      case 'welcome': return 'shiftIntro'
+      case 'example': return s.lesson === 'watchEnd' ? 'watchEnd' : 'shiftExample'
+      case 'target': return 'shiftCheck'
+      case 'prepare': return 'shiftGuide'
+      case 'focus': return s.paused ? 'restHead' : s.shift?.cue ?? 'restHead'
+      case 'clarity': return s.camera && s.elapsedMs < PRACTICE_MS ? 'shiftCameraReview' : 'shiftReview'
+      case 'done': return s.last?.outcome === 'stopped' ? 'shiftStop' : 'complete'
+    }
+  }
   if (s.phase === 'advice' && s.pattern) return s.pattern
   if (s.phase === 'example' && s.lesson) return s.lesson
   if (s.phase === 'buffer' && s.intention) return s.intention
@@ -32,6 +43,14 @@ export function cueFor(s: Session): Cue {
 // A language or sound change can replay a prompt. Let an instruction finish
 // naturally, but don't repeat it after its movement or near a rest boundary.
 export function canStartCue(s: Session, cue: Cue, now: number) {
+  if (s.paused) return false
+  if (isShiftCue(cue)) {
+    if (s.phase !== 'focus' || !s.twoTargets || s.demo || !s.shift || cueFor(s) !== cue) return false
+    if (s.shift.stage === 'moving' || s.shift.stage === 'seen') return false
+    const elapsed = Math.max(s.elapsedMs, now - (s.originMs ?? now))
+    const age = elapsed - s.shift.since
+    return age >= 0 && age <= MAX_SHIFT_DELAY_MS && FOCUS_MS - elapsed % BLOCK_MS >= 3_450
+  }
   if (s.phase !== 'focus' || s.demo || cue === 'restHead' || cue === 'slower') return true
   const elapsed = Math.max(s.elapsedMs, now - (s.originMs ?? now))
   const inBlock = elapsed - Math.floor(s.elapsedMs / BLOCK_MS) * BLOCK_MS
@@ -44,7 +63,7 @@ export function canStartCue(s: Session, cue: Cue, now: number) {
   return FOCUS_MS - inBlock >= 7_500
 }
 
-export function useGuidance(session: Session, send: (intent: Intent) => void) {
+export function useGuidance(session: Session, send: (intent: Intent) => void, reportOpen = false) {
   const [locale, setLocale] = useState(() => loadPreference('locale'))
   const [sound, setSound] = useState(() => loadPreference('sound'))
   const [audioFailed, setAudioFailed] = useState(false)
@@ -64,7 +83,7 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
   }, [])
 
   const fromVoice = useEffectEvent((type: Command) => {
-    if (session.phase === 'unwell' || document.hidden) return
+    if (session.phase === 'unwell' || document.hidden || (reportOpen && type !== 'unwell' && type !== 'stop')) return
     const done = type === 'reportedOkay' && (session.phase === 'planFirst' || session.phase === 'advice' || session.phase === 'done')
     if (type === 'unwell' || type === 'stop' || done) stopVoice()
     // A spoken answer or resume cannot restart a released camera.
@@ -73,12 +92,13 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
     send({ type: type === 'stop' || done ? 'home' : type })
   })
 
+  const promptIsCurrent = useEffectEvent((request: Cue) => canStartCue(session, request, performance.now()))
   useLayoutEffect(() => {
     const instance = createAudio(isSpeaking => {
       speaking.current = isSpeaking
       if (isSpeaking) commands.current?.suspend()
       else if (optedIn.current && !document.hidden) commands.current?.start()
-    }, () => setAudioFailed(true))
+    }, () => setAudioFailed(true), promptIsCurrent)
     audio.current = instance
     return () => { audio.current = null; instance.dispose() }
   }, [])
@@ -135,12 +155,13 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
     setVoiceFailed(false)
   }, [phase, stopVoice])
 
-  const promptIsCurrent = useEffectEvent(() => canStartCue(session, cue, performance.now()))
+  // Only a new cue changes the narration. Camera observations update the
+  // stage, and a quiet hold can continue across the focus/rest boundary.
   useLayoutEffect(() => {
-    if (!sound || paused || !active.current || document.hidden || !promptIsCurrent()) audio.current?.stop()
+    if (reportOpen || !sound || paused || !active.current || document.hidden || !promptIsCurrent(cue)) audio.current?.stop()
     else if (cue === 'unwell') audio.current?.play(locale, cue, 'urgent')
     else audio.current?.play(locale, cue)
-  }, [locale, sound, cue, paused, session.lessonStart])
+  }, [locale, sound, cue, paused, session.lessonStart, reportOpen])
 
   function toggleVoice() {
     if (optedIn.current) return stopVoice()
@@ -181,7 +202,7 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
         if (performance.now() - (session.lessonStart ?? 0) >= REPEAT_GUARD_MS) send({ type: 'repeatStep' })
       }
       else if (request === 'quietRest') audio.current?.restAfterWarning(locale)
-      else audio.current?.play(locale, request)
+      else if (canStartCue(session, request, performance.now())) audio.current?.play(locale, request)
     }
   }
 

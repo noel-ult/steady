@@ -1,8 +1,12 @@
 import type { Locale } from './audio'
 import { coachEn, coachMl } from './coachCopy'
+import { shiftEn, shiftMl } from './shiftCopy'
+import { reportEn, reportMl } from './reportCopy'
 
 const en = {
   ...coachEn,
+  ...shiftEn,
+  ...reportEn,
   title: 'How are you feeling?',
   unwell: 'I feel dizzy or unwell',
   help: 'Get help',
@@ -17,7 +21,7 @@ const en = {
   listening: 'Listening.',
   voiceWaiting: 'Microphone on hold.',
   voiceError: 'Voice commands are unavailable. Use the buttons.',
-  voiceHelp: 'Between prompts say “Practice”, “Stand up” or “I feel dizzy”. For advice say “Dizziness advice”, then “After getting up”, “Turning in bed” or “Other or unsure”. Say “Show me” to watch, “Finish here” to stop watching, or “Done” to return from advice. Exercise confirmation requires a tap. You can say “Side to side”, “Up and down”, “Start”, “Pause”, “Resume”, “Clear and comfortable”, “X is blurry” or “Stop”.',
+  voiceHelp: 'Between prompts say “Practice”, “Stand up” or “I feel dizzy”. For advice say “Dizziness advice”, then “After getting up”, “Turning in bed” or “Other or unsure”. Choose “One target” or “Two targets”. Say “Show me” to watch, “Finish here” to stop watching, or “Done” to return from advice. Exercise confirmation requires a tap. You can say “Side to side”, “Up and down”, “Start”, “Pause”, “Resume”, “Clear and comfortable”, “X is blurry”, “Picture is blurry” or “Stop”.',
   family: 'Family & technology',
   back: 'Back',
   close: 'Close',
@@ -162,7 +166,7 @@ const en = {
   journalNote: 'On this browser only. Daily totals and the movement baseline expire after seven days. Demo video is excluded.',
   journalError: 'Practice history could not be saved.',
   clearHistory: 'Clear history and baseline',
-  confirmHistory: 'Clear these seven days and the baseline?',
+  confirmHistory: 'Clear these seven days, the baseline and the movement report?',
   totalSpeed: 'Total rotation',
   rawSpeed: 'Raw horizontal speed',
   tenSeconds: 'Last 10 seconds',
@@ -178,7 +182,7 @@ const en = {
   practiceLength: 'Practice time',
   standingLength: 'Seated preparation',
   slowerCount: 'Slower cues',
-  coverage: 'Camera coverage',
+  coverage: 'Camera time including rests',
   completed: 'Completed',
   stopped: 'Stopped',
   interrupted: 'Switched to help',
@@ -201,6 +205,8 @@ const en = {
 export type Copy = typeof en
 const ml: Copy = {
   ...coachMl,
+  ...shiftMl,
+  ...reportMl,
   title: 'ഇപ്പോൾ എങ്ങനെയുണ്ട്?',
   unwell: 'തല ചുറ്റുന്നു / വയ്യ',
   help: 'സഹായം തേടാം',
@@ -215,7 +221,7 @@ const ml: Copy = {
   listening: 'ശ്രദ്ധിക്കുന്നു.',
   voiceWaiting: 'മൈക്ക് താൽക്കാലികമായി ഓഫാണ്.',
   voiceError: 'ശബ്ദ നിർദേശങ്ങൾ ലഭ്യമല്ല. ബട്ടണുകൾ ഉപയോഗിക്കൂ.',
-  voiceHelp: 'നിർദേശം കഴിഞ്ഞ് “പരിശീലനം”, “എഴുന്നേൽക്കണം”, “തല ചുറ്റുന്നു” എന്നിവ പറയാം. “തലകറക്കത്തെക്കുറിച്ച്” എന്നു പറഞ്ഞശേഷം “എഴുന്നേൽക്കുമ്പോൾ”, “കിടക്കയിൽ തിരിയുമ്പോൾ” അല്ലെങ്കിൽ “മറ്റൊരു സമയത്ത്” എന്നു പറയാം. “മാതൃക കാണൂ”, “ഇവിടെ നിർത്താം”, “കഴിഞ്ഞു” എന്നിവയും പറയാം. പരിശീലനം പഠിച്ചിട്ടുണ്ടെന്ന് ബട്ടൺ അമർത്തി ഉറപ്പാക്കണം. “ഇരുവശത്തേക്കും”, “മുകളിലേക്കും താഴേക്കും”, “തുടങ്ങൂ”, “കാത്തിരിക്കൂ”, “തുടരൂ”, “വ്യക്തമായി കണ്ടു, സുഖമാണ്”, “അക്ഷരം മങ്ങി”, “നിർത്തൂ” എന്നിവ പറയാം.',
+  voiceHelp: 'നിർദേശം കഴിഞ്ഞ് “പരിശീലനം”, “എഴുന്നേൽക്കണം”, “തല ചുറ്റുന്നു” എന്നിവ പറയാം. “തലകറക്കത്തെക്കുറിച്ച്” എന്നു പറഞ്ഞശേഷം “എഴുന്നേൽക്കുമ്പോൾ”, “കിടക്കയിൽ തിരിയുമ്പോൾ” അല്ലെങ്കിൽ “മറ്റൊരു സമയത്ത്” എന്നു പറയാം. “ഒരു ചിത്രം”, “രണ്ടു ചിത്രങ്ങൾ”, “മാതൃക കാണൂ”, “ഇവിടെ നിർത്താം”, “കഴിഞ്ഞു” എന്നിവയും പറയാം. പരിശീലനം പഠിച്ചിട്ടുണ്ടെന്ന് ബട്ടൺ അമർത്തി ഉറപ്പാക്കണം. “ഇരുവശത്തേക്കും”, “മുകളിലേക്കും താഴേക്കും”, “തുടങ്ങൂ”, “കാത്തിരിക്കൂ”, “തുടരൂ”, “വ്യക്തമായി കണ്ടു, സുഖമാണ്”, “അക്ഷരം മങ്ങി”, “ചിത്രം മങ്ങി”, “നിർത്തൂ” എന്നിവ പറയാം.',
   family: 'കുടുംബവും സാങ്കേതിക വിവരങ്ങളും',
   back: 'തിരികെ',
   close: 'അടയ്ക്കുക',
@@ -360,7 +366,7 @@ const ml: Copy = {
   journalNote: 'ഈ ബ്രൗസറിൽ മാത്രം. ദിവസക്കണക്കും സാധാരണ ചലനവേഗവും ഏഴ് ദിവസം കഴിഞ്ഞാൽ നീങ്ങും. ഡെമോ ഉൾപ്പെടില്ല.',
   journalError: 'പരിശീലന വിവരം സൂക്ഷിക്കാൻ കഴിഞ്ഞില്ല.',
   clearHistory: 'കണക്കും ചലനവേഗവും മായ്ക്കുക',
-  confirmHistory: 'ഏഴ് ദിവസത്തെ കണക്കും ചലനവേഗവും മായ്ക്കണോ?',
+  confirmHistory: 'ഏഴ് ദിവസത്തെ കണക്കും ചലനവേഗവും റിപ്പോർട്ടും മായ്ക്കണോ?',
   totalSpeed: 'ആകെ ചലനവേഗം',
   rawSpeed: 'അളന്ന വേഗം',
   tenSeconds: 'കഴിഞ്ഞ 10 സെക്കൻഡ്',
@@ -376,7 +382,7 @@ const ml: Copy = {
   practiceLength: 'പരിശീലന സമയം',
   standingLength: 'എഴുന്നേൽക്കാനുള്ള തയ്യാറെടുപ്പ്',
   slowerCount: 'വേഗം കുറയ്ക്കാനുള്ള നിർദേശങ്ങൾ',
-  coverage: 'ക്യാമറ പ്രവർത്തിച്ച സമയം',
+  coverage: 'വിശ്രമം ഉൾപ്പെടെ ക്യാമറ പ്രവർത്തിച്ച സമയം',
   completed: 'പൂർത്തിയായി',
   stopped: 'നിർത്തി',
   interrupted: 'സഹായം തേടി',

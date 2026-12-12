@@ -165,6 +165,7 @@ it.each([
   ['Up and down', 'vertical'], ['മുകളിലേക്കും താഴേക്കും', 'vertical'],
   ['Clear and comfortable', 'clear'], ['വ്യക്തമായി കണ്ടു, സുഖമാണ്', 'clear'],
   ['X is blurry', 'blur'], ['അക്ഷരം മങ്ങി', 'blur'],
+  ['Picture is blurry', 'blur'], ['The pictures are blurry', 'blur'], ['ചിത്രം മങ്ങി', 'blur'], ['ചിത്രങ്ങൾ മങ്ങി', 'blur'],
   ['Stop and rest', 'blur'], ['നിർത്തി വിശ്രമിക്കാം', 'blur'],
   ['Dizziness advice', 'supported'], ['തലകറക്കത്തെക്കുറിച്ച്', 'supported'],
   ['Show me the exercise', 'watch'], ['വ്യായാമം കാണിക്കൂ', 'watch'],
@@ -175,6 +176,9 @@ it.each([
   ['Turning in bed', 'rolling'], ['കിടക്കയിൽ തിരിയുമ്പോൾ', 'rolling'],
   ['Other or unsure', 'unsure'], ['മറ്റു സമയത്ത് / അറിയില്ല', 'unsure'],
   ['Watch a 3D example', 'watch'], ['മാതൃക കാണൂ', 'watch'],
+  ['One target', 'oneTarget'], ['1 target', 'oneTarget'], ['ഒരു ചിത്രം', 'oneTarget'], ['ഒരു ലക്ഷ്യം', 'oneTarget'],
+  ['Two targets, please', 'twoTargets'], ['2 targets', 'twoTargets'], ['Two pictures', 'twoTargets'],
+  ['രണ്ടു ചിത്രങ്ങൾ', 'twoTargets'], ['രണ്ട് ചിത്രങ്ങൾ', 'twoTargets'], ['രണ്ട് ലക്ഷ്യങ്ങൾ', 'twoTargets'],
   ['Pause example', 'pause'], ['Resume example', 'resume'],
   ['Watch again', 'rewatch'], ['വീണ്ടും കാണൂ', 'rewatch'],
   ['Finish here', 'finishLesson'], ['ഇവിടെ നിർത്താം', 'finishLesson'],
@@ -203,6 +207,8 @@ it('ignores prior, interim, negated, ambiguous and non-navigation speech', async
     'no water', 'water or medicine', 'take more medicine', 'വെള്ളം വേണ്ട', 'എനിക്ക് ബാലൻസ് ഉണ്ട്',
     "don't walk around", 'a walk or water', 'നടക്കാൻ വേണ്ട', 'നടത്തം വേണ്ട', 'I feel steady enough to walk',
     'send', 'call 112', 'വിളിക്കൂ', 'അയയ്ക്കൂ', 'എഴുന്നേൽക്കരുത്',
+    'one target or two targets', 'not two targets', 'two targets and start', 'രണ്ട് ചിത്രങ്ങൾ വേണ്ട',
+    'turn your head', 'sun', 'leaf', 'look at the sun', 'ഞാൻ പഠിച്ചിട്ടുണ്ട്',
   ]) started[0].onresult?.(speech(phrase))
   expect(onCommand).not.toHaveBeenCalled()
   started[0].onresult?.(speech('stand up', 'I feel dizzy'))
@@ -213,6 +219,8 @@ it('ignores prior, interim, negated, ambiguous and non-navigation speech', async
 it.each([
   ['en-IN', ['water', 'stop', 'restroom'], 'stop'],
   ['en-IN', ['walk around', 'I feel dizzy'], 'unwell'],
+  ['en-IN', ['two targets', 'stop'], 'stop'],
+  ['ml-IN', ['രണ്ട് ചിത്രങ്ങൾ', 'തല ചുറ്റുന്നു'], 'unwell'],
   ['ml-IN', ['നടക്കാൻ', 'നിർത്തൂ'], 'stop'],
   ['ml-IN', ['മരുന്ന്', 'നിർത്തൂ', 'തല ചുറ്റുന്നു'], 'unwell'],
 ] as const)('prioritizes a safety exit over a spoken intention in one %s result', async (locale, words, exit) => {

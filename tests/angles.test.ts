@@ -32,14 +32,57 @@ describe('head rotation', () => {
     const first = tracker.measure(compose(direction, rotation('z', 30)), 100)!
     expect(first.yawDeg).toBeCloseTo(12)
     expect(first.pitchDeg).toBeCloseTo(-16)
+    expect(first.rollDeg).toBeCloseTo(30)
     expect(first.smoothedYawDeg).toBeCloseTo(3)
     expect(first.smoothedPitchDeg).toBeCloseTo(-4)
+    expect(first.smoothedRollDeg).toBeCloseTo(7.5)
     expect(first.filteredSpeedDps).toBeCloseTo(50)
     expect(first.swayDeg).toBeCloseTo(2.5)
     const next = tracker.measure(compose(direction, rotation('z', -20)), 200)!
+    expect(next.rollDeg).toBeCloseTo(-20)
+    expect(next.smoothedRollDeg).toBeCloseTo(0.625)
     expect(next.yawSpeedDps).toBeCloseTo(0)
     expect(next.totalSpeedDps).toBeCloseTo(500)
     expect(next.filteredSpeedDps).toBeCloseTo(37.5)
+  })
+
+  it('recovers a mixed pose with roll from a scaled and translated transform', () => {
+    const tracker = new MotionTracker()
+    const pose = compose(compose(yaw(-32), rotation('x', 27)), rotation('z', -13))
+    tracker.measure(pose, 0)
+    pose.data = pose.data.map((value, i) => i < 12 ? value * 3.75 : value)
+    pose.data.splice(12, 3, 210, -41, -95)
+    const sample = tracker.measure(pose, 100)!
+    expect(sample.yawDeg).toBeCloseTo(-32)
+    expect(sample.pitchDeg).toBeCloseTo(27)
+    expect(sample.rollDeg).toBeCloseTo(-13)
+    expect(sample.smoothedRollDeg).toBeCloseTo(-13)
+    expect(sample.filteredSpeedDps).toBeCloseTo(0)
+    expect(sample.totalSpeedDps).toBeCloseTo(0)
+  })
+
+  it.each([-1, 1])('filters signed roll over the shortest arc from the %i side', sign => {
+    const tracker = new MotionTracker()
+    tracker.measure(rotation('z', 179 * sign), 0)
+    const first = tracker.measure(rotation('z', -179 * sign), 100)!
+    expect(first.rollDeg).toBeCloseTo(-179 * sign)
+    expect(first.smoothedRollDeg).toBeCloseTo(179.5 * sign)
+    expect(first.totalSpeedDps).toBeCloseTo(20)
+    expect(first.filteredSpeedDps).toBeCloseTo(0)
+    expect(first.swayDeg).toBeCloseTo(0)
+    const second = tracker.measure(rotation('z', -177 * sign), 200)!
+    expect(second.smoothedRollDeg).toBeCloseTo(-179.625 * sign)
+  })
+
+  it('resets the roll filter on tracking loss or a gap longer than 250 ms', () => {
+    const tracker = new MotionTracker()
+    tracker.measure(rotation('z', 20), 0)
+    expect(tracker.measure(rotation('z', 40), 250)!.smoothedRollDeg).toBeCloseTo(25)
+    expect(tracker.measure(rotation('z', -16), 501)).toBeNull()
+    expect(tracker.measure(rotation('z', -20), 600)!.smoothedRollDeg).toBeCloseTo(-17)
+    expect(tracker.measure(null, 650)).toBeNull()
+    expect(tracker.measure(rotation('z', 10), 700)).toBeNull()
+    expect(tracker.measure(rotation('z', 2), 800)!.smoothedRollDeg).toBeCloseTo(8)
   })
 
   it('seeds from one pose, measures capture intervals, and ignores scale and translation', () => {
@@ -59,7 +102,7 @@ describe('head rotation', () => {
     expect(tracker.measure(yaw(-12), 225)!.totalSpeedDps).toBeCloseTo(0)
   })
 
-  it.each(['x', 'z'] as const)('uses pitch but excludes roll from head movement for %s', axis => {
+  it.each(['x', 'z'] as const)('reports both axes but excludes roll from pacing speed for %s', axis => {
     const tracker = new MotionTracker()
     tracker.measure(rotation(axis, -12), 0)
     const sample = tracker.measure(rotation(axis, 18), 200)!
@@ -67,6 +110,8 @@ describe('head rotation', () => {
     expect(sample.yawSpeedDps).toBe(0)
     expect(sample.pitchDeg).toBeCloseTo(axis === 'x' ? 18 : 0)
     expect(sample.smoothedPitchDeg).toBeCloseTo(axis === 'x' ? -4.5 : 0)
+    expect(sample.rollDeg).toBeCloseTo(axis === 'z' ? 18 : 0)
+    expect(sample.smoothedRollDeg).toBeCloseTo(axis === 'z' ? -4.5 : 0)
     expect(sample.filteredSpeedDps).toBeCloseTo(axis === 'x' ? 37.5 : 0)
   })
 

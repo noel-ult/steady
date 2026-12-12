@@ -6,7 +6,7 @@ import { patterns, type SessionSummary } from '../src/types'
 import type { MotionSample } from '../src/vision/angles'
 
 const prior: SessionSummary = { mode: 'practice', activeSeconds: 30, trackedSeconds: 4, slowerCueCount: 0, outcome: 'stopped' }
-type Action = Exclude<Intent['type'], 'tracking' | 'movement'> | Intent
+type Action = Exclude<Intent['type'], 'tracking' | 'movement' | 'shiftStage'> | Intent
 function model() {
   let state: Session = { ...initialSession(), last: prior }
   return (action: Action, now = 0) => {
