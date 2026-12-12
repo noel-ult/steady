@@ -146,7 +146,8 @@
 .practice-view:lang(ml) h1 { min-height: 3.2em; }
 .anchor-slot { display: grid; place-items: center; min-height: 7.6rem; }
 .anchor-letter {
-  font-size: clamp(8rem,min(37cqi,31svh),20rem);
+  /* Keep the controls in reach on short screens, use extra height for the seated target. */
+  font-size: clamp(8rem, min(47cqi, max(30svh, 58svh - 13.5rem)), 24rem);
   font-weight: 800;
   line-height: 1;
   color: #0b2741;
@@ -193,6 +194,18 @@
 .compact-reading { color: var(--color-teal); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 @media (min-width: 68rem) {
   .compact-reading { display: none; }
+  .practice-view {
+    min-height: min(60rem, calc(100svh - var(--header-height)));
+    gap: clamp(.4rem, 1svh, .75rem);
+    padding-block: 1rem max(1rem, env(safe-area-inset-bottom));
+  }
+  .practice-view .cue-slot { font-size: 1.45rem; }
+  .practice-view .action { font-size: clamp(1.25rem, min(3.2svh, 2.4cqi), 1.92rem); }
+  .practice-view:lang(ml) h1 { min-height: 3.1em; font-size: clamp(1.8rem, 5svh, 2.62rem); }
+  .split-target .practice-view:lang(en) h1 {
+    font-size: clamp(2rem, min(6.4cqi,6.4svh),4.1rem);
+    min-height: 1.6em;
+  }
 }
 @media (hover:hover) {
   .action.primary:hover { background: #003f44; }

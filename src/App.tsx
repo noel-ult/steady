@@ -68,7 +68,8 @@ export function App() {
   }
 
   return (
-    <div className="app" lang={locale} data-mode={mode} onClickCapture={guidance.unlock}>
+    <div className="app" lang={locale} data-mode={mode} onClickCapture={guidance.unlock}
+      onKeyDown={event => { if (familyOpen && event.key === 'Escape') setShowFamily(false) }}>
       <Header
         locale={locale} changeLocale={guidance.changeLocale}
         sound={sound} toggleSound={guidance.toggleSound}

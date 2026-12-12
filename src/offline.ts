@@ -29,7 +29,7 @@ async function prepareCamera() {
     // Use the same cache as the Workbox route. A failed download never fails SW installation.
     const missing: string[] = []
     for (const url of assets) {
-      if (!(await cache.match(url))) missing.push(url)
+      if (!(await cache.match(url, { ignoreVary: true }))) missing.push(url)
     }
     if (missing.length) await cache.addAll(missing)
     update('ready', 'ready')

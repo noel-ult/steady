@@ -151,6 +151,28 @@ main { container-type: inline-size; min-width: 0; flex: 1; }
 .mode-arrow { margin-inline-start: auto; width: 1.17em; height: 1.17em; filter: drop-shadow(0 1px 5px #102a4373); }
 .home-view:lang(ml) h1, .mode-card:lang(ml) span { line-height: 1.45; letter-spacing: 0; }
 .mode-card:lang(ml) .mode-label { font-size: .85em; }
+@media (min-width: 68rem) {
+  .app { --header-height: clamp(5rem, 10.75svh, 6.65rem); }
+  .app[data-mode=home] { --header-height: clamp(5rem, 13svh, 8.3rem); }
+  .header-wrap { padding-block: .5rem; min-height: calc(var(--header-height) - 1px); }
+  .app[data-mode=home] .header-wrap { padding-inline: 2.1vw; }
+  .app[data-mode=home] .brand {
+    font-size: clamp(2.7rem, min(4.5vw, 6.65svh), 4.45rem);
+    gap: .18em;
+  }
+  .app[data-mode=home] .brand img { width: 2.02em; }
+  .header-controls .tool { font-size: clamp(1rem, min(1.8vw, 2.72svh), 1.7rem); }
+  .home-view { padding-top: 5.35svh; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  .home-view h1 {
+    font-size: clamp(2.3rem, min(5.42cqi,8.5svh), 5.35rem);
+    margin-bottom: 4.6svh;
+  }
+  .home-view:lang(ml) h1 { font-size: clamp(2.2rem, min(4.7cqi,6.8svh),4.6rem); }
+}
+@media (min-width: 68rem) and (max-height: 880px) {
+  .home-view { padding-top: 4.5svh; }
+  .home-view h1 { margin-bottom: 4.1svh; }
+}
 @media (hover:hover) {
   .tool:not([aria-expanded=true],[aria-pressed=true]):hover { background: #ecf6f5; border-color: var(--color-teal); }
   .mode-card:hover { box-shadow: 0 .18em .45em #101d3230; }

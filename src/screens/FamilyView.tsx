@@ -114,6 +114,13 @@ function Telemetry({ t, session, history, toggleCoaching }: Pick<Props, 'session
           <h3>{t.camera}</h3>
           <span className={tracking === 'live' ? 'live-indicator' : ''}>{tracking === 'timed' ? t.timedStatus : t[tracking]}</span>
           {!replay && fps > 0 && <span className="ml-auto">{fps} fps</span>}
+          {phase === 'home' && <button type="button" className="action secondary sample-button" onClick={() => {
+            setCursor(0)
+            setReplay(replay ? null : simulatedRun())
+          }}>
+            {replay ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+            {replay ? t.replayEnd : t.replay}
+          </button>}
         </div>
         {session.issue && <p className="panel-note">{t[session.issue]}</p>}
         {replay && <p className="sample-label" role="status">{t.simulated}</p>}
@@ -132,13 +139,6 @@ function Telemetry({ t, session, history, toggleCoaching }: Pick<Props, 'session
       <section>
         <Switch label={t.coaching} checked={coaching} onToggle={toggleCoaching} describedBy="demo-note" />
         <p className="panel-note" id="demo-note">{t.demoNote}</p>
-        {phase === 'home' && <button type="button" className="action secondary" onClick={() => {
-          setCursor(0)
-          setReplay(replay ? null : simulatedRun())
-        }}>
-          {replay ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
-          {replay ? t.replayEnd : t.replay}
-        </button>}
       </section>
     </>
   )
@@ -147,9 +147,7 @@ function Telemetry({ t, session, history, toggleCoaching }: Pick<Props, 'session
 export function FamilyView(props: Props) {
   const { t, close, session, contact, save, voiceAvailable, voiceFailed, listening, toggleVoice } = props
   return (
-    <aside id="family" className="family-panel" aria-labelledby="family-heading" onKeyDown={e => {
-      if (e.key === 'Escape') close()
-    }}>
+    <aside id="family" className="family-panel" aria-labelledby="family-heading">
       <div className="panel-heading">
         <h2 tabIndex={-1} id="family-heading">{t.family}</h2>
         <button type="button" aria-label={t.close} onClick={close}><X aria-hidden="true" /></button>
