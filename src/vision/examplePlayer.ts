@@ -21,6 +21,7 @@ export function startExamplePlayer({ poseAt, onFrame, onError }: ExampleOptions)
   const controller = new AbortController()
   const { signal } = controller
   let sheet: ImageBitmap | undefined
+  let tileContext: OffscreenCanvasRenderingContext2D | null = null
   let worker: Worker | undefined
   let deadline: ReturnType<typeof setTimeout>
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -38,6 +39,7 @@ export function startExamplePlayer({ poseAt, onFrame, onError }: ExampleOptions)
     pending = undefined
     worker?.terminate()
     sheet?.close()
+    tileContext = null
     worker = sheet = undefined
   }
 
@@ -91,7 +93,16 @@ export function startExamplePlayer({ poseAt, onFrame, onError }: ExampleOptions)
       const pose = poseAt(ms)
       const tile = nearestStill({ yaw: -pose.yaw, pitch: pose.pitch })
       const w = sheet.width / sheetSize, h = sheet.height / sheetSize
-      bitmap = await createImageBitmap(sheet, (tile % sheetSize) * w, Math.floor(tile / sheetSize) * h, w, h)
+      const x = (tile % sheetSize) * w, y = Math.floor(tile / sheetSize) * h
+      if (tileContext) {
+        // A crop of an ImageBitmap can still share its source sheet. In Zen
+        // the worker read tile zero for every pose after transfer. Give the
+        // worker an independent, tile-sized image with a zero origin.
+        tileContext.drawImage(sheet, x, y, w, h, 0, 0, w, h)
+        bitmap = tileContext.canvas.transferToImageBitmap()
+      } else {
+        bitmap = await createImageBitmap(sheet, x, y, w, h)
+      }
       if (signal.aborted || paused) {
         bitmap.close()
         clearTimeout(deadline)
@@ -144,6 +155,10 @@ export function startExamplePlayer({ poseAt, onFrame, onError }: ExampleOptions)
     if (signal.aborted) return image.close()
     sheet = image
     if (!image.width || !image.height || image.width % sheetSize || image.height % sheetSize) return fail()
+    if (typeof OffscreenCanvas !== 'undefined' && typeof OffscreenCanvas.prototype.transferToImageBitmap === 'function') {
+      const surface = new OffscreenCanvas(image.width / sheetSize, image.height / sheetSize)
+      tileContext = surface.getContext('2d', { alpha: false })
+    }
 
     timeout(cached ? WORKER_MS : DOWNLOAD_MS)
     worker = new Worker(new URL('./face.worker.ts', import.meta.url), { type: 'module' })
