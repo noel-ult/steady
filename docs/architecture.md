@@ -6,6 +6,7 @@ Steady gives an older adult one thing to focus on, one thing to remember, or a s
 
 | Design question | What the prototype does | What a judge can verify |
 | --- | --- | --- |
+| What can I do before I have an exercise plan? | Ask about a past episode, give seated guidance and offer a watch-only 3D illustration. | Hear advice in either language and finish without opening the camera or doing an exercise. |
 | Can I keep a target clear while moving my head? | Show the taught movement, keep the X still, optionally count returns to centre and ask about clarity after each rest. | Watch tracking during movement and confirm the next round waits for a response. |
 | What was I getting up for? | Keep the intention visible and ask how the person feels before and after a possible rise. | Choose Walk around. Head movement, tracking loss and silence must never trigger a rise cue. |
 | What day is it, and how do I get help? | Show local time of day, stationary guidance and the shortest available route to family or emergency help. | Interrupt a practice. Observe the timer, camera, leaves, commands and drawer disappear. |
@@ -18,8 +19,14 @@ Each row is a text wireframe, read from top to bottom. The persistent header con
 
 | Screen | Reading order | Action or transition |
 | --- | --- | --- |
-| Home | How are you feeling? → I feel dizzy or unwell → I’m feeling okay → I’m about to stand up | Help first, then two-minute practice and the 30-second guide. No automatic sitting detection. |
-| Practice setup | Back and repeat → seated setup → Side to side / Up and down → Camera guidance → Start → Help | No direction or camera selected by default. Start needs a choice of taught movement. The user can start without waiting for a pending camera. |
+| Home | How are you feeling? → I feel dizzy or unwell → I’m feeling okay → I’m about to stand up | Help first, then the guided seated session and the 30-second guide. No automatic sitting detection. |
+| Welcome | Back and repeat → seated 3D guide → support back and feet → optional Mirror my head → I’m seated and well / Help | A neutral portrait is shown first. The mirror releases the camera after a minute or when leaving. |
+| Previous episode | When have you felt dizzy? → After getting up / Turning in bed / Other or unsure → Watch a 3D example / Help | Ask about the past while seated. The user can skip the question. No symptom is inferred. |
+| Seated advice | Previous choice → portrait → spoken and written guidance → Done / Watch a 3D example / Help | Discuss a blood pressure check, a positional assessment or the timing and duration of symptoms. No movement or test is requested. |
+| 3D example | Just watch → 3D model → Keep your own head still → current illustration and Pause / Resume / Watch again → Finish here / My therapist taught me this / Help | The character turns, then nods, then stops. The primary exit always leads to rest and advice to seek assessment. Watching starts no exercise. |
+| Rest here | Portrait → stay seated and seek advice → Done / Help | No time limit, tracking or practice record. |
+| Before moving | Stationary X → clear and comfortable while still? → Clear and comfortable / Stop and rest / Help | Only accessible after an explicit button confirms prior instruction. No voice command or timer can grant that confirmation. |
+| Practice setup | Back and repeat → portrait and seated setup → Side to side / Up and down → Camera guidance → Start → Help | No direction or camera selected by default. Start needs a choice of taught movement. The user can start without waiting for a pending camera. |
 | Focus | Round and time left → Keep the X clear → movement direction → stationary X → estimated returns and optional leaves → Pause / Stop → Help | The direction is spoken. Only live tracking can enable leaves. Demo coaching may cue Slower or start rest early. |
 | Rest | Time left → Relax and rest → empty target space → same controls | Each block includes 20 seconds of focus and 10 seconds of rest. A rest suspends counting, adaptation and coaching. |
 | Clarity | Round → Did the X stay clear? → optional cumulative count → Clear and comfortable / Stop and rest / Help | Stop capture. Await a response with no time limit. Continue the next block or finish after the fourth. Stopping here records a stopped session. The synthetic demonstration runs continuously. |
@@ -32,8 +39,8 @@ Each row is a text wireframe, read from top to bottom. The persistent header con
 | Readiness | Same intention → Do you feel steady? → horizon → I feel steady → Stay seated → Help | No timeout. The affirmative button takes the timer’s space. Neither exit moves. Voice cannot confirm readiness. |
 | Conditional rise cue | Intention → conditional reminder to hold support and pause → horizon → Help / Stop | Keep holding support. The app assumes no change in posture. Hiding the page releases capture and skips to the follow-up. |
 | Follow-up | If you stood up, how do you feel? → sit back down safely and get help if dizzy or unsure → Help / I feel okay | Appears after 14 seconds or on returning from a hidden rise screen. There is no need to reach for the screen. Local voice users can say Done to end the guide. No response leaves the screen in place. |
-| Help | Local weekday and day period → Sit or lie down safely. → Don’t stand while dizzy. → still teal horizon → Message family / Call family or request for nearby help → Call 112 now and warning → Home | No exercise, sensor or drawer controls. The message link opens a draft. A copyable backup is provided, with specific Apple SMS instructions. Home clears the help flag. |
-| Family & technology | Close → Demo video → source and fps → live face mesh → yaw and pitch → speed graph → leaf visibility → recent sway graph → baseline, threshold, feedback and phase → seven-day log → last session → demo coaching → contact → local voice → offline status | Toggle with the chart or Shift+D. Escape closes. Home also offers Replay sample. The drawer is local to this device. |
+| Help | Local weekday and day period → Sit or lie down safely. → Don’t stand while dizzy. → still teal horizon → Message family / Call family or request for nearby help → Call 112 now and warning → Guide me while I rest → Home | No exercise, sensor or drawer controls. The warning plays before optional rest guidance. The message link opens a draft. A copyable backup is provided, with specific Apple SMS instructions. Home clears the help flag. |
+| Family & technology | Close → Demo video → source and fps → live face mesh and 3D head during focus → yaw and pitch → speed graph → leaf visibility → recent sway graph → baseline, threshold, feedback and phase → seven-day log → last session → demo coaching → contact → local voice → offline status | Toggle with the chart or Shift+D. Escape closes. Home also offers Replay sample. The drawer is local to this device. |
 
 ## State machine
 
@@ -41,7 +48,17 @@ The [reducer](../src/session/machine.ts) owns the activity. [useSession](../src/
 
 ```mermaid
 flowchart TD
-    H[Home] -->|Feeling okay| P[Prepare]
+    H[Home] -->|Feeling okay| L[Welcome and optional mirror]
+    L -->|Seated and well| E[Previous episode]
+    E -->|Choose one| N[Seated advice]
+    N -->|Done| H
+    E -->|Watch| X[3D illustration only]
+    N -->|Watch| X
+    X -->|Finish here| Z[Rest and seek advice]
+    Z -->|Done| H
+    X -->|Button confirms prior instruction| Y{X clear and comfortable while still?}
+    Y -->|Stop| Z
+    Y -->|Yes| P[Prepare]
     P -->|Choose taught axis and start| F[Focus]
     F -->|20 seconds or early rest| R[Rest]
     R -->|At the block boundary| C{Clear and comfortable?}
@@ -68,15 +85,20 @@ flowchart TD
 ```
 
 - **Clock.** Active seconds come from `performance.now()` minus a monotonic origin. Callbacks recalculate the next boundary. A delayed paint cannot accumulate timer drift. The clock clamps delayed ticks and camera coverage at the next check-in. The four blocks total two active minutes. Waiting at questions does not consume active time. An early rest shortens only the current focus interval.
-- **Interruptions.** Pause or a hidden tab freezes a running activity, stops capture and cancels speech. Resume restores the elapsed offset. Back, Stop and Stay seated return Home. Hidden preparation cancels camera setup. Before selection, no timer runs. Once selected, other intentions are ignored until exit.
+- **Illustration.** The [3D guide](coach-head.md) uses two 12-second steps, then awaits the user indefinitely. Hiding the page pauses the example. Resume starts the current step again, including its narration. The seated advice, mirror, illustration and first clarity question contribute no practice time or journal entry.
+- **Interruptions.** Pause or a hidden tab freezes a running practice, stops capture and cancels speech. Resume restores the elapsed offset. Back during preparation returns to the prior check. Stop and Stay seated return Home. Hidden preparation cancels camera setup. Before selection, no standing timer runs. Once selected, other intentions are ignored until exit.
 - **Help.** The unwell action wins over every activity. It discards the intention, stops media, the worker and commands, and replaces pending speech with the help cue if enabled. A session-storage flag restores Help on reload when available. A family or emergency link silences playback. External navigation cannot restart a routine.
 - **Drawer.** Home and practice allow opening and closing without changing elapsed time. The shortcut ignores text editing, key repeats and modifier combinations. Entering standing or Help closes the drawer. At narrow widths the panel follows the main task, with a direct Help exit. On a laptop the target keeps its original position when the drawer opens or closes mid-session.
 - **Sources.** Turning on Demo video ends a running real practice and starts a labelled two-minute demo. Turning it off returns Home. Demo sessions never replace the last real summary, save a baseline or add to daily totals. The separate ten-second sample is available only on Home. Ending it restores the real readings.
-- **Voice.** A local pack, explicit opt-in and actual microphone capture are required. Recognition pauses while prompts play. Help, returning Home, changing language and hiding the page end opt-in. Commands cannot consent to a camera, confirm standing, send or dial. Large touch controls remain available.
+- **Voice.** A local pack, explicit opt-in and actual microphone capture are required. Recognition pauses while prompts play. Help, returning Home, changing language and hiding the page end opt-in. Commands cannot consent to a camera, confirm prior instruction or standing, send or dial. Large touch controls remain available.
 
-- A second pointer press within 450 ms and 22 CSS pixels of a tap that just changed screens cannot activate a new action beneath it. Help and keyboard or assistive activations remain immediate. Distinct buttons prevent a held Stop press from becoming a positive answer as the follow-up appears.
+- **Control stability.** A second pointer press within 450 ms and 22 CSS pixels of a tap that just changed screens cannot activate a new action beneath it. Help and keyboard or assistive activations remain immediate. Distinct buttons prevent a held Stop press from becoming a positive answer as the follow-up appears. The seated setup reserves space for the portrait and camera notices. During practice the X, Pause, Stop and Help stay fixed across tracking loss and recovery.
 
 ## Interpreting camera feedback
+
+The optional mirror reads the latest yaw and pitch from memory and reverses yaw to behave like a front-facing preview. A pose more than 250 ms old returns to neutral. In a watch-only example, [lesson.ts](../src/session/lesson.ts) supplies the model motion. The illustration does not sample anyone’s head or eyes.
+
+During a real practice block the selected axis determines the first spoken direction. At ten seconds, the timer-only path can give the second instruction. With camera guidance a new observed return within the current block and a live face are required. Otherwise Steady reminds the user to rest if the letter blurs. A Slower cue cancels the opposite direction for that block. If there is under 7.5 seconds left for a new halfway prompt, skip it. Each new round waits for the person's own comfort report. The timing allows the recordings to finish and has no therapeutic interpretation.
 
 During practice, [MovementObserver](../src/vision/movement.ts) uses the chosen axis of the smoothed yaw or pitch. It takes the first valid pose as the local reference. Two consecutive frames must corroborate a departure of at least five degrees on the same side in the raw and smoothed signal. A return to within two degrees of the reference or a crossing counts once. A gap over 250 ms, pause, rest or lost face discards any partial movement. Completed counts stay in memory for the session. They are estimates, with no quota or prescription.
 
@@ -152,11 +174,13 @@ steady/
 ├── tsconfig.json, tsconfig.app.json, tsconfig.node.json
 ├── docs/
 │   ├── architecture.md
+│   ├── coach-head.md
 │   ├── demo-video.md
 │   ├── dokploy.md
 │   └── voice.md
 ├── public/
-│   ├── audio/{en-IN,ml-IN}/         25 MP3 cues per language
+│   ├── audio/{en-IN,ml-IN}/         42 MP3 cues per language
+│   ├── coach/                       Local GLB and three WebP views
 │   ├── demo/                        attention.webm and attention.mp4
 │   ├── icons/                       PWA icons and sun mark
 │   ├── scenes/                      Three local Kerala illustrations
@@ -167,34 +191,36 @@ steady/
 ├── scripts/
 │   ├── assets.mjs                   Stage runtime files and verify model
 │   ├── camera-fixture.mjs           Create a local virtual camera for tests
+│   ├── render-coach-head.mjs        Reproduce the model's offline stills
 │   ├── render-demo.mjs              Reproduce the silent 3D loop
 │   └── qr.mjs                       Generate a code for the deployed URL
 ├── src/
 │   ├── main.tsx, App.tsx, types.ts, vite-env.d.ts
-│   ├── styles.css, activity.css, family.css
+│   ├── styles.css, activity.css, family.css, coach.css
 │   ├── offline.ts                   Service worker and separate vision cache
 │   ├── accessibility/
-│   │   ├── audio.ts, commands.ts, spokenText.ts
+│   │   ├── audio.ts, coachCopy.ts, commands.ts, spokenText.ts
 │   │   └── translations.ts, useGuidance.ts
 │   ├── components/
 │   │   ├── Header.tsx, ModeCard.tsx, Switch.tsx
 │   │   ├── Repeat.tsx, SessionControls.tsx, UnwellButton.tsx
 │   │   ├── Horizon.tsx, VisualAnchor.tsx
 │   │   ├── ContactForm.tsx, PracticeLog.tsx
-│   │   └── FaceMesh.tsx, VelocityChart.tsx
+│   │   └── CoachHead.tsx, FaceMesh.tsx, VelocityChart.tsx
 │   ├── family/
 │   │   ├── contact.ts               Storage and message link construction
 │   │   ├── journal.ts, useJournal.ts  Local totals and expiry
 │   │   └── summary.ts               Bounded motion history and coverage
 │   ├── screens/
-│   │   ├── Home.tsx, Practice.tsx, Standing.tsx
+│   │   ├── Home.tsx, Coach.tsx, Practice.tsx, Standing.tsx
 │   │   └── Unwell.tsx, FamilyView.tsx
 │   ├── session/
-│   │   ├── clock.ts, machine.ts
+│   │   ├── clock.ts, lesson.ts, machine.ts
 │   │   └── pacing.ts, useSession.ts
 │   └── vision/
 │       ├── angles.ts, adaptation.ts  Pose filter and visibility
 │       ├── movement.ts                Practice counts and visible movement
+│       ├── coachHead.ts               Bounded model poses and WebGL2 renderer
 │       ├── camera.ts, demoVideo.ts    Source selection and lifetime
 │       └── face.worker.ts, sampleTrace.ts
 ├── tests/                           Vitest units
@@ -203,7 +229,7 @@ steady/
 
 ### Offline assets and updates
 
-The service worker precaches the UI, fonts, scenes, audio, both demo clips, worker and JavaScript bundle first. The app separately saves the model, loader and WebAssembly under `steady-vision-v1` after activation. A failed optional download leaves the core app usable. The family panel reports both states. Offline availability depends on the browser retaining its caches. Finish a session and close existing tabs before loading a new deployment.
+The service worker precaches the UI, fonts, scenes, audio, 3D guide and pose sheets, both demo clips, worker and JavaScript bundle first. The app separately saves the Face Landmarker model, loader and WebAssembly under `steady-vision-v1` after activation. A failed optional download leaves the core app usable, including the watch-only example. The family panel reports both states. Offline availability depends on the browser retaining its caches. Finish a session and close existing tabs before loading a new deployment.
 
 The [Google Face Landmarker float16 v1 bundle](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) is checked against SHA-256 in `scripts/assets.mjs`. Keep the model and runtime versions together. When changing either binary, update the versioned paths and cache name in the build script, worker, offline code, Vite config, tests and CI. Update the model checksum only after verifying the replacement source. Noto font licenses and MediaPipe notices are copied into the image under `/notices/`. The local illustrations and Steady sun mark were generated for this prototype.
 
@@ -211,7 +237,7 @@ The [Google Face Landmarker float16 v1 bundle](https://storage.googleapis.com/me
 
 | Where | Contents | Lifetime |
 | --- | --- | --- |
-| Memory | One intention, a practice axis and estimated returns, the latest mesh when the drawer is open, ten seconds of numeric readings, the last real session summary and command opt-in | The intention clears on exit or Help. Closing capture drops readings. Reload drops the summary and command opt-in. |
+| Memory | One past symptom choice or intention, a practice axis and estimated returns, the latest mesh when the drawer is open, ten seconds of numeric readings, the last real session summary and command opt-in | The past symptom choice clears on leaving advice. The intention clears on exit or Help. Closing capture drops readings. Reload drops the summary and command opt-in. |
 | Session storage | `steady:help` return flag | Until explicit Home or the tab session ends |
 | Local storage | `steady:locale`, `steady:sound` and optional `steady:family:v1` name, international number and channel | This browser until changed or cleared. Family contact is visible to anyone who can use the browser. |
 | Local storage | `steady:journal:v1` with calendar day, practice count, active seconds, tracked seconds, background reductions and one learned baseline with its own day | Today and six preceding local dates. Prune on app launch, read, write, midnight and page return. Clear history and baseline on Home requires confirmation. |
@@ -219,13 +245,15 @@ The [Google Face Landmarker float16 v1 bundle](https://storage.googleapis.com/me
 
 A real practice of at least one second contributes once on completion, interruption or stop. It is assigned to its local end date. The daily report excludes demos, raw sensor data, contact and intentions. Camera coverage is tracked seconds divided by active seconds, excluding setup and pauses. A background reduction counts a UI event only. A shared browser cannot distinguish different people. Clearing history also clears the in-memory last session on that page. If storage is blocked, the session can still run. A contact saved only in memory is lost on reload.
 
-The [English and Malayalam recordings](voice.md) play through Web Audio. Repeating the same instruction within 1.5 seconds is ignored. A different or urgent prompt can interrupt immediately. When a recording fails, speech synthesis may use a matching local device voice. Written guidance remains if both paths fail. Before the service worker takes control, playing an intention requests all four clips in a fixed order so the individual filename does not identify the choice. Both direction cues are fetched as a group for the same reason. As with other static sites, HTTP requests for the app and its assets can appear in hosting logs.
+The [English and Malayalam recordings](voice.md) play through Web Audio. Repeating the same instruction within 1.5 seconds is ignored. A different or urgent prompt can interrupt immediately. When a recording fails, speech synthesis may use a matching local device voice. Written guidance remains if both paths fail. Before the service worker takes control, playing an intention requests all four clips in a fixed order so the individual filename does not identify the choice. The same grouping applies separately to past symptoms, movement directions and follow-up cues. As with other static sites, HTTP requests for the app and its assets can appear in hosting logs.
 
 ### Family handoff
 
 Only an explicit tap opens a composer or dialer. The [WhatsApp click-to-chat link](https://faq.whatsapp.com/5913398998672934/) carries the digits and URL-encoded message. The [SMS URI](https://www.rfc-editor.org/rfc/rfc5724.html#section-2.3) includes a body where supported. [Apple’s SMS scheme](https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/SMSLinks/SMSLinks.html) uses a number-only destination with a copy and paste fallback. No intention, measurement, name or location is added to the draft. The user must tap Send and may need connectivity, a SIM or a compatible app. There is no delivery receipt or automatic emergency dispatch.
 
 ## Safety boundaries
+
+When symptoms have no established cause, the main path offers seated support, an optional illustration and questions to discuss with a clinician. An [Epley maneuver](https://www.hopkinsmedicine.org/health/treatment-tests-and-therapies/home-epley-maneuver) depends on clinical findings, the affected ear and whether the maneuver is appropriate for the person. The app never selects one from a reported trigger or a camera reading.
 
 The X gives the eyes a fixed reference during a movement that a therapist has already taught. The user reports whether it stayed clear. The app cannot test the vestibulo-ocular reflex, diagnose a cause of dizziness, or prescribe a treatment. [The APTA guideline](https://pubmed.ncbi.nlm.nih.gov/34864777/) applies to diagnosed peripheral vestibular hypofunction. A visual target alone does not treat a dizzy spell. Individual care requires a qualified clinician.
 
@@ -244,10 +272,10 @@ This schedule assumes the local audio, illustrations, model and licensed demo cl
 | Hour | Build in this order | Acceptance check |
 | --- | --- | --- |
 | 1 | Create the Vite, React, TypeScript and Tailwind shell. Add the three bilingual cards, large controls, shared reducer and immediate Help exit. | Keyboard and touch can enter and leave each path. No permission prompts at launch. |
-| 2 | Build taught movement selection, a stationary X, focus, rest and untimed clarity questions. | Four focus and rest blocks finish in 120 active seconds. Background time is excluded. |
+| 2 | Build seated support, previous-episode choices and an optional watch-only example. Gate the X and direction selection behind prior instruction. | A visitor can hear advice and finish without moving. A trained user gets four blocks in 120 active seconds, separated by clarity questions. |
 | 3 | Add user-initiated camera capture, the worker and local model. Validate matrices and measure EMA yaw, pitch, velocity and spread. | A known mixed rotation matches the math. Missing tracking goes quiet and timed practice continues. |
 | 4 | Build the leaf layer, adaptive filter, conservative learning and motion preferences. | Synthetic quiet readings reveal leaves after opt-in. A burst hides them. The letter stays put. |
-| 5 | Add the chart icon, Shift+D, live face mesh, plots, opacity meter and feedback. | A judge can see the measured movement and the corresponding on-screen change at laptop width. |
+| 5 | Connect the 3D head to optional camera feedback. Add the chart icon, Shift+D, live face mesh, plots and opacity meter. | A judge can see the measured movement and the corresponding on-screen change at laptop width. |
 | 6 | Feed the looping clip through the same worker. Add a labelled sample replay and optional demo coaching. | Run the core pitch without a webcam. Pause or Help clears the mesh. No demo data enters the history. |
 | 7 | Add the four intentions, seated check, 30-second pause, explicit readiness tap and follow-up. | Wait beyond 30 seconds with no rise cue. Movement alone never advances the guide. |
 | 8 | Finish Help with local orientation, a family form, draft links, emergency action, reload protection and empty-contact handling. | Interrupt both modes. Check draft URLs without sending, and verify the emergency button is reachable. |

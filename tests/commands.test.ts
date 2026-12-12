@@ -166,6 +166,14 @@ it.each([
   ['Clear and comfortable', 'clear'], ['വ്യക്തമായി കണ്ടു, സുഖമാണ്', 'clear'],
   ['I feel faint', 'unwell'], ['I feel unsteady', 'unwell'], ['സഹായിക്കൂ', 'unwell'],
   ['Done', 'reportedOkay'], ['കഴിഞ്ഞു', 'reportedOkay'],
+  ['I’m seated and well', 'supported'], ['ഞാൻ ഇരിക്കുന്നു, സുഖമാണ്', 'supported'],
+  ['After getting up', 'gettingUp'], ['എഴുന്നേൽക്കുമ്പോൾ', 'gettingUp'],
+  ['Turning in bed', 'rolling'], ['കിടക്കയിൽ തിരിയുമ്പോൾ', 'rolling'],
+  ['Other or unsure', 'unsure'], ['മറ്റു സമയത്ത് / അറിയില്ല', 'unsure'],
+  ['Watch a 3D example', 'watch'], ['മാതൃക കാണൂ', 'watch'],
+  ['Pause example', 'pause'], ['Resume example', 'resume'],
+  ['Watch again', 'rewatch'], ['വീണ്ടും കാണൂ', 'rewatch'],
+  ['Finish here', 'finishLesson'], ['ഇവിടെ നിർത്താം', 'finishLesson'],
   ['Resume', 'resume'], ['തുടരൂ', 'resume'],
 ])('matches the complete phrase %s', async (text, command) => {
   const { controls, started, onCommand } = setup(/[ഀ-ൿ]/u.test(text) ? 'ml-IN' : 'en-IN')
@@ -182,6 +190,7 @@ it('ignores prior, interim, negated, ambiguous and non-navigation speech', async
   controls.start()
   await flush()
   const interim = speech('stop', 'stand up')
+  started[0].onresult?.(speech('My therapist taught me this', 'തെറാപ്പിസ്റ്റ് എന്നെ പഠിപ്പിച്ചു'))
   interim.resultIndex = 1
   interim.results[1].isFinal = false
   started[0].onresult?.(interim)

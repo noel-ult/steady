@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { reachPracticeSetup } from './coachFlow'
 
 // Control capture separately from start(), as when a permission dialog is visible.
 async function mockVoice(page: Page, pack = 'available') {
@@ -62,24 +63,61 @@ test('microphone waits for permission, stops for prompts and turns off on help',
   await expect(mic).toHaveAccessibleName(/Listening/)
   expect(await mic.boundingBox()).toEqual(position)
   await speak(page, 'Practice')
-  await expect(page.locator('h1')).toHaveText('Keep the X clear')
+  await expect(page.locator('.coach-welcome')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-recognizer', 'off')
   await expect(mic).toHaveAccessibleName(/Microphone on hold/)
   await page.locator('.sound').click()
   await beginCapture(page, 'en-IN')
   await expect(mic).toHaveAccessibleName(/Listening/)
   await speak(page, 'Start')
+  await expect(page.locator('.coach-welcome')).toBeVisible()
+  await reachPracticeSetup(page)
+  await expect(page.locator('h1')).toHaveText('Keep the X clear')
+  await speak(page, 'Start')
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled()
   await speak(page, 'Side to side')
   await speak(page, 'Start')
   await expect(page.locator('.anchor-letter')).toBeVisible()
   await speak(page, 'Up and down')
-  await expect(page.locator('.motion-axis')).toContainText(/side to side/i)
+  await expect(page.locator('.motion-axis p')).toContainText(/one side and back/i)
   await speak(page, 'I feel dizzy')
   await expect(page.locator('.unwell-view')).toBeVisible()
   await expect(mic).toHaveCount(0)
   await expect(page.locator('html')).toHaveAttribute('data-recognizer', 'off')
 })
+
+for (const path of ['advice', 'example'] as const) {
+  test('guided ' + path + ' can end by voice but a voice cannot confirm exercise training', async ({ page }) => {
+    await mockVoice(page)
+    await page.locator('.sound').click()
+    await page.locator('#toggle-family').click()
+    await page.getByRole('switch', {name:'Local voice commands'}).click()
+    await page.locator('#toggle-family').click()
+    await beginCapture(page, 'en-IN')
+    await speak(page, 'Practice')
+    await speak(page, 'I’m seated and well')
+    await expect(page.locator('.coach-pattern')).toBeVisible()
+    await speak(page, 'Other or unsure')
+    await expect(page.locator('.coach-advice')).toBeVisible()
+    if (path === 'example') {
+      await speak(page, 'Watch a 3D example')
+      await expect(page.locator('.coach-example')).toBeVisible()
+      await speak(page, 'Pause example')
+      await expect(page.locator('.control-example')).toHaveText('Resume example')
+      await speak(page, 'Resume example')
+      await expect(page.locator('.control-example')).toHaveText('Pause example')
+      for (const phrase of ['My therapist taught me this', 'Start', 'Clear and comfortable', 'Side to side']) {
+        await speak(page, phrase)
+        await expect(page.locator('.coach-example')).toBeVisible()
+      }
+      await speak(page, 'Finish here')
+      await expect(page.locator('.coach-finish')).toBeVisible()
+    }
+    await speak(page, 'Done')
+    await expect(page.locator('.home-view')).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('data-recognizer','off')
+  })
+}
 
 test('muting prompts keeps the mic optional and a tap cancels a pending start', async ({ page }) => {
   await mockVoice(page)
@@ -195,6 +233,7 @@ test('missing speech packs leave touch controls available without starting captu
   await expect(page.locator('html')).not.toHaveAttribute('data-recognizer')
   await page.locator('#toggle-family').click()
   await page.locator('.mode-card.practice').click()
-  await expect(page.locator('.prepare')).toBeVisible()
+  await expect(page.locator('.notice')).toHaveCount(0)
+  await reachPracticeSetup(page)
   await expect(page.locator('.notice')).toHaveCount(0)
 })

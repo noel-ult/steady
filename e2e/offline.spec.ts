@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { reachPracticeSetup } from './coachFlow'
 
 async function observeAudio(page: Page, locale: string) {
   await page.addInitScript(lang => {
@@ -25,10 +26,16 @@ for (const locale of ['en-IN', 'ml-IN']) {
     await page.goto('/')
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
     await context.setOffline(true)
-    for (const card of ['practice', 'standing']) {
+    for (const screen of ['practice', 'prepare', 'standing']) {
       const response = await page.reload()
       expect(response?.fromServiceWorker()).toBe(true)
-      await page.locator('.mode-card.' + card).click()
+      if (screen === 'prepare') {
+        // Isolate the setup recording from the newly added welcome and lesson prompts.
+        await page.locator('.sound').click()
+        await page.locator('.mode-card.practice').click()
+        await reachPracticeSetup(page)
+        await page.locator('.sound').click()
+      } else await page.locator('.mode-card.' + screen).click()
       await expect.poll(plays).toHaveLength(1)
       const [length] = await plays()
       expect(length).toBeGreaterThan(0)
@@ -99,6 +106,14 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
   await expect(page.locator('h1')).toHaveText('ഇപ്പോൾ എങ്ങനെയുണ്ട്?')
   await expect(page.getByRole('button', { name: 'ശബ്ദം ഓഫ്' })).toBeVisible()
   await page.locator('.mode-card.practice').click()
+  // The teaching model is a core asset independent of camera inference.
+  const header = await page.evaluate(async () => {
+    const response = await fetch('/coach/head.glb')
+    const bytes = await response.arrayBuffer()
+    return new TextDecoder().decode(bytes.slice(0, 4))
+  })
+  expect(header).toBe('glTF')
+  await reachPracticeSetup(page)
   await page.locator('.movement-option').last().click()
   await page.locator('main .action.primary').click()
   await expect(page.locator('h1')).toHaveText('അക്ഷരം വ്യക്തമായി കാണൂ')
@@ -119,7 +134,10 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
     const ctx = new AudioContext()
     const cues = ['home', 'prepare', 'focus', 'rest', 'slower', 'feet', 'settle',
       'steady', 'rise', 'complete', 'unwell', 'urgent', 'send', 'choose', 'water', 'medicine', 'restroom', 'walk',
-      'guide', 'horizontal', 'vertical', 'clarity', 'seated', 'rising', 'afterRise']
+      'guide', 'horizontal', 'vertical', 'clarity', 'seated', 'rising', 'afterRise',
+      'welcomeSeat', 'targetCheck', 'watchTurn', 'watchNod', 'watchEnd', 'planFirst',
+      'coachTurn', 'coachNod', 'otherTurn', 'otherNod', 'comfortablePace', 'restHead',
+      'pattern', 'gettingUp', 'rolling', 'unsure', 'quietRest']
     const decoded: number[] = []
     for (const language of ['en-IN', 'ml-IN']) {
       for (const cue of cues) {
@@ -131,6 +149,6 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
     await ctx.close()
     return decoded
   })
-  expect(durations).toHaveLength(50)
+  expect(durations).toHaveLength(84)
   expect(Math.min(...durations)).toBeGreaterThan(0.1)
 })

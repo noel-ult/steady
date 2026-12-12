@@ -106,12 +106,11 @@ export function App() {
     <div className="app" lang={locale} data-mode={mode} onClickCapture={activate}>
       <Header
         locale={locale} changeLocale={guidance.changeLocale}
+        audioFailed={guidance.audioFailed} voiceFailed={guidance.voiceFailed && mode !== 'unwell'}
         sound={sound} toggleSound={guidance.toggleSound}
         familyOpen={familyOpen} toggleFamily={familyAllowed ? () => setShowFamily(!showFamily) : undefined}
         listening={guidance.listening} toggleVoice={voiceEnabled && mode !== 'unwell' ? guidance.toggleVoice : undefined}
       />
-      {guidance.audioFailed && <p className="notice" role="status">{t.audioUnavailable}</p>}
-      {guidance.voiceFailed && mode !== 'unwell' && <p className="notice" role="status">{t.voiceError}</p>}
       <div className={'workspace' + (familyOpen ? ' with-family' : '') + (activePractice ? (startedWithPanel ? ' split-target' : ' fixed-target') : '')}>
         <main ref={main}>
           {mode === 'home' && <Home t={t} choose={type => send({ type })} />}

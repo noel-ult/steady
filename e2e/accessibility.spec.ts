@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { reachPracticeSetup } from './coachFlow'
 
 async function checkScreen(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready)
@@ -38,6 +39,7 @@ for (const language of ['en', 'ml']) {
     await page.locator('.contact-form [type=submit]').click()
     await page.keyboard.press('Escape')
     await page.locator('.mode-card.practice').click()
+    await reachPracticeSetup(page, checkScreen)
     await checkScreen(page, 'prepare')
     await page.locator('.movement-option').first().click()
     await page.locator('main .action.primary').click()
@@ -97,8 +99,7 @@ test('phone controls stay in view during practice and on help', async ({ page })
   await page.keyboard.press('Escape')
   await page.locator('.language').click()
   await page.locator('.mode-card.practice').click()
-  // The centre of this option is under the previous tap on a short phone.
-  // Tap near its direction icon to make the new choice deliberate.
+  await reachPracticeSetup(page)
   await page.locator('.movement-option').last().click({ position: { x: 38, y: 24 } })
   await page.locator('main .action.primary').click()
   await page.evaluate(() => document.fonts.ready)

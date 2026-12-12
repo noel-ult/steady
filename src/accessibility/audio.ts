@@ -1,5 +1,5 @@
 import { speakLocal } from './spokenText'
-import { intentions, type Intention } from '../types'
+import { intentions, patterns, type Intention, type Lesson, type Pattern } from '../types'
 
 export type Locale = 'en-IN' | 'ml-IN'
 export type Cue =
@@ -7,8 +7,16 @@ export type Cue =
   | 'steady' | 'rise' | 'complete' | 'unwell' | 'urgent' | 'send'
   | 'choose' | Intention
   | 'guide' | 'horizontal' | 'vertical' | 'clarity' | 'seated' | 'rising' | 'afterRise'
+  | Pattern | Lesson | 'welcomeSeat' | 'pattern' | 'planFirst' | 'targetCheck' | 'quietRest'
+  | 'coachTurn' | 'coachNod' | 'otherTurn' | 'otherNod' | 'comfortablePace' | 'restHead'
 
-const REPEAT_GUARD_MS = 1500
+export const REPEAT_GUARD_MS = 1500
+// Make the first request independent of an answer, even before the PWA is
+// ready to respond locally. An incomplete group isn't kept between retries.
+const groups: readonly (readonly Cue[])[] = [
+  intentions, patterns, ['horizontal', 'vertical'], ['coachTurn', 'coachNod'],
+  ['otherTurn', 'otherNod', 'comfortablePace'],
+]
 
 export function createAudio(onSpeaking: (active: boolean) => void, onError: () => void) {
   const decoded = new Map<string, AudioBuffer>()
@@ -16,7 +24,7 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
   let active: AbortController | undefined
   let source: AudioBufferSourceNode | undefined
   let timeout: ReturnType<typeof setTimeout> | undefined
-  let last: { key: string, at: number } | undefined
+  let last: { key: string, at: number, locale: Locale, final: Cue, pending: Cue[] } | undefined
   let disposed = false
 
   async function ready() {
@@ -50,8 +58,7 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
     // Before the service worker takes control, a single filename could reveal
     // an intention to the host. Request and cache all choices as a unit, even
     // on retries. Playback waits only for the selected recording.
-    const group: readonly Cue[] = intentions.some(name => name === cue) ? intentions
-      : cue === 'horizontal' || cue === 'vertical' ? ['horizontal', 'vertical'] : [cue]
+    const group = groups.find(choices => choices.includes(cue)) ?? [cue]
     const clips = group.map(name => decode(output, path(name), signal))
     void Promise.allSettled(clips).then(results => {
       if (!signal.aborted && results.every(result => result.status === 'fulfilled')) {
@@ -99,7 +106,7 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
     const key = [locale, ...cues].join('/')
     const at = performance.now()
     if (last?.key === key && at - last.at < REPEAT_GUARD_MS) return
-    last = { key, at }
+    last = { key, at, locale, final: cues[cues.length - 1], pending: cues }
 
     function fail(signal: AbortSignal) {
       if (signal.aborted) return
@@ -153,6 +160,15 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
     next()
   }
 
+  // Opening the rest instructions should neither cut off the warning nor
+  // make someone listen to it twice. On a restored page it hasn't played yet.
+  function restAfterWarning(locale: Locale) {
+    if (last?.locale !== locale || last.final !== 'urgent') return play(locale, 'urgent', 'quietRest')
+    if (!active) return play(locale, 'quietRest')
+    last.pending.push('quietRest')
+    last.final = 'quietRest'
+  }
+
   function onVisibility() {
     if (document.hidden) stop()
   }
@@ -170,5 +186,5 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
     context = undefined
   }
 
-  return { unlock, play, stop, dispose }
+  return { unlock, play, restAfterWarning, stop, dispose }
 }

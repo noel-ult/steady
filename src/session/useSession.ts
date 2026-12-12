@@ -4,6 +4,7 @@ import { createPacer } from './pacing'
 import { initialSession, isRunning, modeFor, reduceSession, type Intent } from './machine'
 import { FOLLOW_UP_MS, FOLLOW_UP_PRIVACY_MS } from './clock'
 import { MovementObserver, type MovementAxis } from '../vision/movement'
+import { LESSON_STEP_MS } from './lesson'
 import { MotionHistory } from '../family/summary'
 import { appendPractice, clearJournal, readJournal } from '../family/journal'
 import { useJournal } from '../family/useJournal'
@@ -46,6 +47,9 @@ export function useSession(drawerOpen: boolean) {
   const { phase, last, demo } = session
   const standing = modeFor(phase) === 'standing'
   useLayoutEffect(() => {
+    if (reducedMotion && phase === 'welcome' && session.camera) send({ type: 'cameraOff' })
+  }, [phase, session.camera, reducedMotion, send])
+  useLayoutEffect(() => {
     const axis: MovementAxis | 'standing' | undefined = standing ? 'standing' : session.axis
     const key = demo ? 'demo' : axis ?? ''
     if (key !== gate.key) {
@@ -69,7 +73,14 @@ export function useSession(drawerOpen: boolean) {
   }, [phase, send])
 
   useEffect(() => {
-    if (!session.camera || (phase !== 'afterRise' && phase !== 'check' && phase !== 'seated')) return
+    if (phase !== 'example' || session.paused || session.lesson === 'watchEnd') return
+    const timer = window.setTimeout(() => send({ type: 'nextExample' }), LESSON_STEP_MS)
+    return () => clearTimeout(timer)
+  }, [phase, session.lesson, session.lessonStart, session.paused, send])
+
+  useEffect(() => {
+    if (!session.camera || (phase !== 'afterRise' && phase !== 'check' && phase !== 'seated'
+      && phase !== 'welcome' && phase !== 'prepare')) return
     const timer = window.setTimeout(() => send({ type: 'cameraOff' }),
       phase === 'afterRise' ? FOLLOW_UP_PRIVACY_MS : 60_000)
     return () => clearTimeout(timer)

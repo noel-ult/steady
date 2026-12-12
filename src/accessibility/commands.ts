@@ -1,11 +1,20 @@
 import type { Locale } from './audio'
-import type { Intention } from '../types'
+import type { Intention, Pattern } from '../types'
 
 export type Command = Intention | 'practice' | 'standing' | 'unwell' | 'stop' | 'start' | 'pause' | 'resume'
   | 'horizontal' | 'vertical' | 'clear' | 'reportedOkay'
+  | Pattern | 'supported' | 'watch' | 'rewatch' | 'finishLesson'
 
 // Only whole utterances can navigate. In particular, "don't stand up" is not a command.
 const phrases: Record<Command, string[]> = {
+  supported: ['im seated and well', 'i am seated and well', 'seated and well', 'ഞാൻ ഇരിക്കുന്നു സുഖമാണ്'],
+  gettingUp: ['when i get up', 'after getting up', 'on standing', 'എഴുന്നേൽക്കുമ്പോൾ'],
+  rolling: ['turning in bed', 'when i turn in bed', 'കിടക്കയിൽ തിരിയുമ്പോൾ'],
+  unsure: ['another time', 'another time or unsure', 'other or unsure', 'മറ്റൊരു സമയത്ത്', 'മറ്റു സമയത്ത്', 'മറ്റു സമയത്ത് അറിയില്ല'],
+  watch: ['show me', 'show the example', 'show me the example', 'watch a 3d example',
+    'watch a three d example', 'watch a 3 d example', 'മാതൃക കാണിക്കൂ', 'മാതൃക കാണൂ'],
+  rewatch: ['show again', 'watch again', 'വീണ്ടും കാണിക്കൂ', 'വീണ്ടും കാണൂ'],
+  finishLesson: ['finish here', 'ഇവിടെ നിർത്താം'],
   horizontal: ['side to side', 'horizontal', 'ഇരുവശത്തേക്കും', 'വശങ്ങളിലേക്ക്'],
   vertical: ['up and down', 'vertical', 'മുകളിലേക്കും താഴേക്കും'],
   clear: ['clear and comfortable', 'വ്യക്തമായി കണ്ടു സുഖമാണ്'],
@@ -39,14 +48,16 @@ const phrases: Record<Command, string[]> = {
   ],
   stop: ['stop', 'stop now', 'stop practice', 'cancel', 'നിർത്തൂ', 'നിർത്തു', 'നിർത്തുക', 'മതി', 'സ്റ്റോപ്പ്'],
   start: ['start', 'begin', 'തുടങ്ങൂ', 'തുടങ്ങാം', 'തുടങ്ങുക', 'ആരംഭിക്കുക', 'സ്റ്റാർട്ട്'],
-  pause: ['pause', 'pause practice', 'take a break', 'wait', 'പോസ്', 'ഇടവേള', 'കാത്തിരിക്കൂ', 'വിശ്രമിക്കാം'],
-  resume: ['resume', 'continue', 'resume practice', 'തുടരൂ', 'തുടരുക', 'തുടരാം', 'വീണ്ടും തുടങ്ങൂ'],
+  pause: ['pause', 'pause practice', 'pause example', 'take a break', 'wait', 'പോസ്', 'ഇടവേള', 'കാത്തിരിക്കൂ', 'വിശ്രമിക്കാം'],
+  resume: ['resume', 'continue', 'resume practice', 'resume example', 'തുടരൂ', 'തുടരുക', 'തുടരാം', 'വീണ്ടും തുടങ്ങൂ'],
 }
 
 function match(transcript: string) {
   const text = transcript.normalize().toLowerCase()
-    .replace(/ല്\u200d?/gu, 'ൽ') // Older Unicode spellings of Malayalam chillu letters.
-    .replace(/ര്\u200d?/gu, 'ർ')
+    // Convert old chillu spellings without splitting consonant clusters
+    // such as the double ല in അറിയില്ല.
+    .replace(/ല്(?:\u200d|(?=$|[\s\p{P}]))/gu, 'ൽ')
+    .replace(/ര്(?:\u200d|(?=$|[\s\p{P}]))/gu, 'ർ')
     .replace(/['’]/gu, '')
     .replace(/[\s\p{P}]+/gu, ' ')
     .trim()
