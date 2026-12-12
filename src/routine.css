@@ -294,10 +294,16 @@
    order and keep the active step visible on short phones. */
 .tour-controls .control-example { width:100%; }
 .plan-review li strong { min-width:0; overflow-wrap:anywhere; font-weight:inherit; }
-.next-actions { display:grid; grid-template-columns:100%; gap:.58rem; }
-.next-actions:has(.start-timed) { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.next-actions:has(.start-timed) .action { font-size:clamp(1.09rem,3.8cqi,1.35rem); padding:.43em; }
-.next-actions:has(.start-timed) svg { display:none; }
+.activity.camera-connect { min-height:calc(100svh - clamp(6.25rem,8vw,8rem)); padding-block:.8rem; }
+.skill-heading { display:contents; }
+.connect-icon {
+  margin-inline:auto; width:clamp(5rem,15svh,8rem); height:auto; border-radius:50%;
+  padding:clamp(1.1rem,3.6svh,2rem); background:#dff1ee; color:#005658;
+}
+.activity.next-skill .camera-state { font-size:clamp(1rem,3.6cqi,1.25rem); }
+.next-skill .camera-ready { color:#005658; font-weight:700; }
+.next-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.58rem; }
+.next-actions .action, .next-actions .action:lang(ml) { font-size:clamp(1.09rem,3.8cqi,1.35rem); padding:.43em; }
 .feet-session .review-kicker { display:flex; align-items:center; justify-content:space-between; padding-inline:.5rem; }
 .feet-session .clock { font-variant-numeric:tabular-nums; }
 .activity.feet-session { min-height:calc(100svh - var(--header-height,5rem)); padding-block:.66rem; gap:clamp(.7rem,2svh,1.35rem); }
@@ -306,6 +312,18 @@
   .activity.next-skill .instruction { font-size:clamp(1.17rem,min(5.3cqi,3.2svh),1.8rem); }
   .activity.next-skill .instruction:lang(ml) { font-size:clamp(1.05rem,min(4.95cqi,2.75svh),1.56rem); }
   .activity.next-skill .action-stack { gap:.58rem; }
+}
+@media (max-height:820px) {
+  .next-skill .skill-heading {
+    display:flex; align-items:center; width:100%; justify-content:space-between; gap:.38rem;
+  }
+  .next-skill .skill-heading .review-kicker { display:contents; }
+  .skill-heading .repeat { order:1; }
+  .skill-heading .review-kicker > span { flex:none; }
+  .activity.next-skill .skill-heading h1 { font-size:clamp(1.22rem,5cqi,2.35rem); }
+  @container session (max-width:34rem) {
+    .skill-heading .skill-kind { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  }
 }
 @media (max-height:760px) {
   .activity-menu .exercise-entries section { padding-block:.71rem; }
@@ -326,7 +344,7 @@
   .plan-review:lang(ml) ol, .plan-review:has(li:only-child) ol { grid-template-columns:100%; gap:.3rem; }
   .plan-review:lang(ml) li { padding:.2em .45em; }
   .plan-review li span { width:1.58em; }
-  .next-actions:has(.start-timed) .action { font-size:1.02rem; }
+  .next-actions .action, .next-actions .action:lang(ml) { font-size:1.02rem; }
   .activity.feet-session .action { min-height:3.5rem; padding:.5em .46em; }
   .activity.feet-session .instruction:lang(ml) { font-size:1.1rem; }
   .activity.feet-session .action-row button:lang(ml) svg { display:none; }
@@ -366,13 +384,19 @@
     .activity.next-skill .target-test .anchor-letter { font-size:clamp(5rem,18svh,8rem); }
     .activity.next-skill .review-kicker { font-size:1rem; }
     .activity.next-skill, .activity.coach-target:has(.stacked-targets) { gap:.35rem; padding-block:.25rem; }
-    .activity.next-skill .action-stack { gap:.4rem; }
-    .next-actions:has(.start-timed) { gap:.42rem; }
+    .activity.next-skill .action-stack { gap:.3rem; }
+    .next-actions { gap:.42rem; }
     .watch-routine .tour-details { gap:.45rem; }
     .watch-routine .action { min-height:48px; padding-block:.28em; }
   }
 }
 @media (max-height:565px) {
+  .activity.camera-connect { min-height:calc(100svh - 3.85rem); gap:.6rem; padding-block:.42rem; }
+  .camera-connect .connect-icon { display:none; }
+  .activity.camera-connect h1 { font-size:clamp(1.26rem,4cqi,1.8rem); }
+  .activity.camera-connect .instruction { font-size:clamp(1.1rem,3.2cqi,1.4rem); }
+  .activity.camera-connect .action-stack { gap:.5rem; }
+  .activity.camera-connect .action { font-size:clamp(1.13rem,3.4cqi,1.5rem); min-height:48px; padding:.32em; }
   @container session (min-width:34rem) {
     .activity.feet-session:not(.feet-done) {
       width:min(95%,67rem); grid-template-columns:repeat(2,minmax(0,1fr)); gap:.32rem 2.7cqi;
@@ -395,10 +419,20 @@
     .feet-session .clock { font-size:1.85rem; }
     .coach-target .stacked-targets .picture > div { width:clamp(2.65rem,11svh,4rem); }
     .activity.coach-target:has(.stacked-targets),.activity.next-skill { gap:.25rem 2cqi; padding-block:.3rem; }
-    .activity.next-skill { grid-template-rows:auto auto auto auto; }
-    .activity.next-skill .review-kicker { grid-area:1/1; font-size:1.08rem; }
-    .activity.next-skill .action-stack { grid-row:1/5; }
-    .next-actions:has(.start-timed) .action { font-size:1rem; }
+    .activity.next-skill { grid-template-rows:auto auto auto; }
+    .activity.next-skill .skill-heading { grid-area:1/1; font-size:1rem; }
+    .activity.next-skill .skill-heading h1 { font-size:clamp(1.08rem,2.75cqi,1.54rem); }
+    .skill-heading .skill-kind { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .activity.next-skill .action-stack { grid-row:1/4; }
+    .activity.next-skill .action, .activity.next-skill .action:lang(ml),
+    .activity.next-skill .camera-state, .activity.next-skill .instruction:lang(ml) {
+      font-size:clamp(1rem,2.36cqi,1.24rem); line-height:1.42;
+    }
+    .activity.next-skill .action-stack { gap:.35rem; }
+    .activity.next-skill .next-actions { gap:.38rem; }
+    .activity.next-skill .next-actions .action { padding:.25em; font-size:1rem; }
+    .activity.clarity-view .review-kicker { font-size:clamp(1rem,2.35cqi,1.22rem); gap:.35rem; }
+    .activity.clarity-view .movement-report { padding:.35rem; }
     .watch-routine {
       grid-template-columns:repeat(2,minmax(0,1fr)); gap:.2rem 1.55rem; min-height:calc(100svh - 3.85rem);
       padding-block:.3rem;

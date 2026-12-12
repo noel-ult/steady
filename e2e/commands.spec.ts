@@ -5,15 +5,16 @@ import { beginCapture, mockVoice, speak } from './mockVoice'
 
 test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } })
 
-async function guardReleasedCamera(page: Page) {
+async function guardCamera(page: Page, expected: 'ended' | 'standby' = 'ended') {
   const state = await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       document.documentElement.dataset.reopened = 'yes'
       throw new DOMException('Unexpected new camera request', 'NotAllowedError')
     }
-    return (window as Window & { testVideo?: MediaStreamTrack }).testVideo?.readyState
+    const track = (window as Window & { testVideo?: MediaStreamTrack }).testVideo
+    return track?.readyState === 'live' && !track.enabled ? 'standby' : track?.readyState
   })
-  expect(state).toBe('ended')
+  expect(state).toBe(expected)
 }
 
 test('spoken Stop dismisses the sample report and releases the microphone on Home', async ({ page }) => {
@@ -92,9 +93,10 @@ test.describe('voice in the gaze exercise', () => {
       await expect(page.locator('.clarity-view')).toBeVisible()
       const confirm = page.locator('.clarity-view .primary')
       await expect(confirm).toHaveAccessibleDescription(ml ? /ക്യാമറയോടെ/ : /with the camera/)
-      await guardReleasedCamera(page)
+      await guardCamera(page, 'standby')
       await say('Clear and comfortable', 'വ്യക്തമായി കണ്ടു, സുഖമാണ്')
       await expect(page.locator('.practice-view .anchor-letter')).toBeVisible()
+      await guardCamera(page)
       await expect(page.locator('html')).not.toHaveAttribute('data-reopened')
       await expect(page.locator('.face-mesh')).toHaveCount(0)
       if (ml) {
@@ -128,7 +130,7 @@ test.describe('voice in the gaze exercise', () => {
     await expect(page.locator('.practice-mesh .face-mesh')).toBeVisible()
     await speak(page, 'Pause')
     await expect(page.locator('h1')).toHaveText('Paused')
-    await guardReleasedCamera(page)
+    await guardCamera(page)
     const timer = page.getByRole('timer')
     const paused = await timer.innerText()
     await speak(page, 'Resume')

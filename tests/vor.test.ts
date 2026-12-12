@@ -62,7 +62,8 @@ describe('Steady vision', () => {
     expect(go('tick', 250_000)).toBe(gate)
     expect(go('clear', 300_000).clearRounds).toBe(1)
     expect(go('clear', 300_100).clearRounds).toBe(1)
-    go('tick', 300_000 + BLOCK_MS)
+    go({ type: 'tracking', status: 'live' }, 300_200)
+    go('tick', 300_200 + BLOCK_MS)
     const end = go('restNow', 400_000)
     expect(end).toMatchObject({ phase: 'done', clearRounds: 1, elapsedMs: 2 * BLOCK_MS })
     expect(end.last).not.toHaveProperty('clearRounds')
@@ -92,8 +93,10 @@ describe('Steady vision', () => {
         expect(cueFor(check)).toBe(camera && stop < PRACTICE_MS ? 'vorCheck' : 'clarity')
         const next = go('clear', stop)
         expect(next.clearRounds).toBe(n)
-        if (stop < PRACTICE_MS) expect(next.phase).toBe('focus')
-        else {
+        if (stop < PRACTICE_MS) {
+          expect(next.phase).toBe(camera ? 'cameraConnect' : 'focus')
+          if (camera) expect(go({ type: 'tracking', status: 'live' }, stop).phase).toBe('focus')
+        } else {
           expect(next).toMatchObject({ phase: 'done', camera: false, elapsedMs: PRACTICE_MS })
           expect(next.last?.outcome).toBe('completed')
           expect(next.last).not.toHaveProperty('clearRounds')
@@ -104,8 +107,9 @@ describe('Steady vision', () => {
   it('a spoken check-in can continue without reopening capture', () => {
     const go = start(true)
     go('tick', BLOCK_MS)
-    expect(go('cameraOff', 32_000)).toMatchObject({ camera: false, phase: 'clarity' })
-    expect(go('clear', 32_000)).toMatchObject({ phase: 'focus', camera: false, tracking: 'timed', clearRounds: 1 })
+    expect(go({ type: 'clear', timerOnly: true }, 32_000)).toMatchObject({
+      phase: 'focus', camera: false, tracking: 'timed', clearRounds: 1, previewSlot: false,
+    })
   })
   it('ignores blur during the watch-only example and the synthetic demo', () => {
     const go = practice()

@@ -68,15 +68,17 @@ export function App() {
     if (event.detail > 0 && event.target instanceof Element) {
       const control = event.target.closest('button, a')
       const last = pointer.current
+      // A camera retry becomes the Start control at the same coordinates.
+      const actionScreen = screen === 'nextSkill' && !session.camera ? 'cameraRetry' : screen
       const { clientX: x, clientY: y, timeStamp: time } = event
       if (control && !control.matches('.help-button, .mode-card.unwell') &&
-          last && last.screen !== screen && time - last.time < 450 &&
+          last && last.screen !== actionScreen && time - last.time < 450 &&
           Math.hypot(x - last.x, y - last.y) <= 22) {
         event.preventDefault()
         event.stopPropagation()
         return
       }
-      pointer.current = control ? { screen, x, y, time } : null
+      pointer.current = control ? { screen: actionScreen, x, y, time } : null
     } else pointer.current = null
     guidance.unlock()
   }

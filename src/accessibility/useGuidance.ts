@@ -12,7 +12,7 @@ import { stepTime } from '../session/seated'
 import { shiftInstruction } from '../session/shiftGuide'
 
 const cueByPhase: Record<Phase, Cue> = {
-  activities: 'activitiesIntro', selectRoutine: 'pickSkills', nextSkill: 'newLetter',
+  activities: 'activitiesIntro', selectRoutine: 'pickSkills', nextSkill: 'newLetter', cameraConnect: 'restHead',
   seatedIntro: 'seatedIntro', seatedMove: 'toesCue', seatedCheck: 'seatedReview', seatedDone: 'seatedEnd',
   welcome: 'vorIntro', pattern: 'pattern', advice: 'unsure', example: 'watchTurn', target: 'targetCheck', planFirst: 'planFirst',
   home: 'home', prepare: 'guide', focus: 'focus', rest: 'rest', clarity: 'clarity',
@@ -117,9 +117,11 @@ export function useGuidance(session: Session, send: (intent: Intent) => void, re
     const action = voiceAction(session.phase, type)
     if (action === 'unwell' || action === 'home') stopVoice()
     // A spoken answer or resume cannot restart a released camera.
-    if (session.camera && ((type === 'clear' && session.phase === 'clarity') ||
-        (type === 'resume' && session.paused))) send({ type: 'cameraOff' })
-    send({ type: action })
+    // A routine still needs a tap on the next target. Leave its track
+    // disabled until that tap, even when the user answers by voice.
+    if (session.camera && type === 'resume' && session.paused) send({ type: 'cameraOff' })
+    if (action === 'clear') send({ type: 'clear', timerOnly: true })
+    else send({ type: action })
   })
 
   const promptIsCurrent = useEffectEvent((request: Cue) => canStartCue(session, request, performance.now()))
@@ -188,7 +190,7 @@ export function useGuidance(session: Session, send: (intent: Intent) => void, re
   // Only a new cue changes the narration. Camera observations update the
   // stage, and a quiet hold can continue across the focus/rest boundary.
   useLayoutEffect(() => {
-    if (session.demo || reportOpen || !sound || paused || !active.current || document.hidden || !promptIsCurrent(cue)) audio.current?.stop()
+    if (session.demo || phase === 'cameraConnect' || reportOpen || !sound || paused || !active.current || document.hidden || !promptIsCurrent(cue)) audio.current?.stop()
     else if (cue === 'unwell') audio.current?.play(locale, cue, 'urgent')
     else audio.current?.play(locale, cue)
   }, [locale, sound, cue, paused, session.lessonStart, session.demo, reportOpen])

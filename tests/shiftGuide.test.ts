@@ -144,11 +144,14 @@ describe('two-target sessions', () => {
   it('records each observed head shift once and asks for clarity before every new round', () => {
     const go = start()
     for (let round = 0; round < PRACTICE_MS / BLOCK_MS; round++) {
-      const time = round * (BLOCK_MS + 5000)
+      // Five seconds at check-in, then 200 ms waiting for fresh tracking.
+      const time = round * (BLOCK_MS + 5200)
       const before = round * 2
       if (round) {
-        expect(go(reading('sunEyes', 'ready'), time + 100).shift?.stage).toBe('settling')
-        go(live, time + 200)
+        expect(go(reading('sunEyes', 'ready'), time - 100).shift).toBeUndefined()
+        expect(go(live, time)).toMatchObject({
+          phase: 'focus', tracking: 'live', liveSinceMs: time, shift: beginShifts(round * BLOCK_MS),
+        })
       }
       go(reading('sunEyes', 'ready'), time + 1000)
       expect(go('tick', time + 4000).shift?.cue).toBe('sunHead')
@@ -163,17 +166,21 @@ describe('two-target sessions', () => {
       expect(go('tick', time + 13_000).shift?.cue).toBe('leafHead')
       expect(go(reading('leafHead', 'seen'), time + 15_000)).toMatchObject({ cycles: before + 2, pairs: 0 })
       expect(go('tick', time + 18_000).shift?.cue).toBe('restHead')
-      expect(go('tick', time + FOCUS_MS).phase).toBe('rest')
+      const rest = go('tick', time + FOCUS_MS)
+      expect(rest).toMatchObject({ phase: 'rest', tracking: 'off', liveSinceMs: null, trackedMs: (round + 1) * 18_000 })
+      expect(go(live, time + FOCUS_MS + 100)).toBe(rest)
       const check = go('tick', time + BLOCK_MS)
       expect(check).toMatchObject({ phase: 'clarity', clearRounds: round, tracking: 'off' })
       expect(go('tick', time + BLOCK_MS + 4000)).toBe(check)
       const next = go('clear', time + BLOCK_MS + 5000)
       if ((round + 1) * BLOCK_MS === PRACTICE_MS) {
         expect(next).toMatchObject({ phase: 'done', clearRounds: 4, camera: false, tracking: 'off' })
-        expect(next.last).toMatchObject({ shifts: true, cycles: 8, outcome: 'completed', activeSeconds: 120 })
+        expect(next.last).toMatchObject({ shifts: true, cycles: 8, outcome: 'completed', activeSeconds: 120, trackedSeconds: 72 })
         expect(next.last).not.toHaveProperty('pairs')
       } else {
-        expect(next).toMatchObject({ phase: 'focus', tracking: 'loading', shift: beginShifts((round + 1) * BLOCK_MS) })
+        expect(next).toMatchObject({
+          phase: 'cameraConnect', tracking: 'loading', elapsedMs: (round + 1) * BLOCK_MS, originMs: null, shift: undefined,
+        })
       }
     }
   })
@@ -203,7 +210,7 @@ describe('two-target sessions', () => {
     go(reading('sunEyes', 'ready'), 6500)
     expect(go('tick', 9000).shift?.cue).toBe('restHead')
     expect(go('tick', BLOCK_MS).phase).toBe('clarity')
-    expect(go('restNow', 32_000).last).toMatchObject({ shifts: true, cycles: 0, trackedSeconds: 30 })
+    expect(go('restNow', 32_000).last).toMatchObject({ shifts: true, cycles: 0, activeSeconds: 30, trackedSeconds: 6 })
   })
 
   it('rejects wrong cues, eye-only observations, old timestamps and single-target readings', () => {
@@ -227,7 +234,8 @@ describe('two-target sessions', () => {
     go('clear', 36_000)
     go(live, 36_200)
     go(reading('sunEyes', 'ready'), 37_000)
-    expect(go('tick', 40_000).shift?.cue).toBe('sunHead')
+    expect(go('tick', 40_000).shift?.cue).toBe('sunEyes')
+    expect(go('tick', 40_200).shift?.cue).toBe('sunHead')
     expect(go(reading('sunHead', 'seen'), 6000).cycles).toBe(0)
     expect(go(reading('sunHead', 'seen'), 41_000).cycles).toBe(1)
   })
@@ -245,7 +253,19 @@ describe('two-target sessions', () => {
       expect(go('tick', ms)).toMatchObject({ cycles: 0, phase: 'focus', shift: { cue: 'restHead' } })
     }
     expect(go('tick', BLOCK_MS).phase).toBe('clarity')
-    expect(go('clear', 34_000).shift).toEqual(beginShifts(BLOCK_MS))
+    const next = go('clear', 34_000)
+    expect(next.shift).toBeUndefined()
+    if (cause === 'timed') {
+      expect(next).toMatchObject({ phase: 'nextSkill', camera: false, originMs: null })
+      const retry = go('retryCamera', 35_000)
+      expect(retry).toMatchObject({ phase: 'nextSkill', camera: true, tracking: 'loading' })
+      expect(go('startSkill', 35_200)).toBe(retry)
+      expect(go(live, 35_500)).toMatchObject({ phase: 'nextSkill', tracking: 'live', originMs: null })
+      expect(go('startSkill', 36_000).shift).toEqual(beginShifts(BLOCK_MS))
+    } else {
+      expect(next).toMatchObject({ phase: 'cameraConnect', tracking: 'loading', originMs: null })
+      expect(go(live, 36_000).shift).toEqual(beginShifts(BLOCK_MS))
+    }
   })
 
   it.each(['pause', 'hidden'] as const)('discards a partial shift across %s and resume', action => {
@@ -265,12 +285,14 @@ describe('two-target sessions', () => {
     go('coaching', 4200)
     go(reading('sunHead', 'seen'), 6000)
     const breakTime = go('earlyRest', 6500)
-    expect(breakTime).toMatchObject({ phase: 'rest', earlyRest: true, cycles: 1 })
+    expect(breakTime).toMatchObject({ phase: 'rest', earlyRest: true, cycles: 1, tracking: 'off', trackedMs: 6500 })
     expect(breakTime.shift).toBeUndefined()
     expect(go('tick', 9000).phase).toBe('rest')
     expect(go('tick', BLOCK_MS).phase).toBe('clarity')
     const stopped = go('unwell', 31_000)
-    expect(stopped).toMatchObject({ phase: 'unwell', camera: false, last: { shifts: true, cycles: 1, outcome: 'unwell' } })
+    expect(stopped).toMatchObject({
+      phase: 'unwell', camera: false, last: { shifts: true, cycles: 1, outcome: 'unwell', trackedSeconds: 6.5 },
+    })
     expect(go(reading('leafHead', 'seen'), 32_000)).toBe(stopped)
   })
 

@@ -274,7 +274,7 @@ test('a sustained speed signal triggers the spoken cue and early rest only after
   await expect(row.locator('dd')).toHaveText('1')
 })
 
-test('the camera counts returns on the chosen axis only, then releases the stream for the clarity check', async ({ page }) => {
+test('the camera counts returns on the chosen axis only, then disables video for the clarity check', async ({ page }) => {
   await page.clock.install()
   await cameraReadings(page, 'position')
   await page.goto('/')
@@ -304,7 +304,8 @@ test('the camera counts returns on the chosen axis only, then releases the strea
   await page.clock.fastForward(30_100)
   await expect(page.locator('.clarity-view .motion-count')).toContainText('1')
   await expect(page.locator('.clarity-view .primary')).toHaveAccessibleDescription(/Tap to continue with the camera/)
-  await expect.poll(() => videoState(page)).toBe('ended')
+  expect(await videoState(page)).toBe('live')
+  expect(await page.evaluate(() => (window as Window & { testVideo?: MediaStreamTrack }).testVideo?.enabled)).toBe(false)
   await page.getByRole('button', { name: 'Stop and rest' }).click()
   await expect(page.locator('h1')).toHaveText('Rest now')
   expect(await videoState(page)).toBe('ended')

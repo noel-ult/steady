@@ -116,7 +116,8 @@ it('only mentions continuing the camera while another camera round is available'
   for (let end = BLOCK_MS; end <= PRACTICE_MS; end += BLOCK_MS) {
     const review = go('tick', end)
     expect(cueFor(review)).toBe(end < PRACTICE_MS ? 'shiftCameraReview' : 'shiftReview')
-    expect(cueFor(go('clear', end))).toBe(end < PRACTICE_MS ? 'sunEyes' : 'complete')
+    expect(cueFor(go('clear', end))).toBe(end < PRACTICE_MS ? 'restHead' : 'complete')
+    if (end < PRACTICE_MS) expect(cueFor(go({ type: 'tracking', status: 'live' }, end))).toBe('sunEyes')
   }
 })
 
