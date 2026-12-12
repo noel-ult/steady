@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 test.use({
@@ -28,13 +28,30 @@ async function forbidCamera(page: Page) {
   })
 }
 
+async function openDrawerByKeyboard(page: Page) {
+  // A cached document can finish loading before React renders the Home controls.
+  await expect(page.locator('#toggle-family')).toBeVisible()
+  await page.keyboard.press('Shift+D')
+  await expect(page.locator('#family')).toBeVisible()
+}
+
+async function reopenOffline(page: Page, context: BrowserContext) {
+  await page.goto('/')
+  await page.locator('.sound').click()
+  await openDrawerByKeyboard(page)
+  await expect(page.getByText('Camera files saved')).toBeVisible({ timeout: 30_000 })
+  await context.setOffline(true)
+  const response = await page.reload()
+  expect(response?.fromServiceWorker()).toBe(true)
+  await openDrawerByKeyboard(page)
+}
+
 test('Shift+D respects contact editing, closes with Escape and is disabled in standing and help', async ({ page }) => {
   await page.goto('/')
-  await page.keyboard.press('Shift+D')
+  await openDrawerByKeyboard(page)
   const panel = page.locator('#family')
   const toggle = page.locator('#toggle-family')
   await expect(toggle).toHaveAttribute('aria-keyshortcuts', 'Shift+D')
-  await expect(panel).toBeVisible()
   const name = panel.getByLabel('Name', { exact: true })
   await name.focus()
   await page.keyboard.press('Shift+D')
@@ -55,13 +72,7 @@ test('offline demo runs the real model, fades and restores leaves, loops without
   await forbidCamera(page)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/')
-  await page.locator('.sound').click()
-  await page.keyboard.press('Shift+D')
-  await expect(page.getByText('Camera files saved')).toBeVisible({ timeout: 30_000 })
-  await context.setOffline(true)
-  await page.reload()
-  await page.keyboard.press('Shift+D')
+  await reopenOffline(page, context)
   const demo = page.getByRole('switch', { name: 'Demo video' })
   await demo.click()
   await expect(demo).toBeChecked()
@@ -116,6 +127,27 @@ test('offline demo runs the real model, fades and restores leaves, loops without
   await expect(page.locator('html')).not.toHaveAttribute('data-camera-requested')
   expect(await page.evaluate(() => localStorage.getItem('steady:journal:v1'))).toBeNull()
   expect(errors).toEqual([])
+})
+
+test('an offline browser without WebM can run the bundled MP4 through the model', async ({ page, context }) => {
+  await forbidCamera(page)
+  await page.addInitScript(() => {
+    const supported = HTMLVideoElement.prototype.canPlayType
+    HTMLVideoElement.prototype.canPlayType = function (mime) {
+      return mime.startsWith('video/webm') ? '' : supported.call(this, mime)
+    }
+  })
+  await reopenOffline(page, context)
+  const clip = page.waitForResponse('**/demo/attention.mp4')
+  await page.getByRole('switch', { name: 'Demo video' }).click()
+  expect((await clip).fromServiceWorker()).toBe(true)
+  await expect(page.locator('.face-mesh')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.speed-reading')).toHaveText(/^\d+\.\d °\/s$/)
+  await page.locator('main .help-button').click()
+  await expect(page.locator('.unwell-view')).toBeVisible()
+  await expect(page.locator('.leaves, .face-mesh')).toHaveCount(0)
+  await expect(page.locator('html')).not.toHaveAttribute('data-camera-requested')
+  expect(await page.evaluate(() => localStorage.getItem('steady:journal:v1'))).toBeNull()
 })
 
 test('a brief stall hides the demo layer and recovers only the previously enabled choice', async ({ page }) => {
