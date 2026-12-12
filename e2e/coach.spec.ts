@@ -74,7 +74,8 @@ test('offline 3D example shows a turn and nod, pauses on hide and stays watch-on
   await expect(head).toHaveAttribute('data-renderer','webgl',{timeout:8000})
   await expect(head.locator('canvas')).toBeVisible()
   await page.evaluate(()=>document.fonts.ready)
-  const buttons = '.coach-example .action-stack button'
+  const buttons = '.coach-example .action-stack button, .example-target .anchor-letter'
+  await expect(page.locator('.example-target .anchor-letter')).toBeInViewport({ratio:.99})
   const before = await geometry(page,buttons)
   await page.clock.fastForward(4900)
   await expect.poll(async()=>Math.abs(Number(await head.getAttribute('data-yaw')))).toBeGreaterThan(2)
@@ -101,7 +102,8 @@ test('offline 3D example shows a turn and nod, pauses on hide and stays watch-on
   await page.clock.fastForward(180_000)
   await expect(page.locator('.control-example')).toHaveText('Watch again')
   await expect(page.locator('.taught-exercise')).toHaveText('My therapist taught me this')
-  await expect(page.locator('.anchor-letter, .movement-option, [role=timer]')).toHaveCount(0)
+  await expect(page.locator('.example-target .anchor-letter')).toHaveText('X')
+  await expect(page.locator('.practice-view, .movement-option, [role=timer]')).toHaveCount(0)
   expect(await geometry(page,buttons)).toEqual(before)
   await next(page,'.control-example')
   await expect(page.locator('.example-description p')).toContainText('turns')

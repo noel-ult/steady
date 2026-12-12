@@ -66,6 +66,9 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
   const watch = <button className="action secondary watch-example" onClick={() => send({ type: 'watch' })}>
     <CirclePlay aria-hidden="true" />{t.showDemo}
   </button>
+  const taught = <button className="action secondary taught-exercise" onClick={() => send({ type: 'taught' })}>
+    {t.learned}<ChevronRight aria-hidden="true" />
+  </button>
   function heading(title: string, description?: string) {
     return <div className="practice-nav">
       <button className="tool square" aria-label={t.back} onClick={back}><ArrowLeft aria-hidden="true" /></button>
@@ -73,12 +76,20 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
       {repeat && !paused ? <Repeat label={t.repeat} onClick={repeat} /> : <span className="empty-tool" />}
     </div>
   }
-  const guide = (child?: ReactNode) => (
-    <figure className="coach-portrait">
-      <div className="model-box">{child ?? <CoachHead />}</div>
-      <figcaption>{reducedMotion && phase === 'example' ? t.stillModel : t.guideModel}</figcaption>
+  const guide = (child?: ReactNode) => {
+    if (phase !== 'welcome' && phase !== 'example') return <figure className="coach-portrait">
+      <div className="model-box"><CoachHead /></div>
+      <figcaption>{t.guideModel}</figcaption>
     </figure>
-  )
+    return <figure className="coach-portrait target-lesson">
+      <div className="model-box">{child ?? <CoachHead illustration={{ yaw: 17, pitch: 0 }} fixedGaze />}</div>
+      <div className="example-target"><VisualAnchor /></div>
+      <figcaption>
+        <span>{reducedMotion ? t.stillModel : t.headMoves}</span>
+        <span>{t.eyesOn}</span>
+      </figcaption>
+    </figure>
+  }
   if (phase === 'welcome') {
     const live = tracking === 'live'
     const hint = tracking === 'loading' ? t.cameraLoading : tracking === 'lost' ? t.lost
@@ -86,11 +97,11 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
       : live ? t.cameraOnly : t.mirrorHint
     return <div className="activity coach coach-welcome beside">
       {heading(t.seatTitle, 'seat-copy')}
-      {(camera || tracking === 'timed') && !reducedMotion ? <LivePortrait history={history} t={t} session={session} /> : guide()}
+      {camera && !reducedMotion ? <LivePortrait history={history} t={t} session={session} /> : guide()}
       <div className="coach-body">
         <div id="seat-copy">
           <p className="vor-name">{t.vorName}</p>
-          <p className="instruction">{t.sitWell}</p>
+          <p className="instruction">{camera ? t.mirrorIntro : t.sitWell}</p>
         </div>
         <div className="welcome-stack">
           {!reducedMotion && <div className="camera-choice">
@@ -103,6 +114,7 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
             <button className="action primary live-start" onClick={() => send({ type: 'watch' })}>
               <Play aria-hidden="true" />{t.startGuide}
             </button>
+            {taught}
             <button className="action secondary coach-begin" onClick={() => send({ type: 'supported' })}>
               {t.adviceExamples}<ChevronRight aria-hidden="true" />
             </button>
@@ -168,9 +180,7 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
         </button>
         <div className="action-stack">
           <button className="action primary" onClick={() => send({ type: 'finishLesson' })}>{t.endAdvice}</button>
-          <button className="action secondary taught-exercise" onClick={() => send({ type: 'taught' })}>
-            {t.learned}<ChevronRight aria-hidden="true" />
-          </button>
+          {taught}
           {help}
         </div>
       </div>

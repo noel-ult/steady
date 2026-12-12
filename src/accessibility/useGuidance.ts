@@ -4,7 +4,7 @@ import { slowerVisible, type Intent, type Session } from '../session/machine'
 import { createAudio, REPEAT_GUARD_MS, type Cue, type Locale } from './audio'
 import { createCommands, supportsLocalVoice, type Command } from './commands'
 import type { Phase } from '../types'
-import { FOLLOW_UP_PRIVACY_MS, PRACTICE_MS } from '../session/clock'
+import { BLOCK_MS, FOCUS_MS, FOLLOW_UP_PRIVACY_MS, PRACTICE_MS } from '../session/clock'
 
 const cueByPhase: Record<Phase, Cue> = {
   welcome: 'vorIntro', pattern: 'pattern', advice: 'unsure', example: 'watchTurn', target: 'targetCheck', planFirst: 'planFirst',
@@ -19,11 +19,29 @@ export function cueFor(s: Session): Cue {
   if (s.phase === 'advice' && s.pattern) return s.pattern
   if (s.phase === 'example' && s.lesson) return s.lesson
   if (s.phase === 'buffer' && s.intention) return s.intention
-  if (s.phase === 'focus' && !s.demo) return s.secondCue ?? (s.axis === 'vertical' ? 'coachNod' : 'coachTurn')
+  if (s.phase === 'focus' && !s.demo) {
+    if (s.tracking === 'lost' || s.turn?.cue === 'restHead') return 'restHead'
+    return s.secondCue ?? s.turn?.cue ?? (s.axis === 'vertical' ? 'coachNod' : 'coachTurn')
+  }
   if (s.phase === 'rest' && !s.demo) return 'restHead'
   if (s.phase === 'clarity' && s.camera && s.elapsedMs < PRACTICE_MS) return 'vorCheck'
   if (s.phase === 'done' && !s.demo && s.last?.outcome === 'stopped') return 'vorStop'
   return cueByPhase[s.phase]
+}
+
+// A language or sound change can replay a prompt. Let an instruction finish
+// naturally, but don't repeat it after its movement or near a rest boundary.
+export function canStartCue(s: Session, cue: Cue, now: number) {
+  if (s.phase !== 'focus' || s.demo || cue === 'restHead' || cue === 'slower') return true
+  const elapsed = Math.max(s.elapsedMs, now - (s.originMs ?? now))
+  const inBlock = elapsed - Math.floor(s.elapsedMs / BLOCK_MS) * BLOCK_MS
+  if (s.turn && cue === s.turn.cue) {
+    if (s.turn.responded || elapsed - s.turn.since > 1_500) return false
+    if (cue === 'returnCentre') return FOCUS_MS - inBlock >= 2_900
+    if (cue === 'findCentre') return FOCUS_MS - inBlock >= 3_000
+  }
+  if (cue === 'coachTurn' || cue === 'coachNod') return inBlock <= 2_500
+  return FOCUS_MS - inBlock >= 7_500
 }
 
 export function useGuidance(session: Session, send: (intent: Intent) => void) {
@@ -117,8 +135,9 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
     setVoiceFailed(false)
   }, [phase, stopVoice])
 
+  const promptIsCurrent = useEffectEvent(() => canStartCue(session, cue, performance.now()))
   useLayoutEffect(() => {
-    if (!sound || paused || !active.current || document.hidden) audio.current?.stop()
+    if (!sound || paused || !active.current || document.hidden || !promptIsCurrent()) audio.current?.stop()
     else if (cue === 'unwell') audio.current?.play(locale, cue, 'urgent')
     else audio.current?.play(locale, cue)
   }, [locale, sound, cue, paused, session.lessonStart])

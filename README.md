@@ -11,7 +11,7 @@ Steady supports attention and orientation with a fixed visual target, a [3D exam
 | Choice | What happens |
 | --- | --- |
 | **I feel dizzy or unwell** | Stops the routine, camera and commands. Shows a static horizon, the local weekday, family contact options and India's emergency link. With sound enabled it reads the emergency warning. **Guide me while I rest** adds quiet, seated guidance. |
-| **I’m feeling okay** | **Steady vision exercise** shows how the eyes stay on a fixed target as the head moves. Watch while seated or get advice about past dizziness. People already taught this exercise can start guided practice with optional live head tracking. |
+| **I’m feeling okay** | **Guided head and eye exercise** shows a 3D head beside a fixed X. Watch while seated or get advice about past dizziness. People already taught this exercise can start guided practice with optional live head tracking. |
 | **I’m about to stand up** | **Check before and after standing** gives you time to pause, remember your plan and notice symptoms before getting up or walking. The camera is optional. |
 
 This is a hackathon prototype. It cannot measure balance, check eye fixation, diagnose dizziness or decide when it is safe to stand. Follow only head movements already taught by a qualified therapist. The [safety notes and design rationale](docs/architecture.md#safety-boundaries) describe the limits of the demo.
@@ -21,20 +21,29 @@ This is a hackathon prototype. It cannot measure balance, check eye fixation, di
 If you feel dizzy now, choose **I feel dizzy or unwell**. When you feel well, sit with your back supported to watch the example.
 
 1. Choose **I’m feeling okay**. **Mirror my head** is an optional camera preview. You can leave it off.
-2. Choose **Show me the exercise**. This turns off the camera. Keep your own head still while the model turns and nods. Watch how its eyes stay on one spot.
+2. Choose **Show me the exercise**. This turns off the camera. Keep your own head still while the model turns and nods. Notice how the X stays still beside the moving head.
 3. You can pause, replay or choose **Finish here**. The example never starts a practice round. Ask a clinician what is appropriate for your symptoms before trying the exercise.
 
 For guidance about an earlier episode, choose **I’m feeling okay → Dizziness advice**. Select **After getting up**, **Turning in bed** or **Other or unsure**. Each answer suggests what to discuss with a clinician. The app discards your choice when you leave the advice screen.
 
-## What the steady vision exercise trains
+## How guided practice works
 
-[Gaze stabilization (VOR ×1)](https://careguides-videos.med.umich.edu/media/t/1_nayn8lb1) pairs a stationary target with a head movement. The aim is to keep the target clear during movement. The [vestibular rehabilitation guideline](https://pubmed.ncbi.nlm.nih.gov/34864777/) addresses confirmed peripheral vestibular hypofunction. Dizziness alone cannot tell you whether this exercise is appropriate.
+[Gaze stabilization (VOR ×1)](https://www.neuropt.org/docs/default-source/cpgs/vorx1-2-5-20.pdf) trains a person to keep a stationary target clear **while their head moves**. The X gives the eyes a fixed point. Checking it while still establishes how it looks before practice. The [2022 APTA guideline](https://pubmed.ncbi.nlm.nih.gov/34864777/) supports supervised vestibular rehabilitation for diagnosed peripheral vestibular hypofunction. Dizziness has many causes. Steady cannot determine who will benefit or promise symptom relief.
 
-Only select **My therapist taught me this** if you have learned this exercise from your therapist. Check that the X looks clear and comfortable with your head still. Select the direction you were taught. **Camera guidance** is optional. For a live wireframe and head angles beside the X, wait for tracking before pressing **Start**.
+1. If a therapist has already taught you this exercise, choose **I’m feeling okay → My therapist taught me this**. The same button is available in the 3D example. Either route closes the camera preview.
+2. At **Before moving**, sit with support and keep your head still. Continue only if you feel well and see the X clearly. Choose the direction you learned, **Side to side** or **Up and down**.
+3. Choose whether to use **Camera guidance**. Wait for the live view before pressing **Start** for movement feedback. You can practise without a camera. Keep your eyes on the X and follow your therapist’s limits. **X is blurry** stops practice. **I feel dizzy or unwell** opens Help.
 
-Steady offers up to four rounds, each with 20 seconds of focus and 10 seconds of rest. Follow your therapist’s limits. If the X blurs, **X is blurry** stops practice immediately. If you feel unwell, use **I feel dizzy or unwell**.
+| During focus | What to expect |
+| --- | --- |
+| Camera on | Steady waits for a stable starting position. It can cue a small turn or nod, a return to centre and the opposite direction after an observed return. If tracking breaks, rest while Steady looks for the starting position again. The X stays fixed. **Hide live view** hides the moving preview. |
+| Timer only | Spoken and written cues use the chosen direction and time left. There are no camera counts. If a camera fails during practice, the app skips further movement requests in the interrupted round. |
 
-After each rest the camera stops and Steady asks about clarity and comfort. You can stop here. If you continue with the camera enabled, tapping **Clear and comfortable** restarts tracking for the next round. Speaking that answer continues without the camera. The summary shows your clear rounds, time including rests and any turns the camera observed. None of these measures recovery.
+Steady allows up to four rounds of 20 seconds of focus and 10 seconds of rest. These are interface timings. Your therapist sets the duration, pace and direction appropriate for you. You can stop early.
+
+After each rest, capture stops. Steady asks whether the X stayed clear and whether you feel as well as before. **Stop and rest** ends practice. If you choose to continue, tapping **Clear and comfortable** can restart an enabled camera. Speaking the answer continues without the camera. The fourth answer ends the session.
+
+The summary separates your own reports from camera estimates. **Returns seen** counts movements away from centre and back. Each entry in **Pairs seen** represents one return from each direction. A missing observation means the camera could not confirm a return. There is no target count. Avoid changing your movement to make a number appear. These observations cannot establish recovery.
 
 ## What the standing check does
 
@@ -62,9 +71,9 @@ Calls and messages require an appropriate device, app and service. WhatsApp need
 ## Show the judges
 
 - **Offline first.** Open the HTTPS site online once. Check **Activities and audio saved** in the family panel. Wait for **Camera files saved** if you want offline camera inference. Disconnect, reload and switch languages. A browser can evict cached files, so recheck on the demo device.
-- **Show the seated guide.** Follow the [watch-only path](#when-there-is-no-exercise-plan). **Mirror my head** shows a live wireframe, generic 3D portrait and estimated yaw and pitch. The preview stops when you open the example or advice, hide the app or wait a minute. The model cannot tell where someone is looking. Reduced motion and forced colors use still illustrations.
+- **Show the seated guide.** Follow the [watch-only path](#when-there-is-no-exercise-plan). **Mirror my head** shows a live wireframe, generic 3D portrait and estimated yaw and pitch. The preview stops when you leave the welcome screen, hide the app or wait a minute. The model cannot tell where someone is looking. Reduced motion and forced colors use still illustrations.
 - **Show the face and tracking.** Tap the chart or press **Shift+D**, then enable **Demo video**. The [local 3D clip](docs/demo-video.md) runs through MediaPipe without opening the webcam. On phones the panel keeps the mesh and 3D face in view. Close the panel to see the mesh and angles beside the target. The eye button hides the preview while keeping the target fixed. The character turns about six seconds into each 16-second loop. The leaves fade and recover while the X remains still. Reduced motion and forced colors keep the moving model and leaves off. Demo sessions never enter the journal.
-- **Explain guided practice.** In [guided rounds](#what-the-steady-vision-exercise-trains), a second cue adapts to observed returns to centre or runs on time alone. At each check-in capture stops and the app waits for an answer. The X stays put if tracking drops. Only the synthetic demo shows moving leaves. No one needs to perform a head movement for the judges.
+- **Explain guided practice.** In [guided rounds](#how-guided-practice-works), camera cues depend on a stable centre and observed returns. With the camera off, the timer supplies guidance. At each check-in capture stops and the app waits for an answer. The X stays put if tracking drops. Only the synthetic demo shows moving leaves. No one needs to perform a head movement for the judges.
 - **If video or model loading fails**, use **Replay sample** on Home. The synthetic trace shows Slower and an early rest without asking anyone to make rapid head movements. **Demo coaching** separately enables the illustrative rule during a tracked focus block.
 - **Show the standing and help paths.** Remain seated for the walkthrough. Choose **I’m about to stand up** and **Walk around**. Optional **Camera feedback** can show a face in view, a change in head position or loss of tracking. Choose **I feel well** to start the seated timer. At the readiness question, **Stay seated** exits. A separate **I feel steady** tap reveals conditional guidance. After 14 seconds the app asks how the person feels, without assuming they stood. Help stops capture at every stage. Inspect contact options without sending messages or placing calls.
 
@@ -108,7 +117,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The Playwright suite builds and serves the app automatically unless `STEADY_URL` points to an existing production server. Its real MediaPipe test requires FFmpeg and a virtual camera file. The following commands download a checksum-verified [public sample portrait](scripts/camera-fixture.mjs), outside the app, then run the complete suite.
+The Playwright suite builds and serves the app automatically unless `STEADY_URL` points to an existing production server. The [directional camera tests](e2e/turns.spec.ts) stream local 3D poses through the production MediaPipe worker on both axes. Run just these tests with `npm run test:e2e -- e2e/turns.spec.ts`. Additional portrait tests require FFmpeg and a virtual camera file. The following commands download a checksum-verified [public sample portrait](scripts/camera-fixture.mjs), outside the app, then run the complete suite.
 
 ```sh
 node scripts/camera-fixture.mjs /tmp/steady-camera/face.y4m
@@ -118,6 +127,6 @@ STEADY_CAMERA=/tmp/steady-camera/face.y4m npm run test:e2e
 ## Privacy and architecture
 
 - This device stores the language, sound preference and optional family contact in browser storage. Anyone with access to the browser can see the contact. A tab-level flag restores the help screen after navigating away or reloading.
-- A dedicated worker processes video locally. Raw frames, face geometry, speech, selected intentions, symptom answers, turn counts and movement samples stay out of storage. The clear-round count disappears on exit. The last timed practice or standing summary remains in memory for the family panel.
+- A dedicated worker processes video locally. Raw frames, face geometry, speech, selected intentions, symptom answers, turn counts and movement samples stay out of storage. The clear-round and pair counts disappear on exit. The last timed practice or standing summary remains in memory for the family panel and can include observed returns. [Related audio clips](docs/voice.md) load together to limit what individual requests reveal. The host may still log requests.
 - The seven-day journal stores daily counts, active time, tracked time, background reductions and a movement baseline. These are local display and usage measurements. Anyone with access to the browser can view them. **Clear history and baseline** on Home in the family drawer preserves the contact and preferences.
 - React, TypeScript, Vite, Tailwind, Workbox and MediaPipe run from the same origin. [Architecture, screen flow, velocity math and the 12-hour build sequence](docs/architecture.md) explain how the pieces fit together.

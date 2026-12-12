@@ -48,7 +48,7 @@ function SessionReport({ t, last }: { t: Copy, last?: SessionSummary }) {
           <dd>{clockText(last.activeSeconds)}</dd>
         </div>
         {last.mode === 'practice' && <>
-          {last.cycles !== undefined && <div><dt>{t.turnsSeen}</dt><dd>{last.cycles}</dd></div>}
+          {last.cycles !== undefined && <div><dt>{t.turnsSeen}</dt><dd>{last.cycles || '—'}</dd></div>}
           <div><dt>{t.slowerCount}</dt><dd>{last.slowerCueCount}</dd></div>
           <div><dt>{t.coverage}</dt><dd>{coveragePercent(last.activeSeconds, last.trackedSeconds)}%</dd></div>
         </>}

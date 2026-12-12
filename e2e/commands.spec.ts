@@ -101,7 +101,7 @@ test.describe('voice in the gaze exercise', () => {
       await expect(page.locator('.face-mesh')).toHaveCount(0)
       if (ml) {
         await page.clock.fastForward(30_100)
-        await expect(confirm).toHaveAccessibleDescription('സുഖമാണെങ്കിൽ മാത്രം തുടരൂ.')
+        await expect(confirm).toHaveAccessibleDescription('മുമ്പത്തെപ്പോലെ സുഖമാണോ? സുഖമാണെങ്കിൽ മാത്രം തുടരൂ.')
       }
       await say('X is blurry', 'അക്ഷരം മങ്ങി')
       await expect(page.locator('.finish .clear-count')).toHaveText('1')

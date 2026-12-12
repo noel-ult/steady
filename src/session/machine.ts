@@ -1,6 +1,8 @@
 import type { Intention, Lesson, Mode, Pattern, Phase, SessionSummary, TrackingStatus } from '../types'
 import type { CameraIssue } from '../vision/camera'
 import type { MovementAxis } from '../vision/movement'
+import type { TurnReading } from '../vision/turnDetector'
+import { beginGuide, guideTurn, interruptGuide, type TurnGuide } from './turnGuide'
 import { BLOCK_MS, SETTLE_AFTER_MS, FOCUS_MS, PRACTICE_MS, STANDING_MS } from './clock'
 import { SLOWER_DISPLAY_MS } from './pacing'
 
@@ -15,6 +17,7 @@ export interface Session {
   camera: boolean
   previewSlot: boolean
   directExample?: boolean
+  directPractice?: boolean
   clearRounds: number
   demo: boolean
   leaves: boolean
@@ -22,7 +25,8 @@ export interface Session {
   pattern?: Pattern
   lesson?: Lesson
   lessonStart?: number
-  roundStartCount: number
+  turn?: TurnGuide
+  pairs: number
   secondCue?: 'otherTurn' | 'otherNod' | 'comfortablePace'
   cycles: number
   moving: boolean
@@ -43,7 +47,7 @@ type EventName = Mode | Intention | 'start' | 'pause' | 'resume' | 'tick' | 'ste
 
 export type Intent = { type: EventName }
   | { type: 'tracking', status: TrackingStatus, issue?: CameraIssue }
-  | { type: 'movement', cycles: number, moving: boolean }
+  | { type: 'movement', cycles: number, moving: boolean, stage?: TurnReading['stage'], pairs?: number }
 type Event = Intent & { now: number }
 
 export function initialSession(unwell = false): Session {
@@ -51,7 +55,7 @@ export function initialSession(unwell = false): Session {
     phase: unwell ? 'unwell' : 'home',
     originMs: null, elapsedMs: 0, paused: false, earlyRest: false,
     cueUntilMs: 0, cueCount: 0, camera: false, previewSlot: false, clearRounds: 0, demo: false, leaves: false, tracking: 'off',
-    trackedMs: 0, liveSinceMs: null, coaching: false, cycles: 0, roundStartCount: 0, moving: false,
+    trackedMs: 0, liveSinceMs: null, coaching: false, cycles: 0, pairs: 0, moving: false,
   }
 }
 
@@ -102,12 +106,12 @@ function summarize(s: Session, now: number, outcome: SessionSummary['outcome']) 
 function finishPractice(s: Session, now: number, outcome: 'completed' | 'stopped'): Session {
   return {
     ...initialSession(), phase: 'done', coaching: s.coaching, demo: s.demo,
-    elapsedMs: elapsed(s, now), clearRounds: s.clearRounds, last: summarize(s, now, outcome),
+    elapsedMs: elapsed(s, now), clearRounds: s.clearRounds, pairs: s.pairs, last: summarize(s, now, outcome),
   }
 }
 
 function stopCapture(s: Session): Session {
-  return { ...s, camera: false, issue: undefined, tracking: 'off', moving: false, liveSinceMs: null }
+  return { ...s, camera: false, issue: undefined, tracking: 'off', moving: false, liveSinceMs: null, turn: undefined }
 }
 
 // Derive the current block from monotonic elapsed time. No interval count or
@@ -124,24 +128,26 @@ function advance(s: Session, now: number): Session {
     const end = s.originMs! + elapsedMs
     return {
       ...s, elapsedMs, phase: 'clarity', originMs: null, tracking: 'off', moving: false,
-      liveSinceMs: null, trackedMs: tracked(s, end), cueUntilMs: 0, earlyRest: false,
+      liveSinceMs: null, trackedMs: tracked(s, end), cueUntilMs: 0, earlyRest: false, turn: undefined,
     }
   }
   if (elapsedMs >= PRACTICE_MS) return finishPractice(s, now, 'completed')
   const earlyRest = s.earlyRest && sameBlock
   const phase = earlyRest || elapsedMs % BLOCK_MS >= FOCUS_MS ? 'rest' : 'focus'
-  // Give at most one follow-up per block. A missing return, a dropped face
-  // or a delayed clock must never make a user hurry to catch up.
+  // Only a session deliberately started without tracking uses timed directions.
+  // Camera guidance waits for a new observation, even after a pause.
   const inBlock = elapsedMs % BLOCK_MS
   let secondCue = s.secondCue
-  if (!s.demo && phase === 'focus' && inBlock >= FOCUS_MS / 2 && !secondCue) {
-    const observed = s.tracking === 'live' && s.cycles > s.roundStartCount
-    const timed = s.tracking === 'timed' && !s.issue
-    if (inBlock < FOCUS_MS - 7500) {
-      secondCue = observed || timed ? (s.axis === 'vertical' ? 'otherNod' : 'otherTurn') : 'comfortablePace'
-    }
+  let turn = phase === 'focus' ? s.turn : undefined
+  if (turn && s.axis && s.tracking === 'live' && !secondCue) {
+    turn = guideTurn(turn, s.axis, elapsedMs, turn.stage, s.pairs)
+  } else if (!s.demo && phase === 'focus' && s.tracking === 'timed' && !turn && !secondCue &&
+      inBlock >= FOCUS_MS / 2 && inBlock < FOCUS_MS - 7500) {
+    // A denied camera before Start still allows both timed directions.
+    // A loss during practice keeps the interrupted guide until the check-in.
+    secondCue = s.axis === 'vertical' ? 'otherNod' : 'otherTurn'
   }
-  return { ...s, elapsedMs, phase, earlyRest, secondCue, moving: phase === 'focus' && s.moving,
+  return { ...s, elapsedMs, phase, earlyRest, secondCue, turn, moving: phase === 'focus' && s.moving,
     cueUntilMs: phase === 'rest' ? 0 : s.cueUntilMs }
 }
 
@@ -164,8 +170,9 @@ export function reduceSession(s: Session, event: Event): Session {
       if (s.phase === 'pattern') return { ...base, phase: 'welcome' }
       if (s.phase === 'example') return { ...base, phase: s.directExample ? 'welcome' : 'pattern' }
       if (s.phase === 'advice') return { ...base, phase: 'pattern' }
-      if (s.phase === 'target') return { ...base, phase: 'example', directExample: s.directExample, lesson: 'watchEnd' }
-      if (s.phase === 'prepare') return { ...base, phase: 'target', directExample: s.directExample }
+      if (s.phase === 'target') return s.directPractice ? { ...base, phase: 'welcome' }
+        : { ...base, phase: 'example', directExample: s.directExample, lesson: 'watchEnd' }
+      if (s.phase === 'prepare') return { ...base, phase: 'target', directExample: s.directExample, directPractice: s.directPractice }
       return s
     }
     case 'supported':
@@ -193,7 +200,9 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'taught':
       // A deliberate affirmation is required. An example, a voice match and
       // even perfect camera tracking cannot put someone into a head exercise.
-      return s.phase === 'example' ? { ...s, phase: 'target', lesson: undefined, lessonStart: undefined, paused: false } : s
+      if (s.phase !== 'welcome' && s.phase !== 'example') return s
+      return { ...stopCapture(s), phase: 'target', directPractice: s.phase === 'welcome',
+        lesson: undefined, lessonStart: undefined, paused: false }
     case 'horizontal':
     case 'vertical':
       return s.phase === 'prepare' ? { ...s, axis: type } : s
@@ -231,8 +240,14 @@ export function reduceSession(s: Session, event: Event): Session {
         ? stopCapture(s) : s
     case 'movement':
       if (s.tracking !== 'live' || s.paused) return s
-      if (s.phase === 'focus') {
-        return { ...s, moving: event.moving, cycles: Math.max(s.cycles, event.cycles) }
+      if (s.phase === 'focus' && !s.demo) {
+        const progress = elapsed(s, now)
+        // Discard an observation that beat the next rest timer.
+        if (progress >= (Math.floor(s.elapsedMs / BLOCK_MS) * BLOCK_MS) + FOCUS_MS) return advance(s, now)
+        const pairs = Math.max(s.pairs, event.pairs ?? 0)
+        const turn = s.turn && event.stage && s.axis
+          ? guideTurn(s.turn, s.axis, progress, event.stage, pairs) : s.turn
+        return { ...s, turn, pairs, moving: event.moving, cycles: Math.max(s.cycles, event.cycles) }
       }
       return modeFor(s.phase) === 'standing' ? { ...s, moving: event.moving } : s
     case 'coaching':
@@ -241,6 +256,8 @@ export function reduceSession(s: Session, event: Event): Session {
       if (!s.camera || s.paused || s.phase === 'clarity') return s
       return {
         ...s, tracking: event.status, issue: event.issue, moving: false,
+        turn: s.turn && (event.status === 'lost' || event.status === 'timed')
+          ? interruptGuide(s.turn, elapsed(s, now), s.pairs) : s.turn,
         camera: event.status !== 'timed',
         // A dropped video frame can interrupt the synthetic clip. The layer
         // still disappears on loss and must earn a new quiet interval. Only
@@ -256,6 +273,7 @@ export function reduceSession(s: Session, event: Event): Session {
       const camera = s.camera && s.tracking === 'live'
       return {
         ...s, phase: 'focus', originMs: now, camera, previewSlot: camera,
+        turn: camera ? beginGuide(0, 0) : undefined,
         tracking: camera ? 'live' : 'timed', liveSinceMs: camera ? now : null,
       }
     }
@@ -273,7 +291,7 @@ export function reduceSession(s: Session, event: Event): Session {
       // pose estimates, timer events and unconfirmed rounds are never counted.
       if (s.elapsedMs >= PRACTICE_MS) return finishPractice({ ...s, clearRounds: s.clearRounds + 1 }, now, 'completed')
       return { ...s, phase: 'focus', clearRounds: s.clearRounds + 1, originMs: now - s.elapsedMs, secondCue: undefined,
-        roundStartCount: s.cycles, tracking: s.camera ? 'loading' : 'timed' }
+        turn: s.camera ? beginGuide(s.elapsedMs, s.pairs) : undefined, tracking: s.camera ? 'loading' : 'timed' }
     case 'hidden':
       if (s.phase === 'welcome' || s.phase === 'prepare' || s.phase === 'clarity') return stopCapture(s)
       if (modeFor(s.phase) === 'standing') {
@@ -289,7 +307,7 @@ export function reduceSession(s: Session, event: Event): Session {
       const current = advance(s, now)
       if (!isRunning(current)) return current
       return {
-        ...current, paused: true, originMs: null, cueUntilMs: 0, moving: false,
+        ...current, paused: true, originMs: null, cueUntilMs: 0, moving: false, turn: undefined,
         trackedMs: tracked(s, now), liveSinceMs: null, tracking: 'off',
       }
     }
@@ -298,6 +316,7 @@ export function reduceSession(s: Session, event: Event): Session {
       if (s.phase === 'example') return { ...s, paused: false, lessonStart: now }
       return {
         ...s, paused: false, originMs: now - s.elapsedMs,
+        turn: s.camera && !s.demo && s.phase === 'focus' ? beginGuide(s.elapsedMs, s.pairs) : undefined,
         tracking: s.camera ? 'loading' : modeFor(s.phase) === 'practice' ? 'timed' : 'off',
       }
     case 'tick':

@@ -251,3 +251,25 @@ main { container-type: inline-size; min-width: 0; flex: 1; }
   .choices { gap: .68rem; }
   .mode-card { min-height: 6.45rem; padding-block: .48em; }
 }
+/* In landscape keep the full action names, the exercise description
+   and all three choices visible. At high text zoom the page can scroll. */
+@media (max-height: 535px) and (min-width: 34rem) {
+  .app[data-mode=home] .header-wrap { padding-block:max(.32rem,env(safe-area-inset-top)) .32rem; }
+  .home-view { padding-block:.45rem; }
+  .home-view h1, .home-view:lang(ml) h1 { font-size:clamp(1.35rem,6.3svh,2.2rem); margin-bottom:.45rem; }
+  .choices { gap:.5rem; }
+  .mode-card {
+    gap:.65em;
+    font-size:clamp(1.22rem,5.4svh,1.7rem);
+    padding:.24em .6em;
+    min-height:max(3.95rem,calc((100svh - 9.6rem)/3));
+  }
+  .mode-card:lang(ml) .mode-label { font-size:.94em; }
+  .mode-label { max-width:none; }
+  .mode-card .mode-subtitle { font-size:max(1.03rem,.8em); margin-top:.08em; }
+  .mode-icon { width:2.6em; }
+  .mode-card::before { inset-inline-start:56%; mask-image:linear-gradient(to right,transparent,#0003 36%,#000 92%); }
+}
+@media (max-height: 360px) and (min-width:34rem) {
+  .home-view h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+}
