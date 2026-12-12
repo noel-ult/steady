@@ -5,6 +5,8 @@ import { Switch } from '../components/Switch'
 import { ContactForm } from '../components/ContactForm'
 import { SwayChart, VelocityChart } from '../components/VelocityChart'
 import { FaceMesh } from '../components/FaceMesh'
+import { CoachHead } from '../components/CoachHead'
+import { mirrorPose } from '../session/lesson'
 import { PracticeLog } from '../components/PracticeLog'
 import type { Contact } from '../family/contact'
 import type { Journal } from '../family/journal'
@@ -109,6 +111,10 @@ function Telemetry({ t, session, history, reducedMotion }: Props) {
   }, [replay])
 
   const live = tracking === 'live' && !paused && !replay
+  // Keep the renderer warm while waiting for a fresh reading. Recreating a
+  // GPU context on every missed frame can cause more gaps on slower devices.
+  const showHead = !reducedMotion && (phase === 'focus' || demo) && session.camera && !paused && !replay
+  const mesh = live ? readings.mesh : null
   const values = replay ? replay.slice(0, cursor) : live ? readings.samples : []
   const background = live && phase === 'focus' ? readings.background : null
   const opacity = session.leaves && !reducedMotion ? Math.round((background?.opacity ?? 0) * 100) : 0
@@ -120,7 +126,7 @@ function Telemetry({ t, session, history, reducedMotion }: Props) {
   const phaseLabel = replay ? (early ? t.restLabel : t.focusLabel)
     : paused ? t.paused : phase === 'rest' ? t.restLabel : phase === 'focus' ? t.focusLabel : phase === 'clarity' ? t.clarityTitle
       : phase === 'done' ? (!demo && session.last?.outcome === 'stopped' ? t.stopped : t.completed)
-        : phase === 'prepare' ? t.ready : t.home
+        : phase === 'prepare' ? t.ready : phase === 'home' ? t.home : t.practiceTime
   const fps = current && values.length > 1
     ? Math.round((values.length - 1) * 1000 / (current.timestampMs - values[0].timestampMs)) : 0
   const degrees = (n?: number) => n === undefined ? '—' : n.toFixed(1) + '°'
@@ -145,7 +151,12 @@ function Telemetry({ t, session, history, reducedMotion }: Props) {
         {session.issue && (!demo || tracking === 'timed') &&
           <p className="panel-note">{demo ? t.demoError : t[session.issue]}</p>}
         {replay && <p className="sample-label" role="status">{t.simulated}</p>}
-        {live && readings.mesh && <FaceMesh frame={readings.mesh} label={t.mesh} />}
+        {(mesh || showHead) && <div className="face-pair" hidden={!mesh}>
+          {mesh && <FaceMesh frame={mesh} label={t.mesh} />}
+          {showHead && <div className="model-box" role="img" aria-label={demo ? t.guideModel : t.liveModel}>
+            <CoachHead compact pose={() => mirrorPose(history.latest(), performance.now())} />
+          </div>}
+        </div>}
         {current && <dl className="angles">
           <div><dt>{t.yaw}</dt><dd>{degrees(current.smoothedYawDeg)}</dd></div>
           <div><dt>{t.pitch}</dt><dd>{degrees(current.smoothedPitchDeg)}</dd></div>

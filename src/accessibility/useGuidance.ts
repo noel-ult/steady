@@ -1,16 +1,28 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { loadPreference, remember } from '../family/contact'
 import { slowerVisible, type Intent, type Session } from '../session/machine'
-import { createAudio, type Cue, type Locale } from './audio'
+import { createAudio, REPEAT_GUARD_MS, type Cue, type Locale } from './audio'
 import { createCommands, supportsLocalVoice, type Command } from './commands'
 import type { Phase } from '../types'
 import { FOLLOW_UP_PRIVACY_MS } from '../session/clock'
 
 const cueByPhase: Record<Phase, Cue> = {
+  welcome: 'welcomeSeat', pattern: 'pattern', advice: 'unsure', example: 'watchTurn', target: 'targetCheck', planFirst: 'planFirst',
   home: 'home', prepare: 'guide', focus: 'focus', rest: 'rest', clarity: 'clarity',
   choose: 'choose', seated: 'seated', buffer: 'choose', settle: 'settle', check: 'steady',
   rise: 'rising', afterRise: 'afterRise',
   done: 'complete', unwell: 'unwell',
+}
+
+export function cueFor(s: Session): Cue {
+  if (slowerVisible(s)) return 'slower'
+  if (s.phase === 'advice' && s.pattern) return s.pattern
+  if (s.phase === 'example' && s.lesson) return s.lesson
+  if (s.phase === 'buffer' && s.intention) return s.intention
+  if (s.phase === 'focus' && !s.demo) return s.secondCue ?? (s.axis === 'vertical' ? 'coachNod' : 'coachTurn')
+  if (s.phase === 'rest' && !s.demo) return 'restHead'
+  if (s.phase === 'done' && !s.demo && s.last?.outcome === 'stopped') return 'restHead'
+  return cueByPhase[s.phase]
 }
 
 export function useGuidance(session: Session, send: (intent: Intent) => void) {
@@ -34,8 +46,9 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
 
   const fromVoice = useEffectEvent((type: Command) => {
     if (session.phase === 'unwell' || document.hidden) return
-    if (type === 'unwell' || type === 'stop') stopVoice()
-    send({ type: type === 'stop' ? 'home' : type })
+    const done = type === 'reportedOkay' && (session.phase === 'planFirst' || session.phase === 'advice' || session.phase === 'done')
+    if (type === 'unwell' || type === 'stop' || done) stopVoice()
+    send({ type: type === 'stop' || done ? 'home' : type })
   })
 
   useLayoutEffect(() => {
@@ -89,10 +102,7 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
 
   useLayoutEffect(() => { document.documentElement.lang = locale }, [locale])
   const { phase, paused } = session
-  const cue = phase === 'buffer' && session.intention ? session.intention
-    : phase === 'focus' && !session.demo && session.axis ? session.axis
-    : phase === 'done' && !session.demo && session.last?.outcome === 'stopped' ? 'rest' : cueByPhase[phase]
-  const slower = slowerVisible(session)
+  const cue = cueFor(session)
   useEffect(() => {
     if (phase !== 'afterRise') return
     const timer = window.setTimeout(stopVoice, FOLLOW_UP_PRIVACY_MS)
@@ -105,15 +115,9 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
 
   useLayoutEffect(() => {
     if (!sound || paused || !active.current || document.hidden) audio.current?.stop()
+    else if (cue === 'unwell') audio.current?.play(locale, cue, 'urgent')
     else audio.current?.play(locale, cue)
-  }, [locale, sound, cue, paused])
-
-  useLayoutEffect(() => {
-    if (sound && slower) {
-      audio.current?.play(locale, 'slower')
-      return () => audio.current?.stop()
-    }
-  }, [slower, sound, locale])
+  }, [locale, sound, cue, paused, session.lessonStart])
 
   function toggleVoice() {
     if (optedIn.current) return stopVoice()
@@ -133,17 +137,29 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
   function changeLocale(next: Locale) {
     stopVoice()
     setVoiceFailed(false)
+    if (phase === 'example') send({ type: 'repeatStep' })
     remember('locale', next)
     setLocale(next)
   }
   function toggleSound() {
     setAudioFailed(false)
-    if (!sound) audio.current?.unlock()
+    if (!sound) {
+      audio.current?.unlock()
+      if (phase === 'example') send({ type: 'repeatStep' })
+    }
     remember('sound', !sound)
     setSound(!sound)
   }
   function repeat(request: Cue = cue) {
-    if (sound && !paused) audio.current?.play(locale, request)
+    if (sound && !paused) {
+      // Replay the whole current illustration with its voice track even when
+      // the next caption was due within a few milliseconds.
+      if (phase === 'example' && session.lesson !== 'watchEnd') {
+        if (performance.now() - (session.lessonStart ?? 0) >= REPEAT_GUARD_MS) send({ type: 'repeatStep' })
+      }
+      else if (request === 'quietRest') audio.current?.restAfterWarning(locale)
+      else audio.current?.play(locale, request)
+    }
   }
 
   return {

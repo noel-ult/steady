@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { reachPracticeSetup } from './coachFlow'
 
 // Browser launch options are worker-scoped. Never allow a test to open a real camera.
 const fixture = process.env.STEADY_CAMERA
@@ -13,7 +14,8 @@ test.use({
 })
 
 async function enableCamera(page: Page) {
-  await page.getByRole('button', { name: /Guided head movements/ }).click()
+  await page.getByRole('button', { name: /Guided seated session/ }).click()
+  await reachPracticeSetup(page)
   await page.getByRole('button', { name: 'Side to side', exact: true }).click()
   const camera = page.getByRole('switch', { name: 'Camera guidance' })
   await expect(camera).not.toBeChecked()
@@ -136,6 +138,10 @@ async function cameraReadings(page: Page, kind: 'speed' | 'position') {
       postMessage({ bitmap, timestampMs }: { bitmap: ImageBitmap, timestampMs: number }) {
         bitmap.close()
         const pose = document.documentElement.dataset.testPose
+        if (pose === 'lost') {
+          this.onmessage?.(new MessageEvent('message', { data: { type: 'result', tracked: false, sample: null } }))
+          return
+        }
         const yaw = pose === 'turn' ? 12 : 0
         const pitch = pose === 'nod' ? 12 : 0
         const speed = profile === 'speed' ? 60 : 0
@@ -149,6 +155,81 @@ async function cameraReadings(page: Page, kind: 'speed' | 'position') {
     Object.assign(window, { Worker: MotionWorker })
   }, kind)
 }
+
+for (const lang of ['en', 'ml']) {
+  test('losing and regaining a face preserves the target, Start and Help in ' + lang, async ({ page }) => {
+    await page.clock.install()
+    await cameraReadings(page, 'position')
+    await page.goto('/')
+    if (lang === 'ml') await page.locator('.language').click()
+    await page.evaluate(() => document.fonts.ready)
+    const press = (query: string) => page.locator(query).first().press('Enter')
+    const pose = async (name: string) => {
+      await page.evaluate(value => { document.documentElement.dataset.testPose = value }, name)
+      await page.clock.runFor(220)
+    }
+    const positions = () => page.locator('main .anchor-letter,main .switch-row,main .action-stack button')
+      .evaluateAll(elements => elements.map(button => {
+        const r = button.getBoundingClientRect()
+        return [r.x, r.y + scrollY, r.width, r.height].map(Math.round)
+      }))
+    await press('.mode-card.practice')
+    await reachPracticeSetup(page)
+    await press('.movement-option')
+    await press('.prepare .switch-row')
+    await expect(page.locator('.mirror-portrait')).toBeVisible()
+    for (const [width, height] of [[320,568], [360,640], [1280,720], [390,844]]) {
+      await page.setViewportSize({width, height})
+      const live = await positions()
+      await pose('lost')
+      await expect(page.locator('.mirror-portrait')).toHaveCount(0)
+      expect(await positions(), 'face lost, width ' + width).toEqual(live)
+      await expect(page.locator('main .help-button')).toBeInViewport({ratio:.99})
+      await pose('centre')
+      await expect(page.locator('.mirror-portrait')).toBeVisible()
+      expect(await positions(), 'face recovered, width ' + width).toEqual(live)
+    }
+    await press('.prepare .primary')
+    for (const [width, height] of [[320,568], [1280,720], [390,844], [360,640]]) {
+      await page.setViewportSize({width, height})
+      await expect(page.locator('.leaf-control')).toBeVisible()
+      const live = await positions()
+      await pose('lost')
+      await expect(page.locator('.leaf-control')).toHaveCount(0)
+      expect(await positions(), 'fixed X while lost, width ' + width).toEqual(live)
+      await pose('centre')
+      await expect(page.locator('.leaf-control')).toBeVisible()
+      expect(await positions(), 'fixed X on return, width ' + width).toEqual(live)
+    }
+    const live = await positions()
+    await pose('lost')
+    await page.clock.runFor(2300)
+    expect(await videoState(page)).toBe('ended')
+    expect(await positions(), 'fixed X after camera fallback').toEqual(live)
+    await press('main .help-button')
+    await expect(page.locator('.unwell-view')).toBeVisible()
+  })
+}
+
+test('a tap at the Help position during camera recovery cannot start a movement', async ({ page }) => {
+  await page.clock.install()
+  await page.setViewportSize({width:390,height:844})
+  await cameraReadings(page,'position')
+  await page.goto('/')
+  await enableCamera(page)
+  await expect(page.locator('.mirror-portrait')).toBeVisible()
+  await page.evaluate(() => { document.documentElement.dataset.testPose = 'lost' })
+  await page.clock.runFor(210)
+  await expect(page.locator('.mirror-portrait')).toHaveCount(0)
+  const help = (await page.locator('main .help-button').boundingBox())!
+  await page.evaluate(() => { document.documentElement.dataset.testPose = 'centre' })
+  await page.clock.runFor(210)
+  await expect(page.locator('.mirror-portrait')).toBeVisible()
+  await page.mouse.click(help.x + help.width / 2, help.y + help.height / 2)
+  await expect(page.locator('.unwell-view')).toBeVisible()
+  await expect(page.locator('.practice-view')).toHaveCount(0)
+  expect(await videoState(page)).toBe('ended')
+})
 
 test('a sustained speed signal triggers the spoken cue and early rest only after opt-in', async ({ page }) => {
   await cameraReadings(page, 'speed')
@@ -225,6 +306,75 @@ async function standingCamera(page: Page) {
   await expect(page.getByRole('timer')).toHaveCount(0)
   await expect(page.locator('.face-mesh, .readings')).toHaveCount(0)
   await page.getByRole('button', { name: 'I feel well', exact: true }).click()
+}
+
+for (const [width, height, size, language, timeout] of [
+  [360, 640, 32, 'en', false],
+  [320, 568, 16, 'ml', false],
+  [640, 360, 16, 'en', false],
+  [844, 390, 16, 'en', true],
+] as const) {
+  test('camera changes cannot move a standing confirmation under another control at ' +
+    width + 'px, ' + language + ' ' + size, async ({ page }) => {
+    await page.clock.install()
+    await page.setViewportSize({ width, height })
+    const client = await page.context().newCDPSession(page)
+    await client.send('Page.setFontSizes', { fontSizes: { standard: size } })
+    await cameraReadings(page, 'position')
+    await page.goto('/')
+    const press = (selector: string) => page.locator(selector).first().press('Enter')
+    const pose = async (value: string, ms: number) => {
+      await page.evaluate(name => { document.documentElement.dataset.testPose = name }, value)
+      await page.clock.runFor(ms)
+    }
+    const actions = () => page.locator('.stand-view .action-stack button').evaluateAll(items =>
+      items.map(el => {
+        const {x, y, width, height} = el.getBoundingClientRect()
+        return {x, y, width, height}
+      }))
+    const bottom = () => page.evaluate(() => window.scrollTo(0,document.body.scrollHeight))
+    if (language === 'ml') await press('.language')
+    await press('.mode-card.standing')
+    await page.locator('.intention').last().press('Enter')
+    await page.evaluate(() => document.fonts.ready)
+    await bottom()
+    const seated = await actions()
+    await press('.seated-review .switch-row')
+    const face = language === 'en' ? 'Face in view' : 'മുഖം കാണാം'
+    await expect(page.locator('.camera-message')).toContainText(face)
+    await pose('centre', 450)
+    await bottom()
+    expect(await actions(), 'camera enabled').toEqual(seated)
+    await pose('lost', 2700)
+    await expect(page.locator('.seated-review .switch-row')).not.toBeChecked()
+    expect(await actions(), 'seated camera timeout').toEqual(seated)
+    await pose('centre', 200)
+    await press('.seated-review .switch-row')
+    await expect(page.locator('.camera-message')).toContainText(face)
+    await pose('centre', 450)
+    await press('.seated-review .action.primary')
+    await page.clock.runFor(30_100)
+    await expect(page.locator('.standing-choice button')).toBeVisible()
+    await expect(page.locator('.camera-message button')).toBeVisible()
+    await bottom()
+    const ready = await actions()
+    const off = (await page.locator('.camera-message button').boundingBox())!
+    if (timeout) {
+      await page.clock.runFor(60_100)
+      await page.mouse.click(off.x + off.width / 2, off.y + off.height / 2)
+    } else {
+      await pose('lost', 300)
+      expect(await actions(), 'temporary loss').toEqual(ready)
+      await page.clock.runFor(2200)
+    }
+    await expect.poll(() => videoState(page)).toBe('ended')
+    await expect(page.locator('.standing-choice button')).toBeVisible()
+    expect(await actions(), 'camera off at readiness').toEqual(ready)
+    const stay = ready[1]
+    await page.mouse.click(stay.x + stay.width / 2, stay.y + stay.height / 2)
+    await expect(page.locator('.home-view')).toBeVisible()
+    await expect(page.locator('.rising-view')).toHaveCount(0)
+  })
 }
 
 test('standing feedback cannot advance the guide and shuts off without an answer after rising', async ({ page }) => {

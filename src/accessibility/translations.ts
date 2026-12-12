@@ -1,11 +1,13 @@
 import type { Locale } from './audio'
+import { coachEn, coachMl } from './coachCopy'
 
 const en = {
+  ...coachEn,
   title: 'How are you feeling?',
   unwell: 'I feel dizzy or unwell',
   help: 'Get help',
   practice: 'I’m feeling okay',
-  practiceTime: 'Guided head movements',
+  practiceTime: coachEn.practiceOn,
   standing: 'I’m about to stand up',
   standingTime: 'Check how you feel',
   soundOn: 'Sound on',
@@ -15,7 +17,7 @@ const en = {
   listening: 'Listening.',
   voiceWaiting: 'Microphone on hold.',
   voiceError: 'Voice commands are unavailable. Use the buttons.',
-  voiceHelp: 'Between instructions, say “Practice”, “Stand up” or “I feel dizzy”. Choose “Water”, “Medicine”, “Restroom” or “Walk around”. For practice, choose “Side to side” or “Up and down”. Say “Start”, “Pause”, “Resume”, “Clear and comfortable” or “Stop”.',
+  voiceHelp: 'Between prompts say “Practice”, “Stand up” or “I feel dizzy”. For seated guidance say “I’m seated and well”, then “After getting up”, “Turning in bed” or “Other or unsure”. Say “Show me” to watch, “Finish here” to stop watching, or “Done” to return from advice. Exercise confirmation requires a tap. You can say “Side to side”, “Up and down”, “Start”, “Pause”, “Resume”, “Clear and comfortable” or “Stop”.',
   family: 'Family & technology',
   back: 'Back',
   close: 'Close',
@@ -199,11 +201,12 @@ const en = {
 
 export type Copy = typeof en
 const ml: Copy = {
+  ...coachMl,
   title: 'ഇപ്പോൾ എങ്ങനെയുണ്ട്?',
   unwell: 'തല ചുറ്റുന്നു / വയ്യ',
   help: 'സഹായം തേടാം',
   practice: 'എനിക്ക് സുഖമാണ്',
-  practiceTime: 'തലയുടെ ചലനം',
+  practiceTime: coachMl.practiceOn,
   standing: 'എഴുന്നേൽക്കാൻ പോകുന്നു',
   standingTime: 'സുഖമാണോ?',
   soundOn: 'ശബ്ദം ഓൺ',
@@ -213,7 +216,7 @@ const ml: Copy = {
   listening: 'ശ്രദ്ധിക്കുന്നു.',
   voiceWaiting: 'മൈക്ക് താൽക്കാലികമായി ഓഫാണ്.',
   voiceError: 'ശബ്ദ നിർദേശങ്ങൾ ലഭ്യമല്ല. ബട്ടണുകൾ ഉപയോഗിക്കൂ.',
-  voiceHelp: 'നിർദേശം കഴിഞ്ഞ് “പരിശീലനം”, “എഴുന്നേൽക്കണം”, “തല ചുറ്റുന്നു” എന്നിവ പറയാം. “വെള്ളം”, “മരുന്ന്”, “ശുചിമുറി”, “ഒന്നു നടക്കാൻ” എന്നിവയിൽ ഒന്ന് പറയാം. പരിശീലനത്തിന് “ഇരുവശത്തേക്കും” അല്ലെങ്കിൽ “മുകളിലേക്കും താഴേക്കും” തിരഞ്ഞെടുക്കൂ. “തുടങ്ങൂ”, “കാത്തിരിക്കൂ”, “തുടരൂ”, “വ്യക്തമായി കണ്ടു, സുഖമാണ്”, “നിർത്തൂ” എന്നിവ പറയാം.',
+  voiceHelp: 'നിർദേശം കഴിഞ്ഞ് “പരിശീലനം”, “എഴുന്നേൽക്കണം”, “തല ചുറ്റുന്നു” എന്നിവ പറയാം. “ഞാൻ ഇരിക്കുന്നു, സുഖമാണ്” എന്നു പറഞ്ഞശേഷം “എഴുന്നേൽക്കുമ്പോൾ”, “കിടക്കയിൽ തിരിയുമ്പോൾ” അല്ലെങ്കിൽ “മറ്റൊരു സമയത്ത്” എന്നു പറയാം. “മാതൃക കാണൂ”, “ഇവിടെ നിർത്താം”, “കഴിഞ്ഞു” എന്നിവയും പറയാം. പരിശീലനം പഠിച്ചിട്ടുണ്ടെന്ന് ബട്ടൺ അമർത്തി ഉറപ്പാക്കണം. “ഇരുവശത്തേക്കും”, “മുകളിലേക്കും താഴേക്കും”, “തുടങ്ങൂ”, “കാത്തിരിക്കൂ”, “തുടരൂ”, “വ്യക്തമായി കണ്ടു, സുഖമാണ്”, “നിർത്തൂ” എന്നിവ പറയാം.',
   family: 'കുടുംബവും സാങ്കേതിക വിവരങ്ങളും',
   back: 'തിരികെ',
   close: 'അടയ്ക്കുക',
@@ -260,13 +263,13 @@ const ml: Copy = {
   noReach: 'താങ്ങിൽ പിടിക്കൂ. സ്ക്രീനിൽ തൊടേണ്ടതില്ല.',
   finishVoice: '“കഴിഞ്ഞു” അല്ലെങ്കിൽ “തല ചുറ്റുന്നു” എന്ന് പറയൂ.',
   okayNow: 'എനിക്ക് സുഖമാണ്',
-  prepare: 'സുഖമായി ഇരിക്കൂ. ഫോൺ കണ്ണിന്റെ ഉയരത്തിൽ ഉറപ്പിച്ച് വയ്ക്കൂ.',
+  prepare: 'ഫോൺ കണ്ണിന്റെ ഉയരത്തിൽ ഉറപ്പിച്ച് വയ്ക്കൂ.',
   guidance: 'ക്യാമറ സഹായം',
   privacy: 'വീഡിയോ സൂക്ഷിക്കില്ല.',
   timedStart: 'ക്യാമറ ഇല്ലാതെ തുടങ്ങൂ',
   waiting: 'ക്യാമറയ്ക്കായി കാത്തിരിക്കുന്നു. ക്യാമറ ഇല്ലാതെയും തുടങ്ങാം.',
   denied: 'ക്യാമറയ്ക്ക് അനുമതി ലഭിച്ചില്ല.',
-  noCamera: 'ക്യാമറ കണ്ടെത്തിയില്ല. ക്യാമറ സ്വിച്ച് പരിശോധിക്കൂ.',
+  noCamera: 'ക്യാമറ കണ്ടില്ല. സ്വിച്ച് നോക്കൂ.',
   model: 'ക്യാമറ സഹായം ലഭ്യമല്ല.',
   tracking: 'മുഖം കാണുന്നില്ല.',
   unavailable: 'ക്യാമറ ലഭ്യമല്ല.',

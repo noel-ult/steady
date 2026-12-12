@@ -34,6 +34,7 @@ export class MotionHistory {
     this.updateBackground(null)
   }
   snapshot() { return this.samples.slice() }
+  latest() { return this.samples.at(-1) }
 }
 
 export function coveragePercent(activeSeconds: number, trackedSeconds: number) {

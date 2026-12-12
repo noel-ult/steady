@@ -56,6 +56,12 @@ jobs:
           grep -iq '^cache-control: no-cache, no-store' headers
           fetch /audio/ml-IN/home.mp3 audio/mpeg
           grep -iq '^cache-control: no-cache, private' headers
+          fetch /coach/head.glb model/gltf-binary
+          cmp body "$GITHUB_WORKSPACE/public/coach/head.glb"
+          for view in centre example poses; do
+            fetch "/coach/$view.webp" image/webp
+            cmp body "$GITHUB_WORKSPACE/public/coach/$view.webp"
+          done
           for format in mp4 webm; do
             fetch "/demo/attention.$format" "video/$format"
             cmp body "$GITHUB_WORKSPACE/public/demo/attention.$format"

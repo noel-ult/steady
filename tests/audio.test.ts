@@ -89,6 +89,45 @@ it('resumes in the click handler and speaks a queue with no microphone gap', asy
   audio.dispose()
 })
 
+it.each(['during opening', 'during warning', 'after warning', 'on reload'])(
+  'plays the rest prompt after one uninterrupted warning %s', async when => {
+    const { audio, sources, get, speaking } = setup()
+    if (when !== 'on reload') audio.play('ml-IN', 'unwell', 'urgent')
+    await flush()
+    if (when === 'during warning' || when === 'after warning') {
+      sources[0].onended?.()
+      await flush()
+    }
+    if (when === 'after warning') sources[1].onended?.()
+    audio.restAfterWarning('ml-IN')
+    await flush()
+    for (const node of sources) {
+      expect(node.stop).not.toHaveBeenCalled()
+      node.onended?.()
+      await flush()
+    }
+    const expected = ['urgent.mp3', 'quietRest.mp3']
+    if (when !== 'on reload') expected.unshift('unwell.mp3')
+    expect(get.mock.calls.map(([path]) => path.split('/').at(-1))).toEqual(expected)
+    expect(sources).toHaveLength(expected.length)
+    expect(speaking).toHaveBeenLastCalledWith(false)
+    audio.dispose()
+  })
+
+it('stops pending rest instructions immediately on leaving help', async () => {
+  const { audio, sources, get } = setup()
+  audio.play('en-IN', 'unwell', 'urgent')
+  audio.restAfterWarning('en-IN')
+  await flush()
+  const ended = sources[0].onended
+  audio.stop()
+  ended?.()
+  await flush()
+  expect(sources[0].stop).toHaveBeenCalledOnce()
+  expect(get).toHaveBeenCalledTimes(1)
+  audio.dispose()
+})
+
 it('aborts stale requests and ignores late decode and ended callbacks', async () => {
   const { audio, get, output, sources, speaking, error } = setup()
   let finishDecode!: (clip: { duration: number }) => void
@@ -228,6 +267,32 @@ it('guards duplicate cues for 1.5 seconds, keeping new instructions and help imm
   expect(synth.getVoices).not.toHaveBeenCalled()
   audio.dispose()
 })
+
+for (const group of [
+  ['gettingUp', 'rolling', 'unsure'],
+  ['coachTurn', 'coachNod'],
+  ['otherTurn', 'otherNod', 'comfortablePace'],
+] as const) {
+  for (const cue of group) {
+    it('fetches a complete fixed group and only plays ' + cue, async () => {
+      const { audio, get, output, sources } = setup()
+      for (const locale of ['en-IN', 'ml-IN'] as const) {
+        const urls = group.map(name => import.meta.env.BASE_URL + 'audio/' + locale + '/' + name + '.mp3')
+        get.mockClear()
+        get.mockImplementation(async url => new Response(String(urls.indexOf(url) + 1)))
+        output.decodeAudioData.mockImplementation(async data => ({duration: Number(new TextDecoder().decode(data))}))
+        const count = sources.length
+        audio.play(locale, cue)
+        await flush()
+        expect(get.mock.calls.map(([url])=>url)).toEqual(urls)
+        expect(sources).toHaveLength(count + 1)
+        expect(sources[count].buffer?.duration).toBe(group.findIndex(name => name === cue) + 1)
+        sources[count].onended?.()
+      }
+      audio.dispose()
+    })
+  }
+}
 
 const intentions = ['water', 'medicine', 'restroom', 'walk'] as const
 it.each(['horizontal', 'vertical'] as const)('fetches both directions together for %s but plays only that direction', async cue => {

@@ -11,10 +11,14 @@ function session() {
   }
 }
 
+function reachSetup(go: ReturnType<typeof session>) {
+  for (const event of ['practice', 'supported', 'watch', 'taught', 'clear'] as const) go(event)
+}
+
 describe('seated practice', () => {
   it('prevents a delayed camera callback from overstating later round coverage', () => {
     const go = session()
-    go('practice')
+    reachSetup(go)
     go('horizontal')
     go('camera')
     go({ type: 'tracking', status: 'live' })
@@ -30,7 +34,7 @@ describe('seated practice', () => {
 
   it('limits a delayed timer to the first check-in and waits for a fresh response', () => {
     const go = session()
-    go('practice')
+    reachSetup(go)
     expect(go('start').phase).toBe('prepare')
     go('vertical')
     go('start')
@@ -50,7 +54,7 @@ describe('seated practice', () => {
   it('counts measured returns only on live focus and keeps check-in time out of history', () => {
     const go = session()
     const measured = { type: 'movement', cycles: 3, moving: true } as const
-    go('practice')
+    reachSetup(go)
     go('horizontal')
     go('camera')
     go({type: 'tracking', status: 'live'})
@@ -71,7 +75,7 @@ describe('seated practice', () => {
 
   it('waits for Start and runs exactly four blocks of focus and rest', () => {
     const go = session()
-    go('practice')
+    reachSetup(go)
     expect(go('start').phase).toBe('prepare')
     go('horizontal')
     expect(go('tick', 100_000).phase).toBe('prepare')
@@ -91,7 +95,7 @@ describe('seated practice', () => {
 
   it('supports an immediate timed start during a pending grant and ignores the late result', () => {
     const go = session()
-    go('practice')
+    reachSetup(go)
     go('horizontal')
     go('camera')
     expect(go('start', 500)).toMatchObject({ camera:false, tracking:'timed', phase:'focus' })
@@ -100,7 +104,7 @@ describe('seated practice', () => {
 
   it('a demonstration cue needs explicit opt-in, live tracking and a focus block', () => {
     const go = session()
-    go('practice')
+    reachSetup(go)
     go('horizontal')
     go('camera')
     go({ type:'tracking', status:'live' })
@@ -127,7 +131,7 @@ describe('seated practice', () => {
   it('ends late cues at rest and never carries them into another block', () => {
     const go = session()
     go('coaching')
-    go('practice')
+    reachSetup(go)
     go('horizontal')
     go('camera')
     go({ type:'tracking', status:'live' })
@@ -140,7 +144,7 @@ describe('seated practice', () => {
 
   it('excludes camera setup and paused time from both tracking and activity durations', () => {
     const go = session()
-    go('practice')
+    reachSetup(go)
     go('horizontal')
     go('camera')
     go({ type: 'tracking', status: 'live' }, 1_000)
@@ -154,7 +158,7 @@ describe('seated practice', () => {
 
   it('requires live focus and explicit opt-in for leaves and cancels that choice on tracking loss', () => {
     const go = session()
-    go('practice')
+    reachSetup(go)
     go('horizontal')
     go('camera')
     go({ type: 'tracking', status: 'live' })
@@ -178,7 +182,7 @@ describe('seated practice', () => {
 
   it('keeps the real session summary when a demo replaces live practice and finishes', () => {
     const go = session()
-    go('practice')
+    reachSetup(go)
     go('horizontal')
     go('camera')
     go({ type: 'tracking', status: 'live' })
@@ -309,7 +313,7 @@ describe('transition and interruptions', () => {
 
   it('leaves a completed practice intact when the user exits before picking an intention', () => {
     const go = session()
-    go('practice')
+    reachSetup(go)
     go('horizontal')
     go('start')
     for (const now of [30_000,60_000,90_000,120_000]) {
@@ -338,7 +342,7 @@ describe('transition and interruptions', () => {
   it.each(['practice', ...intentions] as const)('Unwell invalidates %s and ignores late async work', activity => {
     const go = session()
     if (activity === 'practice') {
-      go('practice')
+      reachSetup(go)
       go('horizontal')
       go('camera')
       go({type:'tracking',status:'live'})

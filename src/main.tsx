@@ -5,6 +5,7 @@ import { prepareOffline } from './offline'
 import './styles.css'
 import './activity.css'
 import './family.css'
+import './coach.css'
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 void prepareOffline()

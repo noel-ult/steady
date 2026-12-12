@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Copy as CopyIcon, House, MessageCircleMore, Phone } from 'lucide-react'
+import { Copy as CopyIcon, House, MessageCircleMore, Phone, Volume2, BookOpen } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import type { Cue } from '../accessibility/audio'
 import { type Contact, messageLink } from '../family/contact'
@@ -48,6 +48,8 @@ export function Unwell({ t, contact, home, speak, quiet }: {
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   const needsCopy = apple && contact?.channel === 'sms'
+  const [restOpen, setRestOpen] = useState(false)
+  const RestIcon = speak ? Volume2 : BookOpen
   return (
     <div className="activity unwell-view">
       <Orientation t={t} />
@@ -74,6 +76,15 @@ export function Unwell({ t, contact, home, speak, quiet }: {
           {speak && <Repeat label={t.repeat} onClick={() => speak('urgent')} />}
         </div>
       </div>
+      <button type="button" className="action rest-support" aria-expanded={restOpen}
+        aria-controls="rest-description" onClick={() => {
+          if (restOpen) quiet()
+          else speak?.('quietRest')
+          setRestOpen(!restOpen)
+        }}>
+        <RestIcon aria-hidden="true" />{restOpen ? t.close : t.calmSteps}
+      </button>
+      <p id="rest-description" className="detail" hidden={!restOpen}>{t.quietRest}</p>
       {contact && needsCopy && <Draft t={t} needsCopy key={t.draft} />}
       <button className="action secondary" onClick={home}><House aria-hidden="true" />{t.home}</button>
       {contact && !needsCopy && <Draft t={t} needsCopy={false} key={t.draft} />}

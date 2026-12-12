@@ -3,7 +3,12 @@ export type Mode = 'home' | 'practice' | 'standing' | 'unwell'
 export const intentions = ['water', 'medicine', 'restroom', 'walk'] as const
 export type Intention = typeof intentions[number]
 export type TrackingStatus = 'off' | 'loading' | 'live' | 'lost' | 'timed'
+export const patterns = ['gettingUp', 'rolling', 'unsure'] as const
+export type Pattern = typeof patterns[number]
+export type Lesson = 'watchTurn' | 'watchNod' | 'watchEnd'
+export type CoachPhase = 'welcome' | 'pattern' | 'advice' | 'example' | 'target' | 'planFirst'
 export type Phase = 'home' | 'prepare' | 'focus' | 'rest' | 'clarity' | 'done'
+  | CoachPhase
   | 'choose' | 'seated' | 'buffer' | 'settle' | 'check' | 'rise' | 'afterRise' | 'unwell'
 
 export interface SessionSummary {

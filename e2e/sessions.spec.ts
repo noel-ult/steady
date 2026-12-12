@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { reachPracticeSetup, reachTargetCheck } from './coachFlow'
 
 async function hideAndReturn(page: Page) {
   for (const hidden of [true, false]) {
@@ -32,13 +33,15 @@ test('seated practice waits for comfort after each round and excludes pauses fro
   const timer = page.getByRole('timer')
   await page.getByRole('button', { name: /feeling okay/ }).click()
   await expect(title).toBeFocused()
+  await reachPracticeSetup(page)
+  await expect(title).toBeFocused()
   await expect(page.getByRole('switch', { name: 'Camera guidance' })).not.toBeChecked()
   await expect(button('Start')).toBeDisabled()
   await button('Side to side').click()
   await button('Start').click()
   await expect(timer).toHaveText('02:00')
   await expect(title).toHaveText('Keep the X clear')
-  await expect(page.locator('.motion-axis')).toContainText(/side to side/i)
+  await expect(page.locator('.motion-axis p')).toContainText(/one side and back/i)
   const anchor = page.locator('.anchor-letter')
   const targetPixels = () => anchor.evaluate(e => {
     const { x, y, width, height } = e.getBoundingClientRect()
@@ -91,9 +94,10 @@ test('seated practice waits for comfort after each round and excludes pauses fro
 
 test('ending at the clarity check does not start another round or record a completion', async ({ page }) => {
   await page.locator('.mode-card.practice').click()
+  await reachPracticeSetup(page)
   await page.getByRole('button', { name: 'Up and down', exact: true }).click()
   await page.getByRole('button', { name: 'Start', exact: true }).click()
-  await expect(page.locator('.motion-axis')).toContainText(/up and down/i)
+  await expect(page.locator('.motion-axis p')).toContainText(/nod down and back/i)
   await page.clock.fastForward(30_100)
   await page.getByRole('button', { name: 'Stop and rest' }).click()
   await page.clock.fastForward(120_000)
@@ -107,6 +111,7 @@ test('ending at the clarity check does not start another round or record a compl
 
 test('Help interrupts the clarity question and cancels all future rounds', async ({ page }) => {
   await page.locator('.mode-card.practice').click()
+  await reachPracticeSetup(page)
   await page.getByRole('button', { name: 'Side to side' }).click()
   await page.getByRole('button', { name: 'Start', exact: true }).click()
   await page.clock.fastForward(30_100)
@@ -170,7 +175,9 @@ test('a walk needs no destination and stays selected through language change and
   await page.locator('.mode-card.standing').click()
   await page.getByRole('button', { name: 'Walk around', exact: true }).click()
   await expect(page.locator('h1')).toHaveText('A walk')
-  await page.getByRole('button', { name: 'I feel well', exact: true }).click()
+  // The two button centres can be within the cross-screen double-tap guard.
+  // Pick a distinct location for a deliberate second action.
+  await page.getByRole('button', { name: 'I feel well', exact: true }).click({ position: { x: 40, y: 25 } })
   await expect(page.getByRole('timer')).toContainText('30')
   await page.clock.fastForward(16_000)
   await page.locator('.language').click()
@@ -260,19 +267,23 @@ test('sample telemetry shows both pacing decisions and never records a real sess
   await expect(panel.getByRole('switch', { name: 'Demo coaching' })).not.toBeChecked()
 })
 
-for (const choice of ['Guided head movements', 'Medicine', 'Walk around']) {
+for (const choice of ['Guided seated session', 'target confirmation', 'Medicine', 'Walk around']) {
   test('repeating a tap on ' + choice + ' cannot enable the camera or answer a check-in', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.locator('.sound').click()
-    const practice = choice === 'Guided head movements'
-    if (!practice) await page.locator('.mode-card.standing').press('Enter')
+    const target = choice === 'target confirmation'
+    const welcome = choice === 'Guided seated session'
+    if (target) {
+      await page.locator('.mode-card.practice').press('Enter')
+      await reachTargetCheck(page)
+    } else if (!welcome) await page.locator('.mode-card.standing').press('Enter')
     // At this size the new camera or confirmation button can appear under the
     // finger. Send two real clicks to one point, even after React replaces the card.
-    const button = page.getByRole('button', { name: choice })
+    const button = target ? page.locator('.target-clear') : page.getByRole('button', { name: choice })
     const box = (await button.boundingBox())!
     const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     await tap()
-    const review = page.locator(practice ? '.prepare' : '.seated-review')
+    const review = page.locator(target ? '.prepare' : welcome ? '.coach-welcome' : '.seated-review')
     await expect(review).toBeVisible()
     await page.clock.fastForward(120)
     await tap()
@@ -303,6 +314,7 @@ test('a double tap on Resume near the end of the buffer cannot indicate readines
 
 test('daily totals survive reload, exclude intentions and clear separately from preferences', async ({ page }) => {
   await page.locator('.mode-card.practice').click()
+  await reachPracticeSetup(page)
   await page.locator('.movement-option').first().click()
   await page.locator('main .primary').click()
   await page.clock.fastForward(26_000)

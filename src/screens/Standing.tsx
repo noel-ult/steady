@@ -48,23 +48,31 @@ export function Standing({ t, session, send, repeat, listening }: {
   const Icon = icons[intention]
   // Keep the reminder descriptive while the user is still seated.
   const reminder = intention === 'walk' ? t.walkReminder : t[intention]
+  const reviewing = phase === 'seated'
   const cameraText = tracking === 'live' ? (session.moving ? t.moved : t.faceVisible)
     : tracking === 'loading' ? t.loading : tracking === 'lost' ? t.lost
-    : issue ? t[issue] + ' ' + t.noTracking : ''
-  const status = cameraText && (
-    <div className="camera-message">
+    : issue ? (reviewing ? t[issue] : t.noTracking) : ''
+  // Keep an identical footprint before and after loss, including at large
+  // text sizes. A tap meant for camera off must never become confirmation.
+  const labels = [t.faceVisible, t.moved, t.loading, t.lost, ...(reviewing
+    ? [t.denied, t.noCamera, t.model, t.tracking, t.unavailable] : [t.noTracking])]
+  const status = (
+    <div className={'camera-message' + (cameraText ? '' : ' invisible')}>
       {camera ? <Video aria-hidden="true" /> : <VideoOff aria-hidden="true" />}
-      <span aria-hidden="true">{cameraText}</span>
-      {camera && phase !== 'seated' &&
+      <span className="camera-copy" aria-hidden="true">
+        {labels.map(label => <span key={label} data-size={label} />)}
+        <span>{cameraText}</span>
+      </span>
+      {!reviewing && (camera ?
         <button type="button" onClick={() => send({ type: 'cameraOff' })} aria-label={t.cameraStop}>
           <VideoOff aria-hidden="true" />
-        </button>}
+        </button> : <span className="camera-button-space" aria-hidden="true" />)}
     </div>
   )
   // Announce loss or recovery once. Per-frame movement labels should never
   // interrupt a spoken question or ask the user to look down at the screen.
   const availability = <span className="sr-only" role="status">
-    {tracking === 'live' ? t.faceVisible : cameraText}
+    {tracking === 'live' ? t.faceVisible : issue ? t[issue] + ' ' + t.noTracking : cameraText}
   </span>
   if (phase === 'seated') {
     return (
@@ -105,7 +113,11 @@ export function Standing({ t, session, send, repeat, listening }: {
         <Horizon />
         {availability}
         {status}
-        <p className="detail">{followUp && listening ? t.finishVoice : t.noReach}</p>
+        <div className="camera-copy detail">
+          <span data-size={t.noReach} aria-hidden="true" />
+          <span data-size={t.finishVoice} aria-hidden="true" />
+          <p>{followUp && listening ? t.finishVoice : t.noReach}</p>
+        </div>
         <div className="action-stack">
           {help}
           {/* A press on Stop cannot become an affirmative answer when the prompt changes. */}

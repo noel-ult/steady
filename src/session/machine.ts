@@ -1,4 +1,4 @@
-import type { Intention, Mode, Phase, SessionSummary, TrackingStatus } from '../types'
+import type { Intention, Lesson, Mode, Pattern, Phase, SessionSummary, TrackingStatus } from '../types'
 import type { CameraIssue } from '../vision/camera'
 import type { MovementAxis } from '../vision/movement'
 import { BLOCK_MS, SETTLE_AFTER_MS, FOCUS_MS, PRACTICE_MS, STANDING_MS } from './clock'
@@ -16,6 +16,11 @@ export interface Session {
   demo: boolean
   leaves: boolean
   axis?: MovementAxis
+  pattern?: Pattern
+  lesson?: Lesson
+  lessonStart?: number
+  roundStartCount: number
+  secondCue?: 'otherTurn' | 'otherNod' | 'comfortablePace'
   cycles: number
   moving: boolean
   intention?: Intention
@@ -30,6 +35,7 @@ export interface Session {
 type EventName = Mode | Intention | 'start' | 'pause' | 'resume' | 'tick' | 'steady' | 'camera'
   | 'demo' | 'leaves' | 'still' | 'forget'
   | MovementAxis | 'clear' | 'restNow' | 'well' | 'followUp' | 'reportedOkay' | 'cameraOff'
+  | Pattern | 'supported' | 'watch' | 'taught' | 'nextExample' | 'rewatch' | 'repeatStep' | 'finishLesson' | 'coachBack'
   | 'coaching' | 'slower' | 'earlyRest' | 'hidden'
 
 export type Intent = { type: EventName }
@@ -42,14 +48,15 @@ export function initialSession(unwell = false): Session {
     phase: unwell ? 'unwell' : 'home',
     originMs: null, elapsedMs: 0, paused: false, earlyRest: false,
     cueUntilMs: 0, cueCount: 0, camera: false, demo: false, leaves: false, tracking: 'off',
-    trackedMs: 0, liveSinceMs: null, coaching: false, cycles: 0, moving: false,
+    trackedMs: 0, liveSinceMs: null, coaching: false, cycles: 0, roundStartCount: 0, moving: false,
   }
 }
 
 export function modeFor(phase: Phase): Mode {
   if (phase === 'home' || phase === 'unwell') return phase
-  if (phase === 'prepare' || phase === 'focus' || phase === 'rest' || phase === 'clarity' || phase === 'done') return 'practice'
-  return 'standing'
+  if (phase === 'choose' || phase === 'seated' || phase === 'buffer' || phase === 'settle'
+    || phase === 'check' || phase === 'rise' || phase === 'afterRise') return 'standing'
+  return 'practice'
 }
 
 export function isRunning(s: Session) {
@@ -77,7 +84,7 @@ function tracked(s: Session, now: number) {
 }
 
 function summarize(s: Session, now: number, outcome: SessionSummary['outcome']) {
-  if (s.demo) return s.last
+  if (s.demo || s.phase === 'example') return s.last
   const mode = modeFor(s.phase)
   const pending = s.phase === 'clarity' || s.phase === 'check' || s.phase === 'rise' || s.phase === 'afterRise'
   if ((mode !== 'practice' && mode !== 'standing') || (!pending && !s.paused && !isRunning(s))) return s.last
@@ -120,7 +127,18 @@ function advance(s: Session, now: number): Session {
   if (elapsedMs >= PRACTICE_MS) return finishPractice(s, now, 'completed')
   const earlyRest = s.earlyRest && sameBlock
   const phase = earlyRest || elapsedMs % BLOCK_MS >= FOCUS_MS ? 'rest' : 'focus'
-  return { ...s, elapsedMs, phase, earlyRest, moving: phase === 'focus' && s.moving,
+  // Give at most one follow-up per block. A missing return, a dropped face
+  // or a delayed clock must never make a user hurry to catch up.
+  const inBlock = elapsedMs % BLOCK_MS
+  let secondCue = s.secondCue
+  if (!s.demo && phase === 'focus' && inBlock >= FOCUS_MS / 2 && !secondCue) {
+    const observed = s.tracking === 'live' && s.cycles > s.roundStartCount
+    const timed = s.tracking === 'timed' && !s.issue
+    if (inBlock < FOCUS_MS - 7500) {
+      secondCue = observed || timed ? (s.axis === 'vertical' ? 'otherNod' : 'otherTurn') : 'comfortablePace'
+    }
+  }
+  return { ...s, elapsedMs, phase, earlyRest, secondCue, moving: phase === 'focus' && s.moving,
     cueUntilMs: phase === 'rest' ? 0 : s.cueUntilMs }
 }
 
@@ -137,7 +155,39 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'forget':
       return s.phase === 'home' ? { ...s, last: undefined } : s
     case 'practice':
-      return s.phase === 'home' ? { ...s, phase: 'prepare' } : s
+      return s.phase === 'home' ? { ...s, phase: 'welcome' } : s
+    case 'coachBack': {
+      const base = { ...initialSession(), coaching: s.coaching, last: s.last }
+      if (s.phase === 'pattern') return { ...base, phase: 'welcome' }
+      if (s.phase === 'example' || s.phase === 'advice') return { ...base, phase: 'pattern' }
+      if (s.phase === 'target') return { ...base, phase: 'example', lesson: 'watchEnd' }
+      if (s.phase === 'prepare') return { ...base, phase: 'target' }
+      return s
+    }
+    case 'supported':
+      return s.phase === 'welcome' ? { ...stopCapture(s), phase: 'pattern' } : s
+    case 'gettingUp':
+    case 'rolling':
+    case 'unsure':
+      return s.phase === 'pattern' ? { ...s, phase: 'advice', pattern: type } : s
+    case 'watch':
+      if (s.phase !== 'pattern' && s.phase !== 'advice') return s
+      return { ...s, phase: 'example', pattern: undefined, lesson: 'watchTurn', lessonStart: now }
+    case 'nextExample':
+      if (s.phase !== 'example' || s.paused || s.lesson === 'watchEnd') return s
+      return { ...s, lesson: s.lesson === 'watchTurn' ? 'watchNod' : 'watchEnd', lessonStart: now }
+    case 'rewatch':
+      if (s.phase !== 'example') return s
+      return { ...s, lesson: 'watchTurn', lessonStart: now, paused: false }
+    case 'repeatStep':
+      if (s.phase !== 'example' || s.lesson === 'watchEnd' || s.paused) return s
+      return { ...s, lessonStart: now }
+    case 'finishLesson':
+      return s.phase === 'example' ? { ...s, phase: 'planFirst', lesson: undefined, lessonStart: undefined, paused: false } : s
+    case 'taught':
+      // A deliberate affirmation is required. An example, a voice match and
+      // even perfect camera tracking cannot put someone into a head exercise.
+      return s.phase === 'example' ? { ...s, phase: 'target', lesson: undefined, lessonStart: undefined, paused: false } : s
     case 'horizontal':
     case 'vertical':
       return s.phase === 'prepare' ? { ...s, axis: type } : s
@@ -167,10 +217,11 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'still':
       return s.leaves ? { ...s, leaves: false } : s
     case 'camera':
-      if (s.phase !== 'prepare' && s.phase !== 'seated') return s
+      if (s.phase !== 'welcome' && s.phase !== 'prepare' && s.phase !== 'seated') return s
       return s.camera ? stopCapture(s) : { ...s, camera: true, tracking: 'loading', issue: undefined }
     case 'cameraOff':
-      return modeFor(s.phase) === 'standing' && s.camera ? stopCapture(s) : s
+      return (modeFor(s.phase) === 'standing' || s.phase === 'welcome' || s.phase === 'prepare') && s.camera
+        ? stopCapture(s) : s
     case 'movement':
       if (s.tracking !== 'live' || s.paused) return s
       if (s.phase === 'focus') {
@@ -202,13 +253,16 @@ export function reduceSession(s: Session, event: Event): Session {
       }
     }
     case 'restNow':
+      if (s.phase === 'target') return { ...s, phase: 'planFirst' }
       return s.phase === 'clarity' ? finishPractice(s, now, 'stopped') : s
     case 'clear':
+      if (s.phase === 'target') return { ...s, phase: 'prepare' }
       if (s.phase !== 'clarity') return s
       if (s.elapsedMs >= PRACTICE_MS) return finishPractice(s, now, 'completed')
-      return { ...s, phase: 'focus', originMs: now - s.elapsedMs, tracking: s.camera ? 'loading' : 'timed' }
+      return { ...s, phase: 'focus', originMs: now - s.elapsedMs, secondCue: undefined,
+        roundStartCount: s.cycles, tracking: s.camera ? 'loading' : 'timed' }
     case 'hidden':
-      if (s.phase === 'prepare' || s.phase === 'clarity') return stopCapture(s)
+      if (s.phase === 'welcome' || s.phase === 'prepare' || s.phase === 'clarity') return stopCapture(s)
       if (modeFor(s.phase) === 'standing') {
         // The device may have been put down after rising. Never prompt another rise.
         const hidden = stopCapture(s)
@@ -217,6 +271,7 @@ export function reduceSession(s: Session, event: Event): Session {
       }
       // fall through
     case 'pause': {
+      if (s.phase === 'example' && s.lesson !== 'watchEnd') return { ...s, paused: true }
       if (!isRunning(s)) return s
       const current = advance(s, now)
       if (!isRunning(current)) return current
@@ -227,6 +282,7 @@ export function reduceSession(s: Session, event: Event): Session {
     }
     case 'resume':
       if (!s.paused) return s
+      if (s.phase === 'example') return { ...s, paused: false, lessonStart: now }
       return {
         ...s, paused: false, originMs: now - s.elapsedMs,
         tracking: s.camera ? 'loading' : modeFor(s.phase) === 'practice' ? 'timed' : 'off',
@@ -246,7 +302,9 @@ export function reduceSession(s: Session, event: Event): Session {
       const current = advance(s, now)
       if (current.phase !== 'focus') return current
       if (type === 'earlyRest') return { ...current, phase: 'rest', earlyRest: true, cueUntilMs: 0, moving: false }
-      return { ...current, cueCount: s.cueCount + 1, cueUntilMs: current.elapsedMs + SLOWER_DISPLAY_MS }
+      // A caution cancels the opposite direction for the rest of this round.
+      return { ...current, cueCount: s.cueCount + 1, cueUntilMs: current.elapsedMs + SLOWER_DISPLAY_MS,
+        secondCue: s.demo ? undefined : 'comfortablePace' }
     }
   }
 }
