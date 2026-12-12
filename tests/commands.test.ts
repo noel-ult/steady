@@ -155,6 +155,9 @@ it.each([
   ['Water', 'water'], ['Drink water, please.', 'water'], ['വെള്ളം', 'water'], ['വെള്ളം കുടിക്കണം', 'water'],
   ['Medicine', 'medicine'], ['മരുന്ന്', 'medicine'], ['മരുന്ന് കഴിക്കണം', 'medicine'],
   ['Restroom', 'restroom'], ['Rest room', 'restroom'], ['ശുചിമുറി', 'restroom'], ['ടോയ്‌ലറ്റ്', 'restroom'],
+  ['Walk around, please.', 'walk'], ['A walk', 'walk'], ['Just walking', 'walk'],
+  ['Roaming around', 'walk'], ['Just roaming around', 'walk'],
+  ['ഒന്നു നടക്കാൻ', 'walk'], ['ഒന്ന് നടക്കാൻ', 'walk'], ['നടക്കാൻ', 'walk'], ['നടത്തം', 'walk'],
   ['I feel dizzy', 'unwell'], ['I’m dizzy', 'unwell'], ['തല ചുറ്റുന്നു', 'unwell'], ['തലകറക്കം', 'unwell'], ['വയ്യ', 'unwell'],
   ['STOP', 'stop'], ['നിർത്തൂ', 'stop'], ['നിര്‍ത്തൂ', 'stop'],
   ['Start', 'start'], ['തുടങ്ങൂ', 'start'], ['Pause', 'pause'], ['പോസ്', 'pause'], ['കാത്തിരിക്കൂ', 'pause'],
@@ -180,6 +183,7 @@ it('ignores prior, interim, negated, ambiguous and non-navigation speech', async
   for (const phrase of [
     "don't stand up", 'please do not start', 'start or stop', 'steady', 'yes', 'I feel steady',
     'no water', 'water or medicine', 'take more medicine', 'വെള്ളം വേണ്ട', 'എനിക്ക് ബാലൻസ് ഉണ്ട്',
+    "don't walk around", 'a walk or water', 'നടക്കാൻ വേണ്ട', 'നടത്തം വേണ്ട', 'I feel steady enough to walk',
     'send', 'call 112', 'വിളിക്കൂ', 'അയയ്ക്കൂ', 'എഴുന്നേൽക്കരുത്',
   ]) started[0].onresult?.(speech(phrase))
   expect(onCommand).not.toHaveBeenCalled()
@@ -190,6 +194,8 @@ it('ignores prior, interim, negated, ambiguous and non-navigation speech', async
 
 it.each([
   ['en-IN', ['water', 'stop', 'restroom'], 'stop'],
+  ['en-IN', ['walk around', 'I feel dizzy'], 'unwell'],
+  ['ml-IN', ['നടക്കാൻ', 'നിർത്തൂ'], 'stop'],
   ['ml-IN', ['മരുന്ന്', 'നിർത്തൂ', 'തല ചുറ്റുന്നു'], 'unwell'],
 ] as const)('prioritizes a safety exit over a spoken intention in one %s result', async (locale, words, exit) => {
   const { controls, started, onCommand } = setup(locale)

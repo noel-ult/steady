@@ -7,7 +7,7 @@ Steady gives an older adult one thing to focus on, one thing to remember, or a s
 | Design question | What the prototype does | What a judge can verify |
 | --- | --- | --- |
 | Can I keep looking at one target? | Keep the X still. Optionally show four pale moving leaves at the edges. Reduce them when measured head movement rises. | Watch the target, face mesh, movement plots and leaf meter together. |
-| What was I getting up for? | Keep a single chosen word and icon in view through a seated pause. | Choose Water by touch or voice. The word remains even when the instruction changes. |
+| What was I getting up for? | Keep a single reminder and icon in view through a seated pause. | Choose Walk around when there’s no destination. “A walk” stays visible while the instruction changes. |
 | What day is it, and how do I get help? | Show local time of day, stationary guidance and the shortest available route to family or emergency help. | Interrupt a practice. Observe the timer, camera, leaves, commands and drawer disappear. |
 
 The design hypothesis comes from research on [mental tasks and balance](https://pubmed.ncbi.nlm.nih.gov/11413261/) and the [limits of evidence on cognition in vestibular disorders](https://pmc.ncbi.nlm.nih.gov/articles/PMC10830645/). A difficult balance task can affect performance on other tasks. This does not explain an individual’s symptoms or predict whether the app helps them. Judge the MVP on interface behavior. Clinical effects need separate evaluation.
@@ -24,9 +24,9 @@ Each row is a text wireframe, read from top to bottom. The persistent header con
 | Rest | Time left → Relax and rest → empty target space → same controls | Repeat at the next 30-second boundary. Four blocks total. Tracking can continue, with adaptation and coaching suspended. |
 | Paused practice | Frozen time → Paused → cleared target → Resume / Stop → Help | Pause releases the source. Resume starts a fresh capture if enabled. Stop returns Home. |
 | Finish | All done → Take your time → Done → Help | No capture. Done returns Home. |
-| Choose an intention | What are you getting up for? → Water / Medicine / Restroom → Stay seated → Help | The timer waits for one tap or a recognized intention. The user can also speak an intention directly on Home. |
-| First 15 seconds | Chosen icon → one large word → Stay seated. Take a breath. → green horizon → time remaining → Stay seated → Help | Audio repeats the intention after a cue to hold support. The word and horizon stay in place. |
-| Next 15 seconds | Same word and icon → feet on floor and support nearby → same horizon, countdown and exits | The two prompts share a reserved space. Pausing keeps the intention visible. Resume is separated from the later confirmation button. |
+| Choose an intention | What are you getting up for? → Water / Medicine / Restroom / Walk around → Stay seated → Help | The timer waits for one tap or a recognized intention. The user can also speak an intention directly on Home. |
+| First 15 seconds | Chosen icon → large reminder → Stay seated. Take a breath. → green horizon → time remaining → Stay seated → Help | Audio repeats the intention after a cue to hold support. “Walk around” becomes “A walk” so the heading describes the plan without directing the person to move. |
+| Next 15 seconds | Same reminder and icon → feet on floor and support nearby → same horizon, countdown and exits | The two prompts share a reserved space. Pausing keeps the intention visible. Resume is separated from the later confirmation button. |
 | Readiness | Same intention → Do you feel steady? → horizon → I feel steady → Stay seated → Help | No timeout. The affirmative button takes the timer’s space. Neither exit moves. Voice cannot confirm readiness. |
 | After explicit confirmation | Same intention → Hold your support. Rise slowly. → Pause before walking. → horizon → Done → Help | Done returns Home. Hiding the page returns to readiness. |
 | Help | Local weekday and day period → Sit or lie down safely. → Don’t stand while dizzy. → still teal horizon → Message family / Call family or request for nearby help → Call 112 now and warning → Home | No exercise, sensor or drawer controls. The message link opens a draft. A copyable backup is provided, with specific Apple SMS instructions. Home clears the help flag. |
@@ -139,7 +139,7 @@ steady/
 │   ├── dokploy.md
 │   └── voice.md
 ├── public/
-│   ├── audio/{en-IN,ml-IN}/         17 MP3 cues per language
+│   ├── audio/{en-IN,ml-IN}/         18 MP3 cues per language
 │   ├── demo/                        attention.webm and attention.mp4
 │   ├── icons/                       PWA icons and sun mark
 │   ├── scenes/                      Three local Kerala illustrations
@@ -201,7 +201,7 @@ The [Google Face Landmarker float16 v1 bundle](https://storage.googleapis.com/me
 
 A real practice of at least one second contributes once on completion, interruption or stop. It is assigned to its local end date. The daily report excludes demos, raw sensor data, contact and intentions. Camera coverage is tracked seconds divided by active seconds, excluding setup and pauses. A background reduction counts a UI event only. A shared browser cannot distinguish different people. Clearing history also clears the in-memory last session on that page. If storage is blocked, the session can still run. A contact saved only in memory is lost on reload.
 
-The [English and Malayalam recordings](voice.md) play through Web Audio. Repeating the same instruction within 1.5 seconds is ignored. A different or urgent prompt can interrupt immediately. When a recording fails, speech synthesis may use a matching local device voice. Written guidance remains if both paths fail. Before the service worker takes control, playing an intention requests the same three clips in a fixed order so the individual filename does not identify the choice. As with other static sites, HTTP requests for the app and its assets can appear in hosting logs.
+The [English and Malayalam recordings](voice.md) play through Web Audio. Repeating the same instruction within 1.5 seconds is ignored. A different or urgent prompt can interrupt immediately. When a recording fails, speech synthesis may use a matching local device voice. Written guidance remains if both paths fail. Before the service worker takes control, playing an intention requests all four clips in a fixed order so the individual filename does not identify the choice. As with other static sites, HTTP requests for the app and its assets can appear in hosting logs.
 
 ### Family handoff
 
@@ -227,7 +227,7 @@ This schedule assumes the local audio, illustrations, model and licensed demo cl
 | 4 | Build the leaf layer, adaptive filter, conservative learning and motion preferences. | Synthetic quiet readings reveal leaves after opt-in. A burst hides them. The letter stays put. |
 | 5 | Add the chart icon, Shift+D, live face mesh, plots, opacity meter and feedback. | A judge can see the measured movement and the corresponding on-screen change at laptop width. |
 | 6 | Feed the looping clip through the same worker. Add a labelled sample replay and optional demo coaching. | Run the core pitch without a webcam. Pause or Help clears the mesh. No demo data enters the history. |
-| 7 | Add the three intention choices, one-word reminder, 30-second horizon and explicit readiness gate. | Wait beyond 30 seconds with no rise cue. A double tap on Resume cannot confirm standing. |
+| 7 | Add the four intention choices, single reminder, 30-second horizon and explicit readiness gate. | Wait beyond 30 seconds with no rise cue. A double tap on Resume cannot confirm standing. |
 | 8 | Finish Help with local orientation, a family form, draft links, emergency action, reload protection and empty-contact handling. | Interrupt both modes. Check draft URLs without sending, and verify the emergency button is reachable. |
 | 9 | Wire the bundled English and Malayalam cues, repeat guard, local synthesis fallback and opt-in commands. | Voice names an intention. No phrase can confirm readiness, call or send. Help interrupts speech. |
 | 10 | Add seven-day local records, baseline reuse, expiry, clear controls and two-stage PWA caching. | Reload offline in both languages. Remove the optional model and confirm the timer still works. |

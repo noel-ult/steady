@@ -1,14 +1,13 @@
-import { ChevronRight, GlassWater, Pill, Toilet } from 'lucide-react'
+import { ChevronRight, Footprints, GlassWater, Pill, Toilet } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import { Horizon } from '../components/Horizon'
 import { UnwellButton } from '../components/UnwellButton'
 import { Repeat } from '../components/Repeat'
 import { STANDING_MS, remainingSeconds } from '../session/clock'
 import type { Session, Intent } from '../session/machine'
-import type { Intention } from '../types'
+import { intentions } from '../types'
 
-const icons = { water: GlassWater, medicine: Pill, restroom: Toilet }
-const choices: Intention[] = ['water', 'medicine', 'restroom']
+const icons = { water: GlassWater, medicine: Pill, restroom: Toilet, walk: Footprints }
 
 export function Standing({ t, session, send, repeat }: {
   t: Copy, session: Session, send: (event: Intent) => void, repeat?: () => void
@@ -29,7 +28,7 @@ export function Standing({ t, session, send, repeat }: {
           {replay}
         </div>
         <div className="intention-list">
-          {choices.map(choice => {
+          {intentions.map(choice => {
             const Icon = icons[choice]
             return (
               <button className="action secondary intention" key={choice} onClick={() => send({ type: choice })}>
@@ -47,6 +46,8 @@ export function Standing({ t, session, send, repeat }: {
 
   const seconds = remainingSeconds(STANDING_MS, session.elapsedMs)
   const Icon = icons[intention]
+  // Keep the reminder descriptive while the user is still seated.
+  const reminder = intention === 'walk' ? t.walkReminder : t[intention]
   const prompt = paused ? t.paused : phase === 'check' ? t.steady : phase === 'settle' ? t.settle : t.breathe
   return (
     <div className="activity stand-view">
@@ -59,11 +60,11 @@ export function Standing({ t, session, send, repeat }: {
       </div>
       <div className="stand-prompt" aria-live="polite">
         {phase === 'rise' ? <>
-          <p className="intention-title">{t[intention]}</p>
+          <p className="intention-title">{reminder}</p>
           <h1 tabIndex={-1}>{t.rise}</h1>
           <p className="instruction">{t.wait}</p>
         </> : <>
-          <h1 className="intention-title" tabIndex={-1} aria-describedby="intention-cue">{t[intention]}</h1>
+          <h1 className="intention-title" tabIndex={-1} aria-describedby="intention-cue">{reminder}</h1>
           <div className="stand-copy instruction">
             {/* Measure every cue before timing begins, including at 200% text. */}
             {[t.breathe, t.settle, t.steady, t.paused].map(text =>

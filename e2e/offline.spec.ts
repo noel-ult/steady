@@ -22,6 +22,10 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
   await page.locator('main .help-button').click()
   await expect(page.getByRole('link', { name: /112/ })).toHaveAttribute('href', 'tel:112')
   await page.locator('button.secondary').click()
+  await page.locator('.mode-card.standing').click()
+  await page.getByRole('button', { name: 'ഒന്നു നടക്കാൻ', exact: true }).click()
+  await expect(page.locator('h1')).toHaveText('നടത്തം')
+  await page.locator('main .action.secondary').click()
   await page.getByRole('button', { name: 'English' }).click()
   await family.click()
   await expect(page.getByText('Camera files unavailable offline')).toBeVisible()
@@ -29,7 +33,7 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
   const durations = await page.evaluate(async () => {
     const ctx = new AudioContext()
     const cues = ['home', 'prepare', 'focus', 'rest', 'slower', 'feet', 'settle',
-      'steady', 'rise', 'complete', 'unwell', 'urgent', 'send', 'choose', 'water', 'medicine', 'restroom']
+      'steady', 'rise', 'complete', 'unwell', 'urgent', 'send', 'choose', 'water', 'medicine', 'restroom', 'walk']
     const decoded: number[] = []
     for (const language of ['en-IN', 'ml-IN']) {
       for (const cue of cues) {
@@ -41,6 +45,6 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
     await ctx.close()
     return decoded
   })
-  expect(durations).toHaveLength(34)
+  expect(durations).toHaveLength(36)
   expect(Math.min(...durations)).toBeGreaterThan(0.1)
 })

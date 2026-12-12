@@ -211,20 +211,26 @@
 .horizon { height: .38rem; flex: none; background: #007f81; border-radius: 1rem; }
 .stand-view { min-height: min(59rem, calc(100svh - 6.8rem)); justify-content: space-between; }
 .stand-prompt { display: grid; gap: 1rem; grid-template-columns: minmax(0,1fr); }
+.choose-view {
+  padding-block: clamp(.6rem, 1.5svh, 1.25rem) max(env(safe-area-inset-bottom), .75rem);
+  gap: clamp(.5rem, 1.5svh, 1rem);
+}
 .choose-title { display: flex; align-items: center; justify-content: center; gap: .4rem; }
 .choose-title h1 { font-size: clamp(1.85rem, min(9.2cqi, 5svh), 3.35rem); }
-.intention-list { display: grid; gap: clamp(.7rem, 1.9svh, 1.2rem); grid-template-columns: minmax(0,1fr); }
+/* Leave room for the repeat button and keep each Malayalam word together. */
+.choose-view:lang(ml) .choose-title h1 { font-size: clamp(1.28rem, min(8cqi - .32rem, 4.4svh), 2.62rem); }
+.intention-list { display: grid; gap: clamp(.5rem, 1.4svh, 1rem); grid-template-columns: minmax(0,1fr); }
 .intention-list .intention {
   justify-content: start;
-  font-size: clamp(1.46rem, min(8.4cqi, 4.5svh), 2.85rem);
-  padding: .3em .4em;
+  font-size: clamp(1.35rem, min(7.7cqi, 4svh), 2.65rem);
+  padding: .24em .4em;
   letter-spacing: -.025em;
   text-align: start;
 }
-.intention-list .intention:lang(ml) { letter-spacing: normal; font-size: clamp(1.28rem, 6.3cqi, 2.2rem); }
+.intention-list .intention:lang(ml) { letter-spacing: normal; font-size: clamp(1.28rem, min(6.3cqi, 3.85svh), 2.2rem); }
 .intention > svg { margin-inline-start: auto; width: .86em; }
 .intention-icon {
-  width: 2.25em;
+  width: 2em;
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -361,7 +367,7 @@
   .stand-view, .stand-view .action-stack { gap: .5rem; }
   .stand-view { padding-block: .6rem; min-height: calc(100svh - 5rem); }
   .stand-view .action { padding-block: .3em; }
-  .stand-view .intention-icon { width: 2em; }
+  .choose-view .intention { padding-block: .22em; }
   .stand-view .intention-top .intention-icon { width: 3.5rem; }
   .practice-view .cue-slot .leaf-control { min-height: 48px; }
   .practice-caption { gap: .45rem; }
