@@ -23,7 +23,7 @@
 	header /sw.js Cache-Control "no-cache, no-store"
 	header /audio/* Cache-Control "no-cache, private"
 	@hashed {
-		path /assets/* /workbox-*.js
+		path /assets/* /workbox-*.js /vision/v1/wasm/vision_wasm_module_internal.js
 		file
 	}
 	header @hashed Cache-Control "public, max-age=31536000, immutable"

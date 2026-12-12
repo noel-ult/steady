@@ -48,7 +48,7 @@ export function Mirror({ history, t, enabled, live }: {
 export function CameraHint({ t, welcome = false, children }: { t: Copy, welcome?: boolean, children: ReactNode }) {
   const variants = [t.noCamera, t.denied, t.model, t.tracking, t.unavailable].map(reason => welcome ? reason : reason + ' ' + t.timed)
   return <div className="camera-hint">
-    {[...variants, ...(welcome ? [t.mirrorHint] : [t.waiting, t.privacy])].map(text =>
+    {[...variants, ...(welcome ? [t.mirrorHint, t.cameraLoading] : [t.waiting, t.privacy])].map(text =>
       <span className="detail" key={text} aria-hidden="true" data-size={text} />
     )}
     <p className="detail" id={welcome ? 'mirror-info' : 'camera-help'} role="status">{children}</p>
@@ -81,14 +81,17 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
   )
   if (phase === 'welcome') {
     const live = tracking === 'live'
-    const hint = tracking === 'loading' ? t.loading : tracking === 'lost' ? t.lost
+    const hint = tracking === 'loading' ? t.cameraLoading : tracking === 'lost' ? t.lost
       : issue ? t[issue]
       : live ? t.cameraOnly : t.mirrorHint
     return <div className="activity coach coach-welcome beside">
       {heading(t.seatTitle, 'seat-copy')}
       {(camera || tracking === 'timed') && !reducedMotion ? <LivePortrait history={history} t={t} session={session} /> : guide()}
       <div className="coach-body">
-        <p id="seat-copy" className="instruction">{t.sitWell}</p>
+        <div id="seat-copy">
+          <p className="vor-name">{t.vorName}</p>
+          <p className="instruction">{t.sitWell}</p>
+        </div>
         <div className="welcome-stack">
           {!reducedMotion && <div className="camera-choice">
             <Switch label={t.mirrorChoice} checked={camera} describedBy="mirror-info"
@@ -97,7 +100,7 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
               : issue ? <VideoOff aria-hidden="true" /> : null}{hint}</CameraHint>
           </div>}
           <div className="action-stack">
-            <button className="action primary live-start" onClick={() => send({ type: 'beginGuide' })}>
+            <button className="action primary live-start" onClick={() => send({ type: 'watch' })}>
               <Play aria-hidden="true" />{t.startGuide}
             </button>
             <button className="action secondary coach-begin" onClick={() => send({ type: 'supported' })}>

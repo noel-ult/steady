@@ -156,7 +156,7 @@ describe('seated practice', () => {
     expect(go('home', 93_000).last).toMatchObject({activeSeconds:15,trackedSeconds:14,outcome:'stopped'})
   })
 
-  it('requires live focus and explicit opt-in for leaves and cancels that choice on tracking loss', () => {
+  it('keeps the VOR background still before and after tracking loss, including subsequent rounds', () => {
     const go = session()
     reachSetup(go)
     go('horizontal')
@@ -164,7 +164,7 @@ describe('seated practice', () => {
     go({ type: 'tracking', status: 'live' })
     expect(go('leaves').leaves).toBe(false)
     expect(go('start').leaves).toBe(false)
-    expect(go('leaves', 1_000).leaves).toBe(true)
+    expect(go('leaves', 1_000).leaves).toBe(false)
     expect(go({ type: 'tracking', status: 'lost' }, 2_000).leaves).toBe(false)
     expect(go('leaves', 3_000).leaves).toBe(false)
     expect(go({ type: 'tracking', status: 'live' }, 4_000).leaves).toBe(false)
@@ -173,7 +173,7 @@ describe('seated practice', () => {
     go('tick', 30_000)
     go('clear', 30_000)
     go({ type: 'tracking', status: 'live' }, 30_000)
-    expect(go('leaves', 31_000).leaves).toBe(true)
+    expect(go('leaves', 31_000).leaves).toBe(false)
     expect(go('still', 32_000).leaves).toBe(false)
     go('leaves', 33_000)
     expect(go({ type: 'tracking', status: 'timed' }, 34_000)).toMatchObject({ camera: false, leaves: false })

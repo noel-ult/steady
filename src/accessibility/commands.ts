@@ -2,27 +2,23 @@ import type { Locale } from './audio'
 import type { Intention, Pattern } from '../types'
 
 export type Command = Intention | 'practice' | 'standing' | 'unwell' | 'stop' | 'start' | 'pause' | 'resume'
-  | 'horizontal' | 'vertical' | 'clear' | 'reportedOkay'
+  | 'horizontal' | 'vertical' | 'clear' | 'blur' | 'reportedOkay'
   | Pattern | 'supported' | 'watch' | 'rewatch' | 'finishLesson'
-  | 'beginGuide' | 'nextPicture' | 'firstPicture' | 'secondPicture' | 'skipPicture'
 
 // Only whole utterances can navigate. In particular, "don't stand up" is not a command.
 const phrases: Record<Command, string[]> = {
-  supported: ['im seated and well', 'i am seated and well', 'seated and well', 'ഞാൻ ഇരിക്കുന്നു സുഖമാണ്', 'advice and examples', 'നിർദേശങ്ങളും മാതൃകയും'],
-  beginGuide: ['start guide', 'start guided session', 'പരിശീലനം തുടങ്ങൂ', 'പരിശീലനം തുടങ്ങാം'],
-  nextPicture: ['next', 'next picture', 'അടുത്തത്', 'അടുത്ത ചിത്രം'],
-  firstPicture: ['first', 'first picture', 'ഒന്നാമത്തേത്', 'ആദ്യ ചിത്രം'],
-  secondPicture: ['second', 'second picture', 'രണ്ടാമത്തേത്', 'രണ്ടാം ചിത്രം'],
-  skipPicture: ['skip', 'skip question', 'ഒഴിവാക്കൂ', 'വിടാം'],
+  supported: ['dizziness advice', 'advice and examples', 'തലകറക്കത്തെക്കുറിച്ച്', 'im seated and well', 'i am seated and well', 'seated and well', 'ഞാൻ ഇരിക്കുന്നു സുഖമാണ്'],
   gettingUp: ['when i get up', 'after getting up', 'on standing', 'എഴുന്നേൽക്കുമ്പോൾ'],
   rolling: ['turning in bed', 'when i turn in bed', 'കിടക്കയിൽ തിരിയുമ്പോൾ'],
   unsure: ['another time', 'another time or unsure', 'other or unsure', 'മറ്റൊരു സമയത്ത്', 'മറ്റു സമയത്ത്', 'മറ്റു സമയത്ത് അറിയില്ല'],
-  watch: ['show me', 'show the example', 'show me the example', 'watch a 3d example',
+  watch: ['show me', 'watch', 'show me the exercise', 'കാണിക്കൂ', 'വ്യായാമം കാണിക്കൂ', 'show the example', 'show me the example', 'watch a 3d example',
     'watch a three d example', 'watch a 3 d example', 'മാതൃക കാണിക്കൂ', 'മാതൃക കാണൂ'],
   rewatch: ['show again', 'watch again', 'വീണ്ടും കാണിക്കൂ', 'വീണ്ടും കാണൂ'],
   finishLesson: ['finish here', 'ഇവിടെ നിർത്താം'],
   horizontal: ['side to side', 'horizontal', 'ഇരുവശത്തേക്കും', 'വശങ്ങളിലേക്ക്'],
   vertical: ['up and down', 'vertical', 'മുകളിലേക്കും താഴേക്കും'],
+  blur: ['x is blurry', 'the x is blurry', 'blurry', 'the letter is blurry', 'it is blurry', 'stop and rest',
+    'അക്ഷരം മങ്ങി', 'മങ്ങി', 'നിർത്തി വിശ്രമിക്കാം'],
   clear: ['clear and comfortable', 'വ്യക്തമായി കണ്ടു സുഖമാണ്'],
   reportedOkay: ['done', 'finished', 'കഴിഞ്ഞു'],
   water: ['water', 'drink water', 'വെള്ളം', 'വെള്ളം കുടിക്കണം'],
@@ -199,7 +195,7 @@ export function createCommands(
           const result = event.results[i]
           if (!result?.isFinal || !result[0]) continue
           const next = match(result[0].transcript)
-          if (!command || next === 'stop' || next === 'unwell') command = next
+          if (!command || next === 'stop' || next === 'unwell' || (next === 'blur' && command !== 'stop')) command = next
           if (command === 'unwell') break
         }
         if (!command) return

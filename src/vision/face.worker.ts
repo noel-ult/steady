@@ -1,4 +1,5 @@
 import { MotionTracker, type MotionSample } from './angles'
+import { VISION_CACHE, visionAssets } from './assets'
 import { faceCenter } from './movement'
 
 export interface FrameRequest {
@@ -40,20 +41,23 @@ function meshPoints(landmarks?: { x: number, y: number }[]) {
 }
 
 async function initialize() {
-  const directory = new URL(`${import.meta.env.BASE_URL}vision/v1/`, self.location.origin)
-  if (directory.origin !== self.location.origin) throw new Error('Non-local model path')
-  const modelAssetPath = new URL('face_landmarker.task', directory).href
-  const wasmPath = new URL('wasm', directory).href
+  const { model: modelAssetPath, binary, wasmPath } = visionAssets()
 
   // MediaPipe 1.4 also uses fetch for metrics. Restrict this dedicated
   // worker before loading the SDK, without touching the page's fetch.
-  const allowed = new Set([modelAssetPath, `${wasmPath}/vision_wasm_module_internal.wasm`])
+  const allowed = new Set([modelAssetPath, binary])
   const localFetch = self.fetch.bind(self)
   self.fetch = async (input, init) => {
     const request = new Request(input, init)
     if (request.method !== 'GET' || !allowed.has(request.url)) {
       throw new TypeError('Only local vision assets are permitted')
     }
+    // An installing service worker cannot intercept the first visit yet.
+    // Check only the pinned cache and only after applying the allowlist.
+    try {
+      const cached = await self.caches?.match(request, { cacheName: VISION_CACHE, ignoreVary: true })
+      if (cached?.status === 200 && !cached.redirected) return cached
+    } catch { /* Continue online when the browser blocks Cache Storage. */ }
     return localFetch(request, { mode: 'same-origin', redirect: 'error' })
   }
 

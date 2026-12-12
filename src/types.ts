@@ -8,7 +8,7 @@ export type Pattern = typeof patterns[number]
 export type Lesson = 'watchTurn' | 'watchNod' | 'watchEnd'
 export type CoachPhase = 'welcome' | 'pattern' | 'advice' | 'example' | 'target' | 'planFirst'
 export type Phase = 'home' | 'prepare' | 'focus' | 'rest' | 'clarity' | 'done'
-  | CoachPhase | 'look' | 'recall' | 'comfort' | 'result'
+  | CoachPhase
   | 'choose' | 'seated' | 'buffer' | 'settle' | 'check' | 'rise' | 'afterRise' | 'unwell'
 
 export interface SessionSummary {

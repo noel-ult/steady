@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startCamera } from '../src/vision/camera'
+import * as assets from '../src/vision/assets'
 import type { FaceReply, FrameRequest } from '../src/vision/face.worker'
 
 const topology = { lines: new Uint16Array([0, 1]), outline: new Uint16Array([1, 2, 469, 470, 474, 475]) }
@@ -60,6 +61,21 @@ it('restricts worker fetch, transfers static topology once and sends only reques
   expect(fetch).not.toHaveBeenCalled()
   await guarded(`${base}/face_landmarker.task`)
   expect(fetch).toHaveBeenCalledWith(expect.any(Request), { redirect: 'error', mode: 'same-origin' })
+
+  const cached = new Response('cached file')
+  const match = vi.fn(async () => cached)
+  Object.assign(scope, { caches: { match } })
+  await expect(guarded(`${base}/wasm/vision_wasm_module_internal.js`)).rejects.toThrow()
+  await expect(guarded(`${base}/face_landmarker.task`, { method: 'POST' })).rejects.toThrow()
+  expect(match).not.toHaveBeenCalled()
+  for (const path of ['face_landmarker.task', 'wasm/vision_wasm_module_internal.wasm']) {
+    await expect(guarded(`${base}/${path}`)).resolves.toBe(cached)
+    expect(match).toHaveBeenLastCalledWith(expect.any(Request), { cacheName: 'steady-vision-v1', ignoreVary: true })
+  }
+  expect(fetch).toHaveBeenCalledOnce()
+  match.mockRejectedValueOnce(new DOMException('Storage denied', 'SecurityError'))
+  await guarded(`${base}/face_landmarker.task`)
+  expect(fetch).toHaveBeenCalledTimes(2)
 
   function frame(timestampMs: number, mesh = false) {
     const close = vi.fn()
@@ -156,6 +172,77 @@ function measured(timestampMs = performance.now()) {
 }
 
 describe('camera lifecycle', () => {
+  function delayModelDownload() {
+    let finish!: (saved: boolean) => void
+    const download = new Promise<boolean>(resolve => { finish = resolve })
+    vi.spyOn(assets, 'latestVisionDownload').mockReturnValue(download)
+    return finish
+  }
+
+  it.each([true, false])('gives a cold download its own deadline before worker startup (saved=%s)', async saved => {
+    const c = camera()
+    const finish = delayModelDownload()
+    const stop = startCamera(c.callbacks)
+    await vi.advanceTimersByTimeAsync(35_000)
+    expect(c.callbacks.onStatus.mock.calls).toEqual([['loading']])
+    expect(c.Worker).not.toHaveBeenCalled()
+    expect(c.createBitmap).not.toHaveBeenCalled()
+    finish(saved)
+    await vi.advanceTimersByTimeAsync(9_000)
+    expect(c.Worker).toHaveBeenCalledOnce()
+    expect(c.track.stop).not.toHaveBeenCalled()
+    c.emit(initialized)
+    await c.capture()
+    c.emit(measured())
+    expect(c.callbacks.onStatus).toHaveBeenLastCalledWith('live')
+    stop()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it.each(['timeout', 'cancel', 'disconnected'])('releases a cold camera on %s and ignores a late model', async end => {
+    const c = camera()
+    const finish = delayModelDownload()
+    const stop = startCamera(c.callbacks)
+    await vi.advanceTimersByTimeAsync(5_000)
+    if (end === 'cancel') stop()
+    if (end === 'disconnected') c.track.dispatchEvent(new Event('ended'))
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(c.track.stop).toHaveBeenCalledOnce()
+    if (end === 'cancel') expect(c.callbacks.onStatus.mock.calls).toEqual([['loading']])
+    else expect(c.callbacks.onStatus).toHaveBeenLastCalledWith('timed', end === 'timeout' ? 'model' : 'unavailable')
+    finish(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(c.Worker).not.toHaveBeenCalled()
+    expect(c.createBitmap).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('does not wait on camera files for a denied camera', async () => {
+    const c = camera()
+    const finish = delayModelDownload()
+    c.getUserMedia.mockRejectedValueOnce(new DOMException('Camera', 'NotAllowedError'))
+    startCamera(c.callbacks)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(c.callbacks.onStatus).toHaveBeenLastCalledWith('timed', 'denied')
+    expect(c.Worker).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+    finish(true)
+  })
+
+  it('allows a bounded direct model download when the browser previously denied storage', async () => {
+    const c = camera()
+    vi.spyOn(assets, 'latestVisionDownload').mockResolvedValue(false)
+    startCamera(c.callbacks)
+    await vi.advanceTimersByTimeAsync(44_999)
+    expect(c.Worker).toHaveBeenCalledOnce()
+    expect(c.track.stop).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(c.callbacks.onStatus).toHaveBeenLastCalledWith('timed', 'model')
+    expect(c.track.stop).toHaveBeenCalledOnce()
+    expect(c.worker.terminate).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('only hands a mesh to an open drawer, including when it closes during inference', async () => {
     const c = camera()
     let open = false
@@ -309,6 +396,7 @@ describe('camera lifecycle', () => {
 
   it.each(['model', 'worker', 'track', 'timeout'])('cleans up on %s failure', async failure => {
     const c = camera()
+    vi.spyOn(assets, 'latestVisionDownload').mockResolvedValue(true)
     startCamera(c.callbacks)
     await vi.advanceTimersByTimeAsync(0)
     if (failure === 'model') c.emit({ type: 'error' })

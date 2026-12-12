@@ -6,17 +6,16 @@ export type Cue =
   | 'home' | 'prepare' | 'focus' | 'rest' | 'slower' | 'feet' | 'settle'
   | 'steady' | 'rise' | 'complete' | 'unwell' | 'urgent' | 'send'
   | 'choose' | Intention
-  | 'guide' | 'horizontal' | 'vertical' | 'clarity' | 'seated' | 'rising' | 'afterRise'
-  | Pattern | Lesson | 'welcomeSeat' | 'pattern' | 'planFirst' | 'targetCheck' | 'quietRest'
+  | 'guide' | 'horizontal' | 'vertical' | 'clarity' | 'vorCheck' | 'seated' | 'rising' | 'afterRise'
+  | Pattern | Lesson | 'vorIntro' | 'vorStop' | 'standPurpose' | 'pattern' | 'planFirst' | 'targetCheck' | 'quietRest'
   | 'coachTurn' | 'coachNod' | 'otherTurn' | 'otherNod' | 'comfortablePace' | 'restHead'
-  | 'guideFocus' | 'guideAgain' | 'guideBack' | 'guideRest' | 'guideRecall' | 'guideFeel' | 'guideSummary'
 
 export const REPEAT_GUARD_MS = 1500
 // Make the first request independent of an answer, even before the PWA is
 // ready to respond locally. An incomplete group isn't kept between retries.
 const groups: readonly (readonly Cue[])[] = [
   intentions, patterns, ['horizontal', 'vertical'], ['coachTurn', 'coachNod'],
-  ['otherTurn', 'otherNod', 'comfortablePace'], ['guideBack', 'guideRest'], ['guideAgain', 'guideSummary'],
+  ['otherTurn', 'otherNod', 'comfortablePace'], ['complete', 'vorStop'], ['clarity', 'vorCheck'],
 ]
 
 export function createAudio(onSpeaking: (active: boolean) => void, onError: () => void) {
