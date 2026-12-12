@@ -1,0 +1,82 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      STEADY_URL: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build and run the production image
+        run: |
+          docker build -t steady:ci .
+          docker run -d --name steady -p 127.0.0.1:8080:8080 steady:ci
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors "$STEADY_URL/healthz" | grep -qx ok
+          test "$(docker exec steady id -u)" -ne 0
+          docker exec steady curl -fsS "$STEADY_URL/healthz" | grep -qx ok
+      - name: Check production responses and vision binaries
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          fetch() {
+            curl -fsS --compressed -D headers -o body "$STEADY_URL$1"
+            test -s body
+            grep -Eiq "^content-type: $2([;[:space:]]|$)" headers
+          }
+
+          fetch / text/html
+          grep -iq '^cache-control: no-cache' headers
+          grep -iq "^content-security-policy: .*connect-src 'self';" headers
+          grep -iq '^permissions-policy: camera=(self), microphone=(self)' headers
+          asset=$(grep -oEm1 '/assets/[^"]+\.js' body)
+          fetch "$asset" '(application|text)/javascript'
+          grep -iq '^cache-control: .*immutable' headers
+          fetch /index.html text/html
+          fetch /manifest.webmanifest 'application/manifest[+]json'
+          fetch /sw.js '(application|text)/javascript'
+          grep -iq '^cache-control: no-cache' headers
+
+          fetch /vision/v1/face_landmarker.task application/octet-stream
+          cmp body "$GITHUB_WORKSPACE/public/vision/v1/face_landmarker.task"
+          wasm=vision_wasm_module_internal.wasm
+          fetch "/vision/v1/wasm/$wasm" application/wasm
+          cmp body "$GITHUB_WORKSPACE/node_modules/@mediapipe/tasks-vision/wasm/$wasm"
+          for extension in task wasm; do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' "$STEADY_URL/vision/v1/missing.$extension")
+            test "$status" = 404
+          done
+      - run: npx playwright install --with-deps chromium
+      - name: Prepare virtual camera
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          node scripts/camera-fixture.mjs "$RUNNER_TEMP/face.y4m"
+      - name: Test the container in Chromium
+        run: |
+          STEADY_CAMERA="$RUNNER_TEMP/face.y4m" npm run test:e2e
+          test "$(docker inspect --format '{{.State.Health.Status}}' steady)" = healthy
+      - name: Show server logs on failure
+        if: failure()
+        run: |
+          if docker container inspect steady >/dev/null 2>&1; then
+            docker logs steady
+          fi

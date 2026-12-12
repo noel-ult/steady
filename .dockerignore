@@ -1,0 +1,19 @@
+# Only send build inputs to the Docker daemon.
+*
+!Caddyfile
+!package.json
+!package-lock.json
+!index.html
+!tsconfig*.json
+!vite.config.ts
+!playwright.config.ts
+!src/
+!tests/
+!e2e/
+!scripts/assets.mjs
+!public/
+
+# npm run build stages these from the locked dependencies.
+public/fonts/
+public/notices/
+public/vision/v1/wasm/

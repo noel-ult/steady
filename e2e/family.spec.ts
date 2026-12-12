@@ -1,0 +1,72 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const draft = encodeURIComponent('Please call me now. I need help.')
+const number = '+12025550123' // Reserved fictional number. Never follow the links.
+
+async function saveContact(page: Page, channel: 'sms' | 'whatsapp') {
+  await page.locator('#toggle-family').click()
+  await page.getByLabel('Name', { exact: true }).fill('Family')
+  await page.getByLabel('Phone with country code').fill('+1 (202) 555-0123')
+  await page.getByLabel('Message via').selectOption(channel)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.form-status')).toHaveText('Family contact saved on this device.')
+  await expect(page.locator('.form-status')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#toggle-family')).toBeFocused()
+}
+
+test('validates a contact, opens help with an SMS draft and observes another tab clearing it', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const toggle = page.locator('#toggle-family')
+  await toggle.click()
+  await expect(page.locator('#family-heading')).toBeFocused()
+  const submit = page.getByRole('button', { name: 'Save', exact: true })
+  await submit.click()
+  await expect(page.getByLabel('Name', { exact: true })).toBeFocused()
+  await page.getByLabel('Name', { exact: true }).fill('Family')
+  await page.getByLabel('Phone with country code').fill('123')
+  await submit.click()
+  await expect(page.getByLabel('Phone with country code')).toBeFocused()
+  await expect(page.locator('.form-status')).toContainText('country code')
+  await page.keyboard.press('Escape')
+  await saveContact(page, 'sms')
+  await page.reload()
+  await page.locator('.mode-card.unwell').click()
+  const message = page.getByRole('link', { name: 'Message family' })
+  await expect(message).toHaveAttribute('href', 'sms:' + number + '?body=' + draft)
+  await expect(page.getByRole('link', { name: 'Call family' })).toHaveAttribute('href', 'tel:' + number)
+  await expect(page.locator('main')).toContainText('Tap Send in the next app.')
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.locator('#toggle-family').click()
+  await other.getByRole('button', { name: 'Clear', exact: true }).click()
+  await expect(message).toBeVisible()
+  await other.getByRole('button', { name: 'Clear contact?' }).click()
+  await expect(other.locator('.form-status')).toHaveText('Family contact cleared.')
+  await expect(message).toHaveCount(0)
+  await expect(page.locator('main')).toContainText('No family contact saved.')
+  await expect(page.locator('a[href^="tel:"]')).toHaveAttribute('href', 'tel:112')
+})
+
+test('WhatsApp handoff includes the selected language, no telemetry or extra data', async ({ page }) => {
+  await page.goto('/')
+  await saveContact(page, 'whatsapp')
+  await page.locator('.language').click()
+  await page.locator('.mode-card.unwell').click()
+  const text = 'ദയവായി എന്നെ ഇപ്പോൾ വിളിക്കൂ. സഹായം വേണം.'
+  const message = page.getByRole('link', { name: 'കുടുംബത്തിന് സന്ദേശം' })
+  await expect(message).toHaveAttribute('href', 'https://wa.me/12025550123?text=' + encodeURIComponent(text))
+  await expect(page.locator('.message-fallback')).toContainText(text)
+})
+
+test('Apple SMS shows a copyable draft first and never promises a prefilled message', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' }))
+  await page.goto('/')
+  await saveContact(page, 'sms')
+  await page.locator('.mode-card.unwell').click()
+  await expect(page.getByRole('link', { name: 'Message family' })).toHaveAttribute('href', 'sms:' + number)
+  await expect(page.locator('.message-fallback')).toContainText(decodeURIComponent(draft))
+  await expect(page.locator('main')).toContainText('Paste the message in the next app, then tap Send.')
+  await expect(page.getByRole('button', { name: 'Copy message' })).toBeVisible()
+})
