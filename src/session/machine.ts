@@ -144,7 +144,10 @@ export function reduceSession(s: Session, event: Event): Session {
       return {
         ...s, tracking: event.status, issue: event.issue,
         camera: event.status !== 'timed',
-        leaves: event.status === 'timed' || event.status === 'lost' ? false : s.leaves,
+        // A dropped video frame can interrupt the synthetic clip. The layer
+        // still disappears on loss and must earn a new quiet interval. Only
+        // the clip may retain its opt-in. A lost live face clears it.
+        leaves: s.leaves && event.status !== 'timed' && (s.demo || event.status !== 'lost'),
         trackedMs: tracked(s, now),
         liveSinceMs: event.status === 'live' && isRunning(s) ? now : null,
         cueUntilMs: event.status === 'live' ? s.cueUntilMs : 0,

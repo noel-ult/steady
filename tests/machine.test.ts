@@ -115,6 +115,25 @@ describe('seated practice', () => {
     expect(go('home', 130_000).last).toBe(demo.last)
   })
 
+  it('preserves a demo choice across a brief gap, including Hide and display preferences', () => {
+    const go = session()
+    go('demo')
+    go({ type: 'tracking', status: 'live' }, 500)
+    expect(go({ type: 'tracking', status: 'lost' }, 2_500).tracking).toBe('lost')
+    expect(go({ type: 'tracking', status: 'live' }, 2_900).leaves).toBe(true)
+    expect(go('leaves', 3_000).leaves).toBe(false)
+    go({ type: 'tracking', status: 'lost' }, 3_400)
+    expect(go({ type: 'tracking', status: 'live' }, 3_800).leaves).toBe(false)
+    go('leaves', 4_000)
+    go({ type: 'tracking', status: 'lost' }, 4_500)
+    go('still', 4_600)
+    expect(go({ type: 'tracking', status: 'live' }, 4_900).leaves).toBe(false)
+    go('leaves', 5_000)
+    expect(go({ type: 'tracking', status: 'timed', issue: 'tracking' }, 7_500)).toMatchObject({
+      camera: false, tracking: 'timed', leaves: false,
+    })
+  })
+
   it.each(['demo', 'unwell', 'home'] as const)('stops a demo via %s without creating a practice record', exit => {
     const go = session()
     go('demo')

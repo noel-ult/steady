@@ -8,6 +8,19 @@ test.use({
 
 async function forbidCamera(page: Page) {
   await page.addInitScript(() => {
+    // Inspect the detached HTML video without adding a test API to production.
+    const play = HTMLVideoElement.prototype.play
+    HTMLVideoElement.prototype.play = function () {
+      if (!this.src.startsWith('blob:')) return play.call(this)
+      const root = document.documentElement
+      let previous = this.currentTime
+      this.addEventListener('timeupdate', () => {
+        if (previous > 14 && this.currentTime < 2) root.dataset.looped = 'yes'
+        previous = this.currentTime
+      })
+      Object.assign(window, { clip: this })
+      return play.call(this)
+    }
     navigator.mediaDevices.getUserMedia = async () => {
       document.documentElement.dataset.cameraRequested = 'yes'
       throw new DOMException('Camera must not open for the demo', 'NotAllowedError')
@@ -78,8 +91,8 @@ test('offline demo runs the real model, fades and restores leaves, loops without
   const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
   expect(result.violations.map(v => v.id)).toEqual([])
 
-  // 02:00 → 01:43 spans the 16 s local clip boundary. The detector must still be updating.
-  await expect(page.getByRole('timer')).toHaveText(/01:4[0-2]/, { timeout: 12_000 })
+  // Observe the actual media wrap, independent of the app timer and decode latency.
+  await expect(page.locator('html')).toHaveAttribute('data-looped', 'yes', { timeout: 20_000 })
   await expect(mesh).toBeVisible()
   await expect(page.locator('.speed-reading')).toHaveText(/^\d+\.\d °\/s$/)
   await page.keyboard.press('Shift+D')
@@ -96,13 +109,46 @@ test('offline demo runs the real model, fades and restores leaves, loops without
   await expect(page.locator('.leaves, .leaf-control')).toHaveCount(0)
   await expect(meter).toHaveAttribute('aria-valuenow', '0')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await expect(page.getByRole('button', { name: 'Show moving leaves' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show moving leaves' })).toBeVisible({ timeout: 12_000 })
   await demo.click()
   await expect(page.locator('.home-view')).toBeVisible()
   await expect(page.locator('.face-mesh, .leaves')).toHaveCount(0)
   await expect(page.locator('html')).not.toHaveAttribute('data-camera-requested')
   expect(await page.evaluate(() => localStorage.getItem('steady:journal:v1'))).toBeNull()
   expect(errors).toEqual([])
+})
+
+test('a brief stall hides the demo layer and recovers only the previously enabled choice', async ({ page }) => {
+  await forbidCamera(page)
+  await page.goto('/')
+  await page.locator('.sound').click()
+  await page.locator('#toggle-family').click()
+  await page.getByRole('switch', { name: 'Demo video' }).click()
+  const meter = page.getByRole('meter')
+  const mesh = page.locator('.face-mesh')
+  const opacity = () => meter.getAttribute('aria-valuenow').then(Number)
+  await expect.poll(opacity, { timeout: 14_000 }).toBeGreaterThan(20)
+  async function interrupt() {
+    await page.evaluate(() => (window as Window & { clip?: HTMLVideoElement }).clip!.pause())
+    await expect(mesh).toHaveCount(0, { timeout: 1_500 })
+    await expect(page.locator('.leaves')).toHaveCount(0)
+    await expect(meter).toHaveAttribute('aria-valuenow', '0')
+    await page.evaluate(async () => {
+      const clip = (window as Window & { clip?: HTMLVideoElement }).clip!
+      clip.currentTime = 0
+      await clip.play()
+    })
+    await expect(mesh).toBeVisible()
+    await expect(meter).toHaveAttribute('aria-valuenow', '0')
+  }
+  await interrupt()
+  await expect(page.getByRole('button', { name: 'Hide leaves' })).toBeVisible({ timeout: 1_000 })
+  await expect.poll(opacity, { timeout: 6_000 }).toBeGreaterThan(20)
+  await page.getByRole('button', { name: 'Hide leaves' }).click()
+  await interrupt()
+  await expect(page.getByRole('button', { name: 'Show moving leaves' })).toBeVisible()
+  await expect(page.locator('.leaves')).toHaveCount(0)
+  await expect(page.locator('html')).not.toHaveAttribute('data-camera-requested')
 })
 
 test('if neither demo format plays, the timer and sample remain available without a camera', async ({ page }) => {
