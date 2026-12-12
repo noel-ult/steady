@@ -5,6 +5,7 @@ import {
 import type { ReactNode } from 'react'
 import type { Copy } from '../accessibility/translations'
 import { CoachHead } from '../components/CoachHead'
+import { LivePortrait } from '../components/LivePortrait'
 import { Repeat } from '../components/Repeat'
 import { Switch } from '../components/Switch'
 import { UnwellButton } from '../components/UnwellButton'
@@ -45,8 +46,7 @@ export function Mirror({ history, t, enabled, live }: {
 // Reserve the height of the longest possible status in the selected language.
 // Reacquiring a face must never put Start under a finger reaching for Help.
 export function CameraHint({ t, welcome = false, children }: { t: Copy, welcome?: boolean, children: ReactNode }) {
-  const fallback = welcome ? t.noTracking : t.timed
-  const variants = [t.noCamera, t.denied, t.model, t.tracking, t.unavailable].map(reason => reason + ' ' + fallback)
+  const variants = [t.noCamera, t.denied, t.model, t.tracking, t.unavailable].map(reason => welcome ? reason : reason + ' ' + t.timed)
   return <div className="camera-hint">
     {[...variants, ...(welcome ? [t.mirrorHint] : [t.waiting, t.privacy])].map(text =>
       <span className="detail" key={text} aria-hidden="true" data-size={text} />
@@ -82,24 +82,29 @@ export function Coach({ t, session, send, repeat, history, reducedMotion }: Coac
   if (phase === 'welcome') {
     const live = tracking === 'live'
     const hint = tracking === 'loading' ? t.loading : tracking === 'lost' ? t.lost
-      : issue ? t[issue] + ' ' + t.noTracking
+      : issue ? t[issue]
       : live ? t.cameraOnly : t.mirrorHint
     return <div className="activity coach coach-welcome beside">
       {heading(t.seatTitle, 'seat-copy')}
-      <Mirror history={history} t={t} enabled={camera && !reducedMotion} live={live && !reducedMotion} />
+      {(camera || tracking === 'timed') && !reducedMotion ? <LivePortrait history={history} t={t} session={session} /> : guide()}
       <div className="coach-body">
-        <p id="seat-copy" className="instruction">{t.seatCue}</p>
-        {!reducedMotion && <div className="camera-choice">
-          <Switch label={t.mirrorChoice} checked={camera} describedBy="mirror-info"
-            onToggle={() => send({ type: 'camera' })} />
-          <CameraHint t={t} welcome>{camera ? <Video aria-hidden="true" />
-            : issue ? <VideoOff aria-hidden="true" /> : null}{hint}</CameraHint>
-        </div>}
-        <div className="action-stack">
-          <button className="action primary coach-begin" onClick={() => send({ type: 'supported' })}>
-            {t.amSeated}<ChevronRight aria-hidden="true" />
-          </button>
-          {help}
+        <p id="seat-copy" className="instruction">{t.sitWell}</p>
+        <div className="welcome-stack">
+          {!reducedMotion && <div className="camera-choice">
+            <Switch label={t.mirrorChoice} checked={camera} describedBy="mirror-info"
+              onToggle={() => send({ type: 'camera' })} />
+            <CameraHint t={t} welcome>{camera ? <Video aria-hidden="true" />
+              : issue ? <VideoOff aria-hidden="true" /> : null}{hint}</CameraHint>
+          </div>}
+          <div className="action-stack">
+            <button className="action primary live-start" onClick={() => send({ type: 'beginGuide' })}>
+              <Play aria-hidden="true" />{t.startGuide}
+            </button>
+            <button className="action secondary coach-begin" onClick={() => send({ type: 'supported' })}>
+              {t.adviceExamples}<ChevronRight aria-hidden="true" />
+            </button>
+            {help}
+          </div>
         </div>
       </div>
     </div>

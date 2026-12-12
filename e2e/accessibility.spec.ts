@@ -1,6 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { reachPracticeSetup } from './coachFlow'
+import { cameraReadings } from './cameraReadings'
+
+test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } })
 
 async function checkScreen(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready)
@@ -20,6 +23,35 @@ async function checkScreen(page: Page, name: string) {
 }
 
 for (const language of ['en', 'ml']) {
+  test('the main guide stays accessible with camera, keyboard and 200% text in ' + language, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.clock.install()
+    await cameraReadings(page, 'position')
+    const client = await page.context().newCDPSession(page)
+    await client.send('Page.setFontSizes', { fontSizes: { standard: 32 } })
+    const enter = (selector: string) => page.locator(selector).first().press('Enter')
+    await page.goto('/')
+    if (language === 'ml') await enter('.language')
+    await enter('.mode-card.practice')
+    await enter('.switch-row')
+    await expect(page.locator('.live-angles')).toBeVisible()
+    await checkScreen(page, 'live portrait')
+    await enter('.live-start')
+    await expect(page.locator('.guide-look .face-mesh')).toBeVisible()
+    await checkScreen(page, 'picture with camera')
+    await enter('.guide-pause')
+    await checkScreen(page, 'picture paused')
+    await enter('.guide-pause')
+    await expect(page.locator('.live-portrait')).toHaveCount(0)
+    await checkScreen(page, 'picture without camera')
+    await enter('.guide-next')
+    await checkScreen(page, 'picture recall')
+    await enter('.picture-choice')
+    await checkScreen(page, 'comfort question')
+    await enter('.guide-stop')
+    await checkScreen(page, 'session result')
+  })
+
   test('large text, touch targets and automated accessibility checks in ' + language, async ({ page }) => {
     await page.clock.install()
     await page.setViewportSize({ width: 320, height: 568 })
@@ -53,12 +85,20 @@ for (const language of ['en', 'ml']) {
     await page.locator('.mode-card.standing').click()
     await checkScreen(page, 'intentions')
     await page.getByRole('button', { name: language === 'en' ? 'Walk around' : 'ഒന്നു നടക്കാൻ' }).click()
+    const well = page.locator('.seated-review .action.primary')
+    await expect(well).toBeVisible()
     await checkScreen(page, 'seated self-check')
-    await page.locator('.seated-review .action.primary').click()
+    // At 200% text, scrolling both buttons into view puts their centres at
+    // the same pixel. Make a distinct tap regardless of how fast axe runs.
+    await well.click({ position: { x: 38, y: 24 } })
+    await expect(page.getByRole('timer')).toBeVisible()
     await checkScreen(page, 'standing')
     await page.clock.fastForward(30_100)
+    const ready = page.locator('.standing-choice button')
+    await expect(ready).toBeVisible()
     await checkScreen(page, 'readiness')
-    await page.locator('.standing-choice button').click()
+    await ready.click()
+    await expect(page.locator('.rising-view')).toBeVisible()
     await checkScreen(page, 'rise')
     await page.clock.fastForward(14_100)
     await expect(page.locator('.after-rise')).toBeVisible()

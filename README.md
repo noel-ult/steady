@@ -11,14 +11,21 @@ Steady supports selective attention, working memory and orientation. It offers s
 | Choice | What happens |
 | --- | --- |
 | **I feel dizzy or unwell** | Stops the routine, camera and commands. Shows a static horizon, the local weekday, family contact options and India's emergency link. With sound enabled it reads the emergency warning. **Guide me while I rest** adds quiet, seated guidance. |
-| **I’m feeling okay** | Start seated and tell Steady when dizziness has happened before. Hear a practical next step, then finish or watch a 3D example. The optional camera mirrors head movement on a generic face. Practising movements requires confirmation that a therapist has already taught the exercise. |
+| **I’m feeling okay** | Try a seated picture activity with optional live movement feedback. Check comfort between rounds. A separate path offers advice, a 3D example and guided practice for users already taught a head exercise. |
 | **I’m about to stand up** | Choose **Water**, **Medicine**, **Restroom** or **Walk around**. Answer a seated symptom question, pause for 30 seconds, then decide whether to continue. The app checks in again after a possible rise. Optional camera feedback describes visible movement. |
 
 This is a hackathon prototype. It cannot measure balance, check eye fixation, diagnose dizziness or decide when it is safe to stand. Follow only head movements already taught by a qualified therapist. The [safety notes and design rationale](docs/architecture.md#safety-boundaries) describe the limits of the demo.
 
 ## When there is no exercise plan
 
-If you feel dizzy now, choose **I feel dizzy or unwell**. If you feel well and are seated, choose **I’m feeling okay → I’m seated and well**. Select **After getting up**, **Turning in bed** or **Other or unsure**. Each answer gives different guidance about what to do and what to discuss with a clinician. Select **Done** to finish. Your choice is discarded when you leave the advice screen.
+If you feel dizzy now, choose **I feel dizzy or unwell**. When you feel well and are seated with support, you can start with the picture activity.
+
+1. Choose **I’m feeling okay**. To see live feedback, turn on **Mirror my head** and grant camera access. You can also leave it off.
+2. Press **Start guided session**. Notice the still picture. No head turn is required. With a camera, the main screen shows a wireframe of your face, a generic 3D head and estimated yaw and pitch. There is no target angle or speed.
+3. Press **Next** when ready. This releases the camera. Choose the picture you saw or press **Skip**. Report whether it was clear and comfortable. You can stop at any time. A pause or hiding the app releases the camera and keeps it off on resume.
+4. After up to three rounds, review matches, comfort responses and any camera observations separately. Skipped questions are excluded from matches. These numbers cannot measure recovery. **Done** clears the result.
+
+For guidance about an earlier episode, choose **I’m feeling okay → Advice and examples**. Select **After getting up**, **Turning in bed** or **Other or unsure**. Each answer gives different guidance about what to do and what to discuss with a clinician. Select **Done** to finish. Your choice is discarded when you leave the advice screen.
 
 To see how a fixed visual target works, select **Watch a 3D example**. Keep your own head still while the model turns and nods. You can pause, replay or select **Finish here** at any time. The illustration never starts an exercise. No camera is needed.
 
@@ -40,22 +47,25 @@ Calls and messages require an appropriate device, app and service. WhatsApp need
 ## Show the judges
 
 - **Offline first.** Open the HTTPS site online once. Check **Activities and audio saved** in the family panel. Wait for **Camera files saved** if you want offline camera inference. Disconnect, reload and switch languages. A browser can evict cached files, so recheck on the demo device.
-- **Show the seated guide.** Use the [no-plan path](#when-there-is-no-exercise-plan) above. The optional **Mirror my head** switch on the welcome screen uses on-device MediaPipe and releases the camera on departure or after a minute. The displayed head is a generic model. It mirrors orientation only and cannot tell where someone is looking. Reduced motion and forced colors use still illustrations.
-- **Show the face and tracking.** Tap the chart or press **Shift+D**, then enable **Demo video**. The [local 3D clip](docs/demo-video.md) runs through MediaPipe without opening the webcam. On phones the panel keeps the mesh and 3D face in view. Close the panel to see the target and reopen it for the live readings. The character turns about six seconds into each 16-second loop. The leaves fade and recover while the X remains still. Reduced motion and forced colors keep the moving model and leaves off. Demo sessions never enter the journal.
-- **Understand guided practice.** Only people already taught the exercise should choose **My therapist taught me this**. With the head still, check whether the X is clear and comfortable. Choose the taught direction. **Camera guidance** is optional. Each of four rounds has 20 seconds of spoken guidance and 10 seconds of rest. A second cue adapts to observed returns to centre, or runs on time alone. At every break the camera stops and the app waits for **Clear and comfortable**, **Stop and rest** or **I feel dizzy or unwell**. No one needs to perform a head movement for the judges.
+- **Show the seated guide.** Use the [no-plan path](#when-there-is-no-exercise-plan) above. The optional **Mirror my head** switch on the welcome screen uses on-device MediaPipe. It stays active through the transition to the picture, then stops for questions or after a minute of waiting. The displayed head is a generic model. It mirrors orientation only and cannot tell where someone is looking. Reduced motion and forced colors use still illustrations.
+- **Show the face and tracking.** Tap the chart or press **Shift+D**, then enable **Demo video**. The [local 3D clip](docs/demo-video.md) runs through MediaPipe without opening the webcam. On phones the panel keeps the mesh and 3D face in view. Close the panel to see the mesh and angles beside the target. The eye button hides the preview while keeping the target fixed. The character turns about six seconds into each 16-second loop. The leaves fade and recover while the X remains still. Reduced motion and forced colors keep the moving model and leaves off. Demo sessions never enter the journal.
+- **Understand guided practice.** Only people already taught the exercise should choose **My therapist taught me this**. With the head still, check whether the X is clear and comfortable. Choose the taught direction. **Camera guidance** is optional. It shows a live wireframe and angles next to the X during each focus interval. If tracking drops, the mesh disappears and the X stays put. Each of four rounds has 20 seconds of spoken guidance and 10 seconds of rest. A second cue adapts to observed returns to centre, or runs on time alone. At every break the camera stops and the app waits for **Clear and comfortable**, **Stop and rest** or **I feel dizzy or unwell**. No one needs to perform a head movement for the judges.
 - **If video or model loading fails**, use **Replay sample** on Home. The synthetic trace shows Slower and an early rest without asking anyone to make rapid head movements. **Demo coaching** separately enables the illustrative rule during a tracked focus block.
 - **Show the standing and help paths.** Remain seated for the walkthrough. Choose **I’m about to stand up** and **Walk around**. Optional **Camera feedback** can show a face in view, a change in head position or loss of tracking. Choose **I feel well** to start the seated timer. At the readiness question, **Stay seated** exits. A separate **I feel steady** tap reveals conditional guidance. After 14 seconds the app asks how the person feels, without assuming they stood. Help stops capture at every stage. Inspect contact options without sending messages or placing calls.
 
 ## Sound and hands-free controls
 
-Use the speaker button to mute or unmute. The language button changes the text and audio. The app includes 42 [locally bundled synthetic clips](docs/voice.md) per language. A matching local device voice can cover a failed recording. Test the translations and recordings with fluent speakers before participant use.
+Use the speaker button to mute or unmute. The language button changes the text and audio. The app includes 49 [locally bundled synthetic clips](docs/voice.md) per language. A matching local device voice can cover a failed recording. Test the translations and recordings with fluent speakers before participant use.
 
 **Local voice commands** in the family panel is optional. A compatible browser and an installed language pack are required. Speak between audio prompts when the microphone indicates listening.
 
 | Action | English | മലയാളം |
 | --- | --- | --- |
 | Open the seated guide | Practice | പരിശീലനം |
-| Answer the seated welcome | I’m seated and well | ഞാൻ ഇരിക്കുന്നു, സുഖമാണ് |
+| Begin pictures | Start guide | പരിശീലനം തുടങ്ങാം |
+| Move to recall | Next | അടുത്തത് |
+| Answer or skip a picture | First, Second, Skip | ഒന്നാമത്തേത്, രണ്ടാമത്തേത്, ഒഴിവാക്കൂ |
+| Open the advice path | Advice and examples | നിർദേശങ്ങളും മാതൃകയും |
 | Describe a past episode | After getting up, Turning in bed, Other or unsure | എഴുന്നേൽക്കുമ്പോൾ, കിടക്കയിൽ തിരിയുമ്പോൾ, മറ്റു സമയത്ത് / അറിയില്ല |
 | Watch, replay or end the example | Show me, Watch again, Finish here | മാതൃക കാണൂ, വീണ്ടും കാണൂ, ഇവിടെ നിർത്താം |
 | Open seated preparation | Stand up | എഴുന്നേൽക്കണം |
@@ -95,6 +105,6 @@ STEADY_CAMERA=/tmp/steady-camera/face.y4m npm run test:e2e
 ## Privacy and architecture
 
 - This device stores the language, sound preference and optional family contact in browser storage. Anyone with access to the browser can see the contact. A tab-level flag restores the help screen after navigating away or reloading.
-- A dedicated worker processes video locally. Raw frames, face geometry, speech, selected intentions, symptom answers, turn counts and movement samples stay out of storage. The last real session summary is kept in memory.
+- A dedicated worker processes video locally. Raw frames, face geometry, speech, selected intentions, symptom answers, turn counts and movement samples stay out of storage. The picture guide clears its in-memory result on exit and makes no entry in the seven-day journal. The last head-exercise or standing summary remains in memory for the family panel.
 - The seven-day journal stores daily counts, active time, tracked time, background reductions and a movement baseline. These are local display and usage measurements. Anyone with access to the browser can view them. **Clear history and baseline** on Home in the family drawer preserves the contact and preferences.
 - React, TypeScript, Vite, Tailwind, Workbox and MediaPipe run from the same origin. [Architecture, screen flow, velocity math and the 12-hour build sequence](docs/architecture.md) explain how the pieces fit together.

@@ -4,10 +4,16 @@ import type { Intention, Pattern } from '../types'
 export type Command = Intention | 'practice' | 'standing' | 'unwell' | 'stop' | 'start' | 'pause' | 'resume'
   | 'horizontal' | 'vertical' | 'clear' | 'reportedOkay'
   | Pattern | 'supported' | 'watch' | 'rewatch' | 'finishLesson'
+  | 'beginGuide' | 'nextPicture' | 'firstPicture' | 'secondPicture' | 'skipPicture'
 
 // Only whole utterances can navigate. In particular, "don't stand up" is not a command.
 const phrases: Record<Command, string[]> = {
-  supported: ['im seated and well', 'i am seated and well', 'seated and well', 'ഞാൻ ഇരിക്കുന്നു സുഖമാണ്'],
+  supported: ['im seated and well', 'i am seated and well', 'seated and well', 'ഞാൻ ഇരിക്കുന്നു സുഖമാണ്', 'advice and examples', 'നിർദേശങ്ങളും മാതൃകയും'],
+  beginGuide: ['start guide', 'start guided session', 'പരിശീലനം തുടങ്ങൂ', 'പരിശീലനം തുടങ്ങാം'],
+  nextPicture: ['next', 'next picture', 'അടുത്തത്', 'അടുത്ത ചിത്രം'],
+  firstPicture: ['first', 'first picture', 'ഒന്നാമത്തേത്', 'ആദ്യ ചിത്രം'],
+  secondPicture: ['second', 'second picture', 'രണ്ടാമത്തേത്', 'രണ്ടാം ചിത്രം'],
+  skipPicture: ['skip', 'skip question', 'ഒഴിവാക്കൂ', 'വിടാം'],
   gettingUp: ['when i get up', 'after getting up', 'on standing', 'എഴുന്നേൽക്കുമ്പോൾ'],
   rolling: ['turning in bed', 'when i turn in bed', 'കിടക്കയിൽ തിരിയുമ്പോൾ'],
   unsure: ['another time', 'another time or unsure', 'other or unsure', 'മറ്റൊരു സമയത്ത്', 'മറ്റു സമയത്ത്', 'മറ്റു സമയത്ത് അറിയില്ല'],

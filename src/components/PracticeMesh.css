@@ -1,0 +1,173 @@
+/* This space belongs to the whole round. Removing the canvas (including on
+   camera loss or when the drawer opens) must never reposition the X. */
+.activity.practice-view .anchor-slot.with-preview {
+  min-height: 7.5rem;
+}
+/* Moving leaves stay behind the target and never obscure a reading. */
+.with-preview .anchor-letter { position: relative; }
+.practice-mesh {
+  position: absolute;
+  left: calc(50% + min(18cqi, 10.5rem));
+  width: min(29cqi, 26rem);
+  height: min(100%, 23cqi, 20rem);
+  display: grid;
+  grid-template-rows: minmax(0,1fr) auto;
+  container-type: size;
+  pointer-events: auto;
+}
+.mesh-stage {
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  border-radius: .8rem;
+  background: #0b273f;
+}
+.mesh-fps { display: none; }
+@container (min-width: 18rem) and (min-aspect-ratio: 3/2) {
+  .mesh-stage .mesh-fps {
+    display: block;
+    position: absolute;
+    top: .7rem;
+    left: .8rem;
+    color: #d8fffa;
+    font-size: 1rem;
+    font-weight: 620;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.mesh-stage .face-mesh {
+  height: 100%;
+  object-fit: contain;
+}
+/* The 800 x 340 canvas has wide side margins. Crop only those on phones. */
+@container (max-aspect-ratio: 40/17) {
+  .mesh-stage .face-mesh { object-fit: cover; }
+}
+.practice-mesh .angles {
+  background: white;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  font-variant-numeric: tabular-nums;
+  margin-top: .34rem;
+  font-weight: 620;
+  line-height: 1.2;
+}
+.practice-mesh .angles > div { display: grid; grid-template-rows: 1fr auto; align-items: center; }
+.practice-mesh .angles > div + div { border-left: 1px solid var(--color-rule); }
+.practice-mesh:lang(ml) dt { line-height: 1.45; }
+.practice-mesh dd { font-size: clamp(1.08rem, 9cqi, 2rem); font-weight: 740; }
+.practice-mesh dt svg { display: none; }
+.mesh-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: .75rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem;
+  color: white;
+}
+.mesh-toggle:only-child {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  width: 100%;
+  padding: .42rem .75rem;
+  background: #e3f1ef;
+  color: var(--color-teal);
+  font-weight: 680;
+}
+@container (max-width: 47rem) {
+  .with-preview { grid-template-columns: 42% 58%; }
+  .with-preview .practice-mesh {
+    left: 42%;
+    width: 58%;
+    height: min(100%, 44cqi);
+  }
+}
+/* At large text sizes, reserve a separate row instead of shrinking the X. */
+@container (max-width: 19rem) {
+  .with-preview { grid-template-columns: 100%; grid-template-rows: auto 8rem; gap: .5rem; }
+  .with-preview .practice-mesh { grid-area: 2/1; left: 0; width: 100%; height: 100%; }
+}
+/* Align the controls with the reserved cue width in both drawer states. */
+@media (min-width: 68rem) {
+  .fixed-target .practice-view:has(.with-preview) .action-stack {
+    width: min(44rem, calc(100cqi - 2 * var(--panel-width) - 2.6rem));
+    justify-self: center;
+  }
+  .fixed-target .practice-view:has(.with-preview) .action-stack .action {
+    font-size: clamp(1.2rem, min(3.2svh,2cqi),1.92rem);
+    padding-inline: .25em;
+  }
+}
+@media (min-width: 68rem) and (min-height: 961px) {
+  .fixed-target .practice-view .with-preview .anchor-letter { font-size: min(28svh, 25cqi, 24rem); }
+}
+/* Long Malayalam axis names would shrink the mesh on compact screens.
+   Keep the complete localized labels available to assistive technology. */
+@container (max-width: 20rem) or (max-height: 13rem) {
+  .practice-mesh:lang(ml) dt svg { display: block; margin: auto; width: 1.3rem; height: 1.3rem; }
+  .practice-mesh:lang(ml) dt span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* A landscape phone has room alongside the target for the timer, feedback
+   and all three actions. Text zoom falls back to the scrolling column. */
+@media (max-height: 565px) {
+  @container (min-width: 34rem) {
+    .workspace .activity.practice-view {
+      width: min(95%, 62rem);
+      min-height: calc(100svh - var(--header-height, 4rem));
+      padding-block: .35rem max(env(safe-area-inset-bottom), .35rem);
+      grid-template-columns: minmax(0,1fr) clamp(15.5rem, 39cqi, 22rem);
+      grid-template-rows: auto auto 1fr;
+      gap: .35rem 2.5cqi;
+      align-items: center;
+    }
+    .workspace .activity.practice-view h1 {
+      grid-area: 1/1;
+      min-height: 0;
+      font-size: clamp(1.2rem, 3.8cqi, 1.95rem);
+    }
+    .workspace .activity.practice-view h1:lang(ml) { font-size: clamp(1rem, 2.9cqi, 1.55rem); }
+    .practice-view .motion-axis { grid-area: 2/1; }
+    .practice-view .anchor-slot { grid-area: 3/1; align-self: stretch; }
+    .practice-view:not(.guided) .anchor-slot { grid-row: 2/4; }
+    .workspace .activity.practice-view .anchor-slot .anchor-letter { font-size: min(20cqi, 36svh); }
+    .practice-view .with-preview { grid-template-columns: 41% 59%; }
+    .practice-view .with-preview .practice-mesh { left: 41%; width: 59%; height: min(100%, 29cqi); }
+    .practice-view .practice-caption { grid-area: 1/2; gap: .45rem; }
+    .practice-view .clock { font-size: clamp(1.6rem, 4cqi, 2.45rem); }
+    .workspace .practice-view .cue-slot { grid-area: 2/2; font-size: 1.05rem; }
+    .workspace .practice-view .action-stack { grid-area: 3/2; }
+    .workspace .practice-view :is(.action-stack,.action-row) { gap: .5rem; }
+    .workspace .activity.practice-view .action {
+      min-height: clamp(48px, 14svh, 4rem);
+      padding: .22em;
+      gap: .32em;
+      font-size: clamp(1.05rem, 2.4cqi, 1.32rem);
+    }
+  }
+}
+/* A short desktop window can open Family beside the practice. Keep the X
+   in the middle and assign the right column to either the mesh or Family. */
+@media (max-height: 565px) and (min-width: 68rem) {
+  .workspace.fixed-target .activity.practice-view {
+    grid-template-columns: repeat(3, minmax(0,1fr));
+    width: min(95%, 84rem);
+    max-width: none;
+  }
+  .workspace.fixed-target .practice-view :is(h1,.motion-axis,.anchor-slot) { grid-column: 2; }
+  .workspace.fixed-target .practice-view :is(.practice-caption,.cue-slot,.action-stack) { grid-column: 1; width: 100%; }
+  .workspace.fixed-target .activity.practice-view h1:lang(ml) { font-size: clamp(1.15rem, 1.8cqi, 1.45rem); }
+  .fixed-target .practice-view .with-preview { grid-template-columns: 100%; }
+  .fixed-target .practice-view .with-preview .practice-mesh { left: calc(100% + 2.5cqi); width: 100%; }
+}

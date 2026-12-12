@@ -9,12 +9,14 @@ import { FOLLOW_UP_PRIVACY_MS } from '../session/clock'
 const cueByPhase: Record<Phase, Cue> = {
   welcome: 'welcomeSeat', pattern: 'pattern', advice: 'unsure', example: 'watchTurn', target: 'targetCheck', planFirst: 'planFirst',
   home: 'home', prepare: 'guide', focus: 'focus', rest: 'rest', clarity: 'clarity',
+  look: 'guideFocus', recall: 'guideRecall', comfort: 'guideFeel', result: 'guideSummary',
   choose: 'choose', seated: 'seated', buffer: 'choose', settle: 'settle', check: 'steady',
   rise: 'rising', afterRise: 'afterRise',
   done: 'complete', unwell: 'unwell',
 }
 
 export function cueFor(s: Session): Cue {
+  if (s.phase === 'look' && s.guide) return s.guide.followUp ?? (s.guide.round ? 'guideAgain' : 'guideFocus')
   if (slowerVisible(s)) return 'slower'
   if (s.phase === 'advice' && s.pattern) return s.pattern
   if (s.phase === 'example' && s.lesson) return s.lesson
@@ -46,8 +48,14 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
 
   const fromVoice = useEffectEvent((type: Command) => {
     if (session.phase === 'unwell' || document.hidden) return
-    const done = type === 'reportedOkay' && (session.phase === 'planFirst' || session.phase === 'advice' || session.phase === 'done')
+    const done = type === 'reportedOkay' && (session.phase === 'planFirst' || session.phase === 'advice' || session.phase === 'done' || session.phase === 'result')
     if (type === 'unwell' || type === 'stop' || done) stopVoice()
+    if (session.guide && type === 'stop' && session.phase !== 'result') return send({ type: 'finishGuide' })
+    // An affirmative voice command never reacquires a released camera.
+    if (session.phase === 'comfort' && type === 'clear') {
+      send({ type: 'cameraOff' })
+      return send({ type: 'comfortable' })
+    }
     send({ type: type === 'stop' || done ? 'home' : type })
   })
 

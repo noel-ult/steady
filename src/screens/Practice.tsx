@@ -1,8 +1,9 @@
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import type { MotionHistory } from '../family/summary'
 import { ArrowLeft, ArrowLeftRight, ArrowUpDown, Check, CircleCheck, EyeOff, Leaf, Pause, Play } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import { VisualAnchor } from '../components/VisualAnchor'
+import { PracticeMesh } from '../components/PracticeMesh'
 import { UnwellButton } from '../components/UnwellButton'
 import { SessionControls } from '../components/SessionControls'
 import { Switch } from '../components/Switch'
@@ -11,8 +12,7 @@ import { CameraHint, Coach, Mirror } from './Coach'
 import { BLOCK_MS, clockText, PRACTICE_MS, remainingSeconds } from '../session/clock'
 import { slowerVisible, type Session, type Intent } from '../session/machine'
 
-// Only this decorative layer subscribes to the frame loop. The letter and
-// controls keep their positions as the background changes.
+// Subscribe within the decorative layer so changes do not repaint the letter.
 function PeripheralLeaves({ history }: { history: MotionHistory }) {
   const reading = useSyncExternalStore(history.subscribe, history.getBackground)
   const opacity = reading?.opacity ?? 0
@@ -23,10 +23,12 @@ function PeripheralLeaves({ history }: { history: MotionHistory }) {
   )
 }
 
-export function Practice({ t, session, send, repeat, history, reducedMotion }: {
-  history: MotionHistory, reducedMotion: boolean
+export function Practice({ t, session, send, repeat, history, reducedMotion, familyOpen }: {
+  history: MotionHistory, reducedMotion: boolean, familyOpen?: boolean
   t: Copy, session: Session, send: (event: Intent) => void, repeat?: () => void
 }) {
+  // Keep the user's choice across pauses, tracking gaps and round check-ins.
+  const [hidden, setHidden] = useState(false)
   const { phase, elapsedMs, tracking, paused, issue } = session
   const vertical = session.axis === 'vertical'
   const Direction = vertical ? ArrowUpDown : ArrowLeftRight
@@ -131,7 +133,7 @@ export function Practice({ t, session, send, repeat, history, reducedMotion }: {
       </div>
     )
   }
-  const canShowLeaves = !paused && phase === 'focus' && tracking === 'live' && !reducedMotion
+  const canShowMotion = !paused && phase === 'focus' && tracking === 'live' && !reducedMotion
   const slower = slowerVisible(session)
   const feedback = tracking === 'lost' ? (session.demo ? t.lost : t.faceLost)
     : tracking === 'timed' && issue ? t.timed : ''
@@ -154,23 +156,26 @@ export function Practice({ t, session, send, repeat, history, reducedMotion }: {
           <span>{movementLabel}</span>
         </p>}
       </div>}
-      <div className="anchor-slot">
-        {canShowLeaves && session.leaves && <PeripheralLeaves history={history} />}
+      <div className={'anchor-slot' + (session.previewSlot ? ' with-preview' : '')}>
+        {canShowMotion && session.leaves && <PeripheralLeaves history={history} />}
         {!paused && phase === 'focus' && <VisualAnchor />}
+        {session.previewSlot && canShowMotion && !familyOpen &&
+          <PracticeMesh t={t} history={history} hidden={hidden} toggle={() => setHidden(value => !value)} />}
       </div>
       <div className="cue-slot">
         <div className="cue-reserve" aria-hidden="true">
           {!session.demo && <span className="count-size" data-size={t.turnsSeen + ' 999'} />}
-          {!reducedMotion && <span className="action leaf-size" data-size={t.showLeaves}><LeafIcon /></span>}
+          {(!reducedMotion || session.previewSlot) &&
+            <span className="action leaf-size" data-size={t.showLeaves}><LeafIcon /></span>}
         </div>
         <span className="feedback-size" data-size={session.demo ? t.lost : t.faceLost} aria-hidden="true" />
         <div className="cue-display">
           {measured && !session.demo && !paused && tracking === 'live' && count(session.cycles)}
-          {canShowLeaves && <button type="button" className="action leaf-control"
+          {canShowMotion && <button type="button" className="action leaf-control"
             onClick={() => send({ type: 'leaves' })}>
             <LeafIcon aria-hidden="true" /> {session.leaves ? t.hideLeaves : t.showLeaves}
           </button>}
-          {!slower && !canShowLeaves && <span role="status">{feedback}</span>}
+          {!slower && !canShowMotion && <span role="status">{feedback}</span>}
         </div>
       </div>
       <SessionControls t={t} send={send} paused={paused} />

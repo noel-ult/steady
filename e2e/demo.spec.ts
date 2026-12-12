@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 test.use({
@@ -46,6 +46,22 @@ async function reopenOffline(page: Page, context: BrowserContext) {
   await openDrawerByKeyboard(page)
 }
 
+async function expectDrawnMesh(mesh: Locator) {
+  await expect(mesh).toBeVisible({ timeout: 15_000 })
+  await expect.poll(() => mesh.evaluate(e => {
+    const canvas = e as HTMLCanvasElement
+    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+    let points = 0
+    for (let i = 1; i < data.length; i += 4) if (data[i] > 150) points++
+    return points
+  })).toBeGreaterThan(1000)
+}
+
+async function checkAccessibility(page: Page) {
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(result.violations.map(v => v.id)).toEqual([])
+}
+
 test('Shift+D respects contact editing, closes with Escape and is disabled in standing and help', async ({ page }) => {
   await page.goto('/')
   await openDrawerByKeyboard(page)
@@ -75,13 +91,41 @@ test('the phone demo opens on the moving face and mesh, with Help and a way back
   const face = page.locator('#family .coach-head')
   await expect(page.locator('#family-heading')).toBeFocused()
   await expect(face).toBeInViewport({ ratio: 0.99, timeout: 15_000 })
-  await expect(page.locator('.face-mesh')).toBeInViewport({ ratio: 0.99 })
+  await expect(page.locator('#family .face-mesh')).toBeInViewport({ ratio: 0.99 })
   await expect(page.locator('.mobile-help')).toBeInViewport({ ratio: 0.99 })
   await page.locator('.panel-heading button').click()
-  await expect(page.locator('.anchor-letter')).toBeInViewport()
+  const anchor = page.locator('.anchor-letter')
+  const mesh = page.locator('main .face-mesh')
+  await expect(anchor).toBeInViewport()
+  await expectDrawnMesh(mesh)
+  await expect(mesh).toBeInViewport({ ratio: 0.99 })
+  await expect(page.locator('main .demo-label')).toHaveText('Demo video')
+  await expect(page.locator('main .angles dd')).toHaveText([/^-?\d+\.\d°$/, /^-?\d+\.\d°$/])
+  await expect(page.locator('main .help-button')).toBeInViewport({ ratio: 0.99 })
   await expect(page.locator('#toggle-family')).toBeFocused()
+  await checkAccessibility(page)
+  const position = await anchor.boundingBox()
+  await page.getByRole('button', { name: 'Hide live view' }).click()
+  await expect(page.locator('main .face-mesh, main .angles')).toHaveCount(0)
+  expect(await anchor.boundingBox()).toEqual(position)
+  await page.getByRole('button', { name: 'Show live view' }).click()
+  await expect(mesh).toBeVisible()
+  expect(await anchor.boundingBox()).toEqual(position)
+  for (const [width, height] of [[844, 390], [667, 375]]) {
+    await page.setViewportSize({ width, height })
+    for (const label of ['Demo video', 'ഡെമോ വീഡിയോ']) {
+      await expect(page.locator('main .demo-label')).toHaveText(label)
+      for (const item of [anchor, mesh, page.locator('main .angles'), page.locator('main .help-button')]) {
+        await expect(item).toBeInViewport({ ratio: 0.99 })
+      }
+      await page.locator('.language').press('Enter')
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 568 })
   await page.locator('#toggle-family').click()
   await expect(face).toBeInViewport({ ratio: 0.99 })
+  await expect(mesh).toHaveCount(0)
+  await expect(page.locator('#family .face-mesh')).toBeInViewport({ ratio: 0.99 })
   await page.locator('.mobile-help').click()
   await expect(page.locator('.unwell-view')).toBeInViewport()
   await expect(page.locator('#family,.coach-head,.face-mesh')).toHaveCount(0)
@@ -98,15 +142,8 @@ test('offline demo runs the real model, fades and restores leaves, loops without
   await demo.click()
   await expect(demo).toBeChecked()
   await expect(page.locator('main .demo-label')).toHaveText('Demo video')
-  const mesh = page.getByRole('img', { name: 'Live face landmarks' })
-  await expect(mesh).toBeVisible({ timeout: 15_000 })
-  await expect.poll(() => mesh.evaluate(e => {
-    const canvas = e as HTMLCanvasElement
-    const data = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
-    let points = 0
-    for (let i = 1; i < data.length; i += 4) if (data[i] > 150) points++
-    return points
-  })).toBeGreaterThan(1000)
+  const mesh = page.locator('#family').getByRole('img', { name: 'Live face landmarks' })
+  await expectDrawnMesh(mesh)
   await expect(page.locator('.angles dd').first()).toHaveText(/^-?\d+\.\d°$/)
   await expect(page.locator('.sway-chart polyline')).toHaveAttribute('points', /\d+,\d+/)
   const anchor = page.locator('.anchor-letter')
@@ -123,8 +160,7 @@ test('offline demo runs the real model, fades and restores leaves, loops without
   expect(await anchor.boundingBox()).toEqual(position)
   await expect(meter).toBeInViewport()
   await expect(page.locator('main .help-button')).toBeInViewport({ ratio: 0.99 })
-  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
-  expect(result.violations.map(v => v.id)).toEqual([])
+  await checkAccessibility(page)
 
   // Observe the actual media wrap, independent of the app timer and decode latency.
   await expect(page.locator('html')).toHaveAttribute('data-looped', 'yes', { timeout: 20_000 })
