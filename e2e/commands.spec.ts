@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { reachPracticeSetup } from './coachFlow'
+import { cameraReadings } from './cameraReadings'
+
+test.use({ launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } })
 
 // Control capture separately from start(), as when a permission dialog is visible.
 async function mockVoice(page: Page, pack = 'available') {
@@ -44,6 +47,42 @@ async function beginCapture(page: Page, lang: string) {
   await expect(page.locator('html')).toHaveAttribute('data-recognizer', lang)
   await page.evaluate(() => window.dispatchEvent(new Event('test-capture')))
 }
+
+test.describe('voice in the picture guide', () => {
+  for (const ml of [false, true]) {
+    test('spoken responses do not reopen a camera in ' + (ml ? 'Malayalam' : 'English'), async ({ page }) => {
+      await page.clock.install()
+      await cameraReadings(page, 'position')
+      await mockVoice(page)
+      await page.locator('.sound').click()
+      if (ml) await page.locator('.language').click()
+      await page.locator('#toggle-family').click()
+      await page.locator('[aria-describedby="voice-detail"]').click()
+      await beginCapture(page, ml ? 'ml-IN' : 'en-IN')
+      await page.locator('#toggle-family').click()
+      const say = (en: string, translated: string) => speak(page, ml ? translated : en)
+      await say('Practice', 'പരിശീലനം')
+      await say('Start guide', 'പരിശീലനം തുടങ്ങാം')
+      const camera = page.locator('.guide-look .switch-row')
+      await expect(camera).not.toBeChecked()
+      await camera.press('Enter')
+      await expect(page.locator('.live-angles')).toBeVisible()
+      await say('Next', 'അടുത്തത്')
+      await say('First', 'ഒന്നാമത്തേത്')
+      await expect(page.locator('.guide-comfort .detail')).toBeVisible()
+      await say('Clear and comfortable', 'വ്യക്തമായി കണ്ടു, സുഖമാണ്')
+      await expect(camera).not.toBeChecked()
+      await expect(page.locator('.face-mesh')).toHaveCount(0)
+      await say('Next', 'അടുത്തത്')
+      await say('Skip', 'ഒഴിവാക്കൂ')
+      await expect(page.locator('.guide-comfort')).toBeVisible()
+      await say('Stop', 'നിർത്തൂ')
+      await expect(page.locator('[data-metric="comfortable"]')).toHaveText('1 / 3')
+      await expect(page.locator('[data-metric="matches"]')).toHaveText(/^[01] \/ 1$/)
+      await expect(page.locator('header .voice')).toHaveCount(0)
+    })
+  }
+})
 
 test('microphone waits for permission, stops for prompts and turns off on help', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })

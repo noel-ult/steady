@@ -1,8 +1,10 @@
+import { guideEn, guideMl } from './guideCopy'
 import type { Locale } from './audio'
 import { coachEn, coachMl } from './coachCopy'
 
 const en = {
   ...coachEn,
+  ...guideEn,
   title: 'How are you feeling?',
   unwell: 'I feel dizzy or unwell',
   help: 'Get help',
@@ -17,7 +19,7 @@ const en = {
   listening: 'Listening.',
   voiceWaiting: 'Microphone on hold.',
   voiceError: 'Voice commands are unavailable. Use the buttons.',
-  voiceHelp: 'Between prompts say “Practice”, “Stand up” or “I feel dizzy”. For seated guidance say “I’m seated and well”, then “After getting up”, “Turning in bed” or “Other or unsure”. Say “Show me” to watch, “Finish here” to stop watching, or “Done” to return from advice. Exercise confirmation requires a tap. You can say “Side to side”, “Up and down”, “Start”, “Pause”, “Resume”, “Clear and comfortable” or “Stop”.',
+  voiceHelp: 'Between prompts say “Practice”, “Stand up” or “I feel dizzy”. Say “Start guide”, “Next”, “First”, “Second” or “Skip” for pictures. For advice say “Advice and examples”, then “After getting up”, “Turning in bed” or “Other or unsure”. Say “Show me” to watch, “Finish here” to stop watching, or “Done” to return from advice. Exercise confirmation requires a tap. You can say “Side to side”, “Up and down”, “Start”, “Pause”, “Resume”, “Clear and comfortable” or “Stop”.',
   family: 'Family & technology',
   back: 'Back',
   close: 'Close',
@@ -202,6 +204,7 @@ const en = {
 export type Copy = typeof en
 const ml: Copy = {
   ...coachMl,
+  ...guideMl,
   title: 'ഇപ്പോൾ എങ്ങനെയുണ്ട്?',
   unwell: 'തല ചുറ്റുന്നു / വയ്യ',
   help: 'സഹായം തേടാം',
@@ -216,7 +219,7 @@ const ml: Copy = {
   listening: 'ശ്രദ്ധിക്കുന്നു.',
   voiceWaiting: 'മൈക്ക് താൽക്കാലികമായി ഓഫാണ്.',
   voiceError: 'ശബ്ദ നിർദേശങ്ങൾ ലഭ്യമല്ല. ബട്ടണുകൾ ഉപയോഗിക്കൂ.',
-  voiceHelp: 'നിർദേശം കഴിഞ്ഞ് “പരിശീലനം”, “എഴുന്നേൽക്കണം”, “തല ചുറ്റുന്നു” എന്നിവ പറയാം. “ഞാൻ ഇരിക്കുന്നു, സുഖമാണ്” എന്നു പറഞ്ഞശേഷം “എഴുന്നേൽക്കുമ്പോൾ”, “കിടക്കയിൽ തിരിയുമ്പോൾ” അല്ലെങ്കിൽ “മറ്റൊരു സമയത്ത്” എന്നു പറയാം. “മാതൃക കാണൂ”, “ഇവിടെ നിർത്താം”, “കഴിഞ്ഞു” എന്നിവയും പറയാം. പരിശീലനം പഠിച്ചിട്ടുണ്ടെന്ന് ബട്ടൺ അമർത്തി ഉറപ്പാക്കണം. “ഇരുവശത്തേക്കും”, “മുകളിലേക്കും താഴേക്കും”, “തുടങ്ങൂ”, “കാത്തിരിക്കൂ”, “തുടരൂ”, “വ്യക്തമായി കണ്ടു, സുഖമാണ്”, “നിർത്തൂ” എന്നിവ പറയാം.',
+  voiceHelp: 'നിർദേശം കഴിഞ്ഞ് “പരിശീലനം”, “എഴുന്നേൽക്കണം”, “തല ചുറ്റുന്നു” എന്നിവ പറയാം. ചിത്രങ്ങൾക്ക് “പരിശീലനം തുടങ്ങാം”, “അടുത്തത്”, “ഒന്നാമത്തേത്”, “രണ്ടാമത്തേത്”, “ഒഴിവാക്കൂ” എന്നിവ പറയാം. “നിർദേശങ്ങളും മാതൃകയും” എന്നു പറഞ്ഞശേഷം “എഴുന്നേൽക്കുമ്പോൾ”, “കിടക്കയിൽ തിരിയുമ്പോൾ” അല്ലെങ്കിൽ “മറ്റൊരു സമയത്ത്” എന്നു പറയാം. “മാതൃക കാണൂ”, “ഇവിടെ നിർത്താം”, “കഴിഞ്ഞു” എന്നിവയും പറയാം. പരിശീലനം പഠിച്ചിട്ടുണ്ടെന്ന് ബട്ടൺ അമർത്തി ഉറപ്പാക്കണം. “ഇരുവശത്തേക്കും”, “മുകളിലേക്കും താഴേക്കും”, “തുടങ്ങൂ”, “കാത്തിരിക്കൂ”, “തുടരൂ”, “വ്യക്തമായി കണ്ടു, സുഖമാണ്”, “നിർത്തൂ” എന്നിവ പറയാം.',
   family: 'കുടുംബവും സാങ്കേതിക വിവരങ്ങളും',
   back: 'തിരികെ',
   close: 'അടയ്ക്കുക',

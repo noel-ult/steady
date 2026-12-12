@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'r
 import { Header } from './components/Header'
 import { Home } from './screens/Home'
 import { Practice } from './screens/Practice'
+import { LiveGuide } from './screens/LiveGuide'
 import { Standing } from './screens/Standing'
 import { Unwell } from './screens/Unwell'
 import { FamilyView } from './screens/FamilyView'
@@ -36,7 +37,7 @@ export function App() {
   }, [])
   const familyAllowed = mode === 'home' || mode === 'practice'
   const familyOpen = familyAllowed && showFamily
-  const screen = session.phase === 'rest' ? 'focus' :
+  const screen = session.phase === 'look' && session.paused ? 'look-paused' : session.phase === 'rest' ? 'focus' :
     session.phase === 'settle' || session.phase === 'check' ? 'buffer' : session.phase
   const previous = useRef({ familyOpen, screen })
   const main = useRef<HTMLElement>(null)
@@ -118,7 +119,9 @@ export function App() {
       <div className={'workspace' + (familyOpen ? ' with-family' : '') + (activePractice ? (startedWithPanel ? ' split-target' : ' fixed-target') : '')}>
         <main ref={main}>
           {mode === 'home' && <Home t={t} choose={type => send({ type })} />}
-          {mode === 'practice' && <Practice t={t} history={history} reducedMotion={reducedMotion} session={session} send={send} repeat={sound ? repeat : undefined} />}
+          {mode === 'practice' && (session.guide
+            ? <LiveGuide t={t} history={history} reducedMotion={reducedMotion} session={session} send={send} repeat={sound ? repeat : undefined} />
+            : <Practice t={t} familyOpen={familyOpen} history={history} reducedMotion={reducedMotion} session={session} send={send} repeat={sound ? repeat : undefined} />)}
           {mode === 'standing' && <Standing t={t} session={session} send={send} listening={guidance.listening} repeat={sound ? repeat : undefined} />}
           {mode === 'unwell' && <Unwell t={t} contact={contact} home={() => send({ type: 'home' })} speak={sound ? repeat : undefined} quiet={guidance.quiet} />}
         </main>

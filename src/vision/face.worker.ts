@@ -26,7 +26,7 @@ function edges(connections: { start: number, end: number }[]) {
   return new Uint16Array(connections.flatMap(({ start, end }) => [start, end]))
 }
 
-// The drawer only needs normalized image coordinates. Exclude depth, scores and pixels.
+// Live previews only need normalized image coordinates. Exclude depth, scores and pixels.
 function meshPoints(landmarks?: { x: number, y: number }[]) {
   if (landmarks?.length !== 478) return
   const points = new Float32Array(landmarks.length * 2)

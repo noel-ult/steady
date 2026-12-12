@@ -5,6 +5,8 @@ import { initialSession, isRunning, modeFor, reduceSession, type Intent } from '
 import { FOLLOW_UP_MS, FOLLOW_UP_PRIVACY_MS } from './clock'
 import { MovementObserver, type MovementAxis } from '../vision/movement'
 import { LESSON_STEP_MS } from './lesson'
+import { GUIDE_FOLLOW_UP_MS, GUIDE_PAUSE_MS } from './guide'
+import { LiveMotion } from '../vision/liveMotion'
 import { MotionHistory } from '../family/summary'
 import { appendPractice, clearJournal, readJournal } from '../family/journal'
 import { useJournal } from '../family/useJournal'
@@ -32,6 +34,7 @@ export function useSession(drawerOpen: boolean) {
     demo: false, filter: new BackgroundFilter(), written: undefined as SessionSummary | undefined,
     observer: undefined as MovementObserver | undefined, key: '', observing: false,
     standing: false, moving: false, cycles: 0,
+    natural: undefined as LiveMotion | undefined, observingSince: Infinity,
   }))
   const send = useCallback((intent: Intent) => {
     if (intent.type === 'unwell' || intent.type === 'home') {
@@ -41,14 +44,31 @@ export function useSession(drawerOpen: boolean) {
         else sessionStorage.removeItem('steady:help')
       } catch { /* Private browsing may disallow storage. The in-memory flow still works. */ }
     }
-    dispatch({ ...intent, now: performance.now() })
-  }, [])
+    dispatch({ ...intent, now: performance.now(), seen: gate.natural?.snapshot() })
+  }, [gate])
 
   const { phase, last, demo } = session
   const standing = modeFor(phase) === 'standing'
   useLayoutEffect(() => {
-    if (reducedMotion && phase === 'welcome' && session.camera) send({ type: 'cameraOff' })
-  }, [phase, session.camera, reducedMotion, send])
+    if (reducedMotion && ((phase === 'welcome' && session.camera) ||
+      (session.guide && (session.camera || session.guide.cameraNext)))) send({ type: 'cameraOff' })
+  }, [phase, session.camera, session.guide, reducedMotion, send])
+  const hasGuide = !!session.guide
+  const guideStart = session.guide?.start
+  useLayoutEffect(() => {
+    if (!hasGuide || phase === 'result') gate.natural = undefined
+    else gate.natural ??= new LiveMotion()
+    gate.observingSince = phase === 'look' && !session.paused && session.tracking === 'live' ? guideStart! : Infinity
+    if (gate.observingSince === Infinity) gate.natural?.interrupt()
+  }, [gate, hasGuide, guideStart, phase, session.paused, session.tracking])
+
+  useEffect(() => {
+    if (phase !== 'look' || session.paused) return
+    // No timer advances a picture or answers a comfort check for the user.
+    const prompt = window.setTimeout(() => send({ type: 'guidePrompt' }), GUIDE_FOLLOW_UP_MS)
+    const pause = window.setTimeout(() => send({ type: 'pause' }), GUIDE_PAUSE_MS)
+    return () => { clearTimeout(prompt); clearTimeout(pause) }
+  }, [phase, guideStart, session.paused, send])
   useLayoutEffect(() => {
     const axis: MovementAxis | 'standing' | undefined = standing ? 'standing' : session.axis
     const key = demo ? 'demo' : axis ?? ''
@@ -106,8 +126,9 @@ export function useSession(drawerOpen: boolean) {
   }, [gate, phase, last, demo, refresh])
 
   useLayoutEffect(() => {
-    gate.mesh = drawerOpen
-    if (!drawerOpen) history.mesh = null
+    gate.mesh = !session.paused && (drawerOpen || (!reducedMotion &&
+      (phase === 'welcome' || phase === 'look' || phase === 'prepare' || phase === 'focus')))
+    if (!gate.mesh) history.clearMirror()
     gate.focusing = session.phase === 'focus' && !session.paused
     gate.leaves = gate.focusing && session.leaves && !reducedMotion
     if (session.leaves && reducedMotion) send({ type: 'still' })
@@ -127,10 +148,14 @@ export function useSession(drawerOpen: boolean) {
     const dispose = startCamera({
       demo,
       wantsMesh: () => gate.mesh,
-      onMesh(frame) { history.mesh = gate.mesh ? frame : null },
+      onMesh(frame) {
+        if (frame && gate.mesh) history.mesh = frame
+        else history.clearMirror()
+      },
       onStatus(status, issue) {
         if (status !== 'live') {
           gate.observer?.interrupt()
+          gate.natural?.interrupt()
           gate.moving = false
           gate.filter.interrupt()
           history.clear()
@@ -138,6 +163,10 @@ export function useSession(drawerOpen: boolean) {
         send({ type: 'tracking', status, issue })
       },
       onSample(sample) {
+        if (gate.natural && sample.timestampMs >= gate.observingSince) {
+          const previous = gate.natural.snapshot()
+          if (gate.natural.observe(sample).state !== previous.state) send({ type: 'observation' })
+        }
         if (gate.observer && gate.observing) {
           const { cycles, moving } = gate.observer.measure(sample)
           if (cycles !== gate.cycles || moving !== gate.moving) {

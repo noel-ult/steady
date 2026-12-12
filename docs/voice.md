@@ -1,8 +1,10 @@
 # Offline voice prompts
 
-Steady includes 42 **synthetic demo clips** per language. They were generated locally, paced with pauses and normalized to about −18 LUFS. Playback needs only the MP3s. No microphone, model download or speech service is needed to play them.
+Steady includes 49 **synthetic demo clips** per language. They were generated locally, paced with pauses and normalized to about −18 LUFS. Playback needs only the MP3s. No microphone, model download or speech service is needed to play them.
 
-The seated guide starts with support for the back and feet. It asks about a previous episode, then speaks the matching advice. Someone without an exercise plan can finish there. The optional 3D example tells the viewer to keep their own head still. Each illustration has 12 seconds for narration and observation. Replay and language changes restart the current step.
+The seated guide starts with support for the back and feet. **Start guided session** introduces a picture, then waits for the user. After 12 seconds a follow-up acknowledges a camera-observed return or offers a gentle reminder to rest. There is no turn request. Each question stops capture. Three self-paced rounds end with a spoken reminder that the camera cannot assess balance. There is also a **Stop** button. The two possible follow-ups load together, as do the next-round and summary recordings. The audio request alone cannot reveal which of those prompts played.
+
+**Advice and examples** asks about a previous episode, then speaks the matching advice. Someone without an exercise plan can finish there. The optional 3D example tells the viewer to keep their own head still. Each illustration has 12 seconds for narration and observation. Replay and language changes restart the current step.
 
 After explicit confirmation of prior instruction and a separate clarity check, practice starts with the selected direction. A second cue at ten seconds depends on the camera status, a fresh return to centre or a choice to use the timer alone. When a turn is missing or tracking fails, a comfort reminder replaces the opposite direction. Rest and the user's own clarity report follow. The Family demo uses the shorter `focus.mp3` and `rest.mp3` cues.
 
@@ -33,6 +35,13 @@ With the speaker’s permission, record the lines below in a quiet room. Replace
 | otherTurn.mp3 | If comfortable, turn a little to the other side and back. | സുഖമാണെങ്കിൽ, തല മറുവശത്തേക്ക് അൽപം തിരിച്ച് നേരെയാക്കൂ. |
 | otherNod.mp3 | If comfortable, look at the same letter as you lift your chin a little and return. | സുഖമാണെങ്കിൽ, അക്ഷരത്തിലേക്ക് നോക്കി താടി അൽപം ഉയർത്തി നേരെയാക്കൂ. |
 | comfortablePace.mp3 | Keep it comfortable. Stop and rest if the letter blurs. | സാവധാനം ചെയ്യൂ. അക്ഷരം മങ്ങിയാൽ നിർത്തി വിശ്രമിക്കൂ. |
+| guideFocus.mp3 | Stay seated. Rest your head comfortably. Notice the picture. Choose next when you are ready. | ഇരിക്കൂ. തല സുഖമായി വയ്ക്കൂ. ചിത്രം ശ്രദ്ധിക്കൂ. തയ്യാറാകുമ്പോൾ അടുത്തത് തിരഞ്ഞെടുക്കൂ. |
+| guideAgain.mp3 | Take your time. Notice this picture. You do not need to turn your head. | സമയം എടുക്കൂ. ഈ ചിത്രം ശ്രദ്ധിക്കൂ. തല തിരിക്കേണ്ടതില്ല. |
+| guideBack.mp3 | The camera saw your head move and come back. There is no need to repeat it. | തല ചലിച്ച് തിരികെ വന്നത് ക്യാമറയിൽ കണ്ടു. ആവർത്തിക്കേണ്ടതില്ല. |
+| guideRest.mp3 | Keep your head comfortable. You can stop and rest at any time. | തല സുഖമായി വയ്ക്കൂ. എപ്പോൾ വേണമെങ്കിലും നിർത്തി വിശ്രമിക്കാം. |
+| guideRecall.mp3 | Which picture did you see? Choose one, or skip this question. | ഏത് ചിത്രമാണ് കണ്ടത്? ഒന്നു തിരഞ്ഞെടുക്കൂ. ഈ ചോദ്യം ഒഴിവാക്കാം. |
+| guideFeel.mp3 | Rest a moment. Was the picture clear? Did you feel comfortable? Stop if you feel unwell. | അൽപം വിശ്രമിക്കൂ. ചിത്രം വ്യക്തമായിരുന്നോ? സുഖമായി തോന്നിയോ? അസ്വസ്ഥതയുണ്ടെങ്കിൽ നിർത്തൂ. |
+| guideSummary.mp3 | Your session has ended. Stay seated and rest. The camera cannot check your balance. | പരിശീലനം കഴിഞ്ഞു. ഇരുന്ന് വിശ്രമിക്കൂ. ശരീരത്തിന്റെ ബാലൻസ് ക്യാമറയ്ക്ക് പരിശോധിക്കാൻ കഴിയില്ല. |
 | restHead.mp3 | Rest your head. Stay seated. Take your time. | തല അനക്കാതെ ഇരിക്കൂ. സമയം എടുത്ത് വിശ്രമിക്കൂ. |
 | pattern.mp3 | When have you felt dizzy before? Getting up, turning in bed, or another time? | മുമ്പ് എപ്പോഴാണ് തല കറങ്ങിയത്? എഴുന്നേൽക്കുമ്പോഴോ, കിടക്കയിൽ തിരിയുമ്പോഴോ, അതോ മറ്റൊരു സമയത്തോ? |
 | gettingUp.mp3 | Stay seated. If you feel dizzy after getting up, sit back down safely. Ask your doctor to check your blood pressure when you change position. | ഇരിക്കൂ. എഴുന്നേൽക്കുമ്പോൾ തല കറങ്ങിയാൽ സുരക്ഷിതമായി വീണ്ടും ഇരിക്കൂ. ഇരിക്കുമ്പോഴും നിൽക്കുമ്പോഴും രക്തസമ്മർദം പരിശോധിക്കാൻ ഡോക്ടറോട് പറയൂ. |

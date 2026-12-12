@@ -14,6 +14,9 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       injectRegister: false,
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       manifest: {
         name: 'Steady',
         short_name: 'Steady',
@@ -30,26 +33,10 @@ export default defineConfig({
           type: 'image/png',
         })),
       },
-      workbox: {
-        clientsClaim: true,
-        skipWaiting: false,
-        cleanupOutdatedCaches: true,
-        navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/\/vision\//, /\/healthz/],
+      injectManifest: {
+        rollupFormat: 'iife',
         globPatterns: ['**/*.{html,js,css,webp,png,glb,woff2,mp3,mp4,webm,webmanifest}'],
         globIgnores: ['vision/**', 'notices/**'],
-        runtimeCaching: [{
-          urlPattern: ({ url, sameOrigin }) => sameOrigin &&
-            /\/vision\/v1\/(?:face_landmarker\.task|wasm\/vision_wasm_module_internal\.(?:js|wasm))$/.test(url.pathname),
-          handler: 'CacheFirst',
-          options: {
-            cacheName: 'steady-vision-v1',
-            cacheableResponse: { statuses: [200] },
-            // These three public files are identical for a prefetch and a worker module import.
-            // They must match even when only the latter sends Origin to a Vary: Origin host.
-            matchOptions: { ignoreVary: true },
-          },
-        }],
       },
     }),
   ],

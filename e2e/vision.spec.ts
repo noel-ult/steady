@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { cameraReadings } from './cameraReadings'
 import { reachPracticeSetup } from './coachFlow'
 
 // Browser launch options are worker-scoped. Never allow a test to open a real camera.
@@ -41,6 +42,7 @@ test('declining camera access still allows timed practice', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'Keep the X clear' })).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('Timed practice only.')
   await expect(page.getByRole('timer')).toBeVisible()
+  await expect(page.locator('main .practice-mesh, .with-preview')).toHaveCount(0)
 })
 
 test('denying standing camera access keeps both check-ins usable', async ({ page }) => {
@@ -106,56 +108,6 @@ test('starting without the camera releases a subsequently granted track', async 
   await expect(page.getByRole('complementary').getByText('Timer only')).toBeVisible()
 })
 
-// Supply landmarks' derived readings at the worker boundary. Keep Chromium's
-// virtual media track so release checks still exercise the actual stream.
-async function cameraReadings(page: Page, kind: 'speed' | 'position') {
-  await page.addInitScript(profile => {
-    const media = navigator.mediaDevices
-    const open = media.getUserMedia.bind(media)
-    media.getUserMedia = async constraints => {
-      const stream = await open(constraints)
-      Object.assign(window, { testVideo: stream.getVideoTracks()[0] })
-      return stream
-    }
-    if (profile === 'position') {
-      // Synchronize frames with the test clock during the 30-second pause.
-      Object.assign(HTMLVideoElement.prototype, {
-        requestVideoFrameCallback(callback: VideoFrameRequestCallback) {
-          return window.setTimeout(() => {
-            const now = performance.now()
-            callback(now, { mediaTime: now / 1000, captureTime: now } as VideoFrameCallbackMetadata)
-          }, 100)
-        },
-        cancelVideoFrameCallback: (id: number) => clearTimeout(id),
-      })
-      Object.assign(window, { createImageBitmap: async () => ({ close() {} }) })
-    }
-    class MotionWorker {
-      onmessage?: (event: MessageEvent) => void
-      constructor() {
-        queueMicrotask(() => this.onmessage?.(new MessageEvent('message', { data: { type: 'ready' } })))
-      }
-      postMessage({ bitmap, timestampMs }: { bitmap: ImageBitmap, timestampMs: number }) {
-        bitmap.close()
-        const pose = document.documentElement.dataset.testPose
-        if (pose === 'lost') {
-          this.onmessage?.(new MessageEvent('message', { data: { type: 'result', tracked: false, sample: null } }))
-          return
-        }
-        const yaw = pose === 'turn' ? 12 : 0
-        const pitch = pose === 'nod' ? 12 : 0
-        const speed = profile === 'speed' ? 60 : 0
-        const sample = { timestampMs, yawDeg: yaw, pitchDeg: pitch, smoothedYawDeg: yaw, smoothedPitchDeg: pitch,
-          faceCenterX: 0.5, faceCenterY: pose === 'higher' ? 0.3 : 0.5,
-          swayDeg: 0, filteredSpeedDps: speed, yawSpeedDps: speed, totalSpeedDps: speed }
-        this.onmessage?.(new MessageEvent('message', { data: { type: 'result', tracked: true, sample } }))
-      }
-      terminate() { this.onmessage = undefined }
-    }
-    Object.assign(window, { Worker: MotionWorker })
-  }, kind)
-}
-
 for (const lang of ['en', 'ml']) {
   test('losing and regaining a face preserves the target, Start and Help in ' + lang, async ({ page }) => {
     await page.clock.install()
@@ -190,26 +142,85 @@ for (const lang of ['en', 'ml']) {
       expect(await positions(), 'face recovered, width ' + width).toEqual(live)
     }
     await press('.prepare .primary')
-    for (const [width, height] of [[320,568], [1280,720], [390,844], [360,640]]) {
+    const mesh = page.locator('main .face-mesh')
+    const angles = page.locator('main .angles dd')
+    for (const [width, height] of [
+      [320,568], [568,320], [667,375], [844,390], [1280,480], [1280,720], [390,844], [360,640],
+    ]) {
       await page.setViewportSize({width, height})
       await expect(page.locator('.leaf-control')).toBeVisible()
+      await expect(mesh).toBeInViewport({ratio:.99})
+      await expect(page.locator('main .angles')).toBeInViewport({ratio:.99})
+      await expect(page.locator('main .anchor-letter')).toBeInViewport({ratio:.99})
+      await expect(page.locator('main .help-button')).toBeInViewport({ratio:.99})
       const live = await positions()
+      await pose('tilted')
+      await expect(angles).toHaveText(['-0.4°', '1.1°'])
+      await press('.mesh-toggle')
+      await expect(mesh).toHaveCount(0)
+      await expect(angles).toHaveCount(0)
+      expect(await positions(), 'hidden preview, width ' + width).toEqual(live)
+      await press('.mesh-toggle')
+      await expect(mesh).toBeVisible()
+      expect(await positions(), 'restored preview, width ' + width).toEqual(live)
       await pose('lost')
       await expect(page.locator('.leaf-control')).toHaveCount(0)
+      await expect(page.locator('main .practice-mesh')).toHaveCount(0)
       expect(await positions(), 'fixed X while lost, width ' + width).toEqual(live)
       await pose('centre')
       await expect(page.locator('.leaf-control')).toBeVisible()
+      await expect(mesh).toBeVisible()
+      await expect(angles).toHaveText(['0.0°', '0.0°'])
       expect(await positions(), 'fixed X on return, width ' + width).toEqual(live)
     }
     const live = await positions()
+    await pose('sampleOnly')
+    await expect(page.locator('main .practice-mesh')).toHaveCount(0)
+    await expect(page.locator('.leaf-control')).toBeVisible()
+    expect(await positions(), 'missing geometry').toEqual(live)
+    await pose('centre')
+    await expect(mesh).toBeVisible()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(page.locator('main .practice-mesh, .leaf-control')).toHaveCount(0)
+    expect(await positions(), 'reduced motion').toEqual(live)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(page.locator('.leaf-control')).toBeVisible()
+    await pose('centre')
+    await expect(mesh).toBeVisible()
+    expect(await positions(), 'motion restored').toEqual(live)
     await pose('lost')
     await page.clock.runFor(2300)
     expect(await videoState(page)).toBe('ended')
+    await expect(page.locator('main .practice-mesh')).toHaveCount(0)
     expect(await positions(), 'fixed X after camera fallback').toEqual(live)
     await press('main .help-button')
     await expect(page.locator('.unwell-view')).toBeVisible()
   })
 }
+
+test('the landscape practice can scroll to every action by keyboard at 200% text size', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 })
+  const client = await page.context().newCDPSession(page)
+  await client.send('Page.setFontSizes', { fontSizes: { standard: 32 } })
+  await cameraReadings(page, 'position')
+  await page.goto('/')
+  await page.locator('.mode-card.practice').press('Enter')
+  await reachPracticeSetup(page)
+  await page.locator('.movement-option').first().press('Enter')
+  await page.locator('.prepare .switch-row').press('Enter')
+  await expect(page.locator('.mirror-portrait')).toBeVisible()
+  await page.locator('.prepare .primary').press('Enter')
+  await expect(page.locator('main .face-mesh')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(667)
+  for (const action of await page.locator('main button').all()) {
+    await page.keyboard.press('Tab')
+    await expect(action).toBeFocused()
+    await expect(action).toBeInViewport({ ratio: 0.99 })
+  }
+  await expect(page.locator('main .help-button')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.unwell-view')).toBeVisible()
+})
 
 test('a tap at the Help position during camera recovery cannot start a movement', async ({ page }) => {
   await page.clock.install()
@@ -445,12 +456,18 @@ test.describe('MediaPipe with a fixture camera', () => {
     await enableCamera(page)
     await expect(page.getByRole('status')).toHaveText('Camera · Live', { timeout: 15_000 })
     await page.getByRole('button', { name: 'Start', exact: true }).click()
+    const mesh = page.getByRole('main').getByRole('img', { name: 'Live face landmarks' })
+    await expect(mesh).toBeInViewport({ ratio: 0.99 })
+    await expect(page.locator('main .angles dt')).toHaveText(['Yaw', 'Pitch'])
+    await expect(page.locator('main .angles dd')).toHaveText([/^-?\d+\.\d°$/, /^-?\d+\.\d°$/])
+    await expect(page.locator('main .demo-label')).toHaveCount(0)
     await family.click()
     const panel = page.getByRole('complementary')
     await expect(panel.getByText('Live', { exact: true })).toBeVisible()
     await expect(panel.locator('.speed-reading')).toHaveText(/^\d+\.\d °\/s$/)
     await expect(panel.getByText(/^\d+ fps$/)).toBeVisible()
     await expect(panel.locator('.face-mesh')).toBeVisible()
+    await expect(mesh).toHaveCount(0)
     const leaves = page.getByRole('button', { name: 'Show moving leaves' })
     await expect(leaves).toBeVisible()
     await expect(page.locator('.leaves')).toHaveCount(0)
@@ -482,22 +499,30 @@ test.describe('MediaPipe with a fixture camera', () => {
     await page.locator('main .action.primary').click()
     // Chromium can round a percentage layout by 1/64th of a CSS pixel.
     // Compare the rendered pixel bounds, just as for the timer-only path.
-    const anchorPixels = () => page.locator('.anchor-letter').evaluate(e => {
-      const { x, y, width, height } = e.getBoundingClientRect()
-      return [x, y, width, height].map(n => Math.round(n * devicePixelRatio))
-    })
+    const targetAndControls = () => page.locator('.anchor-letter, main .action-stack button')
+      .evaluateAll(items => items.map(e => {
+        const { x, y, width, height } = e.getBoundingClientRect()
+        return [x, y, width, height].map(n => Math.round(n * devicePixelRatio))
+      }))
     const control = page.locator('.leaf-control')
     await page.evaluate(() => document.fonts.ready)
-    for (const [width, height] of [[320, 568], [390, 844], [1280, 720], [1366, 768]]) {
+    for (const [width, height] of [
+      [320, 568], [390, 844], [667, 375], [844, 390], [1280, 480], [1088, 720], [1280, 720], [1366, 768],
+    ]) {
       await page.setViewportSize({ width, height })
       await expect(control).toBeVisible()
-      const position = await anchorPixels()
+      await expect(page.locator('main .face-mesh')).toBeInViewport({ ratio: 0.99 })
+      const position = await targetAndControls()
+      expect(position).toHaveLength(4)
       await control.click()
-      expect(await anchorPixels()).toEqual(position)
+      expect(await targetAndControls()).toEqual(position)
       await page.locator('#toggle-family').click()
-      expect(await anchorPixels()).toEqual(position)
+      expect(await targetAndControls()).toEqual(position)
+      await expect(page.locator('main .face-mesh')).toHaveCount(0)
       await expect(page.locator('main .help-button')).toBeInViewport({ ratio: 0.99 })
       await page.locator('#toggle-family').click()
+      await expect(page.locator('main .face-mesh')).toBeInViewport({ ratio: 0.99 })
+      expect(await targetAndControls()).toEqual(position)
       await control.click()
     }
     await page.locator('main .help-button').click()
