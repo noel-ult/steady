@@ -146,6 +146,9 @@ test.describe('MediaPipe with a fixture camera', () => {
     await expect(page.getByText('Camera files saved')).toBeVisible({ timeout: 15_000 })
     await context.setOffline(true)
     await page.reload()
+    // At this height the letter's text hit area can extend beyond its line
+    // box in Chromium. The button below must receive the actual pointer event.
+    await page.setViewportSize({ width: 1366, height: 860 })
     await enableCamera(page)
     await expect(page.getByRole('status')).toHaveText('Camera · Live', { timeout: 15_000 })
     await page.getByRole('button', { name: 'Start', exact: true }).click()
@@ -159,6 +162,7 @@ test.describe('MediaPipe with a fixture camera', () => {
     await expect(leaves).toBeVisible()
     await expect(page.locator('.leaves')).toHaveCount(0)
     await leaves.click()
+    await expect(page.getByRole('button', { name: 'Hide leaves' })).toBeVisible()
     await expect.poll(async () => Number(await panel.getByRole('meter').getAttribute('aria-valuenow')),
       { timeout: 10_000 }).toBeGreaterThan(30)
     await page.getByRole('button', { name: 'Hide leaves' }).click()

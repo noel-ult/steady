@@ -145,7 +145,16 @@
   place-content: center;
 }
 .practice-view:lang(ml) h1 { min-height: 3.2em; }
-.anchor-slot { display: grid; place-items: center; min-height: 7.6rem; width: 100%; position: relative; }
+.anchor-slot {
+  display: grid;
+  place-items: center;
+  min-height: 7.6rem;
+  width: 100%;
+  position: relative;
+  /* The oversized glyph's text hit area can extend past the line box. */
+  pointer-events: none;
+  user-select: none;
+}
 .leaves { position: absolute; inset: 0; pointer-events: none; transition: opacity 140ms linear; }
 .leaves i {
   position: absolute;
