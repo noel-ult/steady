@@ -140,7 +140,8 @@ function Telemetry({ t, session, history, reducedMotion }: Props) {
             {replay ? t.replayEnd : t.replay}
           </button>}
         </div>
-        {session.issue && <p className="panel-note">{demo ? t.demoError : t[session.issue]}</p>}
+        {session.issue && (!demo || tracking === 'timed') &&
+          <p className="panel-note">{demo ? t.demoError : t[session.issue]}</p>}
         {replay && <p className="sample-label" role="status">{t.simulated}</p>}
         {live && readings.mesh && <FaceMesh frame={readings.mesh} label={t.mesh} />}
         {current && <dl className="angles">

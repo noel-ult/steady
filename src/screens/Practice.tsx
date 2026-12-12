@@ -73,7 +73,8 @@ export function Practice({ t, session, send, repeat, history, reducedMotion }: {
   }
   const canShowLeaves = !paused && phase === 'focus' && tracking === 'live' && !reducedMotion
   const slower = slowerVisible(session)
-  const feedback = tracking === 'lost' ? t.faceLost : tracking === 'timed' && issue ? t.timed : ''
+  const feedback = tracking === 'lost' ? (session.demo ? t.lost : t.faceLost)
+    : tracking === 'timed' && issue ? t.timed : ''
   const LeafIcon = session.leaves ? EyeOff : Leaf
   return (
     <div className="activity practice-view">

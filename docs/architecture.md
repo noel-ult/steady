@@ -108,7 +108,7 @@ The factor 4/s puts the spread term on the same numerical scale as velocity. It 
 
 | Condition | Filter behavior |
 | --- | --- |
-| Timer only, rest, pause, stale or missing pose, Help, reduced motion or forced colors | Remove the leaf layer. Invalid tracking clears the transient state and disables the opt-in. |
+| Timer only, rest, pause, stale or missing pose, Help, reduced motion or forced colors | Remove the leaf layer. A lost camera face cancels the opt-in. A short stall of the synthetic clip preserves the selected setting and restarts the quiet interval. |
 | Real focus, live camera, leaves off | Learn quiet movement without showing decorations. Show moving leaves is an explicit choice. |
 | New sample with elevated movement | Apply `min(currentOpacity, visibilityLimit)` immediately. The rendered layer fades over 140 ms. Count one reduction when a previously visible layer (≥ 20%) reaches score ≥ 0.8. |
 | Score remains zero for 1.5 s | Increase opacity by at most `dtMs / 2000` each sample to a maximum of 1. Movement interrupts recovery. |
@@ -120,7 +120,7 @@ The factor 4/s puts the spread term on the same numerical scale as velocity. It 
 - Capture aims for 15 fps with one image in flight. The worker closes every bitmap. Only numeric readings and, while requested, the latest 478 landmark positions return. [FaceMesh](../src/components/FaceMesh.tsx) draws the model’s own topology on a dark field. Closing the drawer drops the mesh. The plots retain at most 160 samples or 10 seconds and refresh at 10 Hz.
 - Non-increasing and invalid timestamps are ignored. Missing matrices and gaps over 250 ms break continuity. A stale result or lost face clears feedback, the mesh and the moving layer. The timer keeps running. After two seconds without recovery the source closes and the practice continues on time alone.
 - Missing APIs, denial, a disconnected stream, model failure or a startup timeout select quiet timed practice. Permission, real video playback and model startup have separate 12 s limits. Starting without the camera while a prompt is pending releases even a late grant. A recovered camera requires the user to choose leaves again.
-- **Demo video** uses the [bundled 16-second 3D loop](demo-video.md) in WebM or MP4. A local blob avoids offline range requests. A monotonic callback timestamp survives loop boundaries. The same worker, tracker, filter and charts run on the decoded frames. No webcam is opened.
+- **Demo video** uses the [bundled 16-second 3D loop](demo-video.md) in WebM or MP4. A local blob avoids offline range requests. A monotonic callback timestamp survives loop boundaries. The same worker, tracker, filter and charts run on the decoded frames. No webcam is opened. After a brief stall, leaves can return only with renewed steady tracking and an existing opt-in. A chosen Hide setting, reduced motion and fallback to the timer keep them off.
 - **Replay sample** is the last fallback if video decoding or inference is unavailable. It runs deterministic synthetic matrices through the tracker and pacer. The graph marks the sample as simulated. Slower occurs at 2.5 and 7.5 seconds, then early rest at 8.4 seconds.
 - **Demo coaching** starts off. With it enabled during live focus, sustained smoothed speed above 45°/s for 300 ms requests Slower. It takes 500 ms below 36°/s and at least five seconds since the last cue to rearm. Two seconds above 45°/s starts rest for the remainder of the current block. These example constants are unrelated to a personal safety assessment. A demo exit clears demo coaching.
 
