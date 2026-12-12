@@ -45,10 +45,33 @@ for (const language of ['en', 'ml']) {
     await page.locator('button.secondary').click()
     await page.locator('.mode-card.standing').click()
     await checkScreen(page, 'intentions')
-    await page.locator('.intention').last().click()
+    await page.getByRole('button', { name: language === 'en' ? 'Walk around' : 'ഒന്നു നടക്കാൻ' }).click()
     await checkScreen(page, 'standing')
   })
 }
+
+test('four intentions and both exits fit on small phones and laptops with sound on', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.mode-card.standing').click()
+  for (const language of ['en', 'ml']) {
+    if (language === 'ml') await page.locator('.language').click()
+    await expect(page.locator('.intention')).toHaveText(language === 'en'
+      ? ['Water', 'Medicine', 'Restroom', 'Walk around']
+      : ['വെള്ളം', 'മരുന്ന്', 'ശുചിമുറി', 'ഒന്നു നടക്കാൻ'])
+    await page.evaluate(() => document.fonts.ready)
+    for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1280, 720]]) {
+      await page.setViewportSize({ width, height })
+      await expect(page.locator('.choose-title .repeat')).toBeInViewport({ ratio: 0.99 })
+      await expect(page.locator('main .help-button')).toBeInViewport({ ratio: 0.99 })
+      const buttons = await page.locator('.choose-view button').evaluateAll(items => items.map(item => {
+        const { width, height } = item.getBoundingClientRect()
+        return Math.min(width, height)
+      }))
+      expect(buttons).toHaveLength(7)
+      expect(Math.min(...buttons)).toBeGreaterThanOrEqual(48)
+    }
+  }
+})
 
 test('phone controls stay in view during practice and on help', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })

@@ -118,6 +118,7 @@ export function reduceSession(s: Session, event: Event): Session {
     case 'water':
     case 'medicine':
     case 'restroom':
+    case 'walk':
       if (s.phase !== 'choose' && s.phase !== 'home') return s
       return { ...s, phase: 'buffer', intention: type, originMs: now }
     case 'demo':

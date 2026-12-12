@@ -229,7 +229,7 @@ it('guards duplicate cues for 1.5 seconds, keeping new instructions and help imm
   audio.dispose()
 })
 
-const intentions = ['water', 'medicine', 'restroom'] as const
+const intentions = ['water', 'medicine', 'restroom', 'walk'] as const
 const intentionURLs = (locale: string) => intentions.map(name => import.meta.env.BASE_URL + 'audio/' + locale + '/' + name + '.mp3')
 
 it.each(intentions)('requests the same group for %s and plays only the selection', async cue => {
@@ -250,7 +250,7 @@ it.each(intentions)('requests the same group for %s and plays only the selection
     const next = (intentions.indexOf(cue) + 1) % intentions.length
     audio.play(language, intentions[next])
     await flush()
-    expect(get).toHaveBeenCalledTimes(3)
+    expect(get).toHaveBeenCalledTimes(intentions.length)
     expect(sources).toHaveLength(initial + 2)
     expect(sources[initial + 1].buffer?.duration).toBe(next + 1)
     sources[initial + 1].onended?.()
@@ -259,17 +259,23 @@ it.each(intentions)('requests the same group for %s and plays only the selection
   audio.dispose()
 })
 
-it('plays despite a failed sibling, then retries the complete group in order', async () => {
+it.each(intentions)('plays %s despite a failed sibling, then retries the complete group in order', async cue => {
   const { audio, get, sources, error } = setup()
   const { synth } = synthesis('en-IN')
-  get.mockRejectedValueOnce(new Error('missing water'))
-  audio.play('en-IN', 'medicine')
+  const missing = cue === 'water' ? 'walk' : 'water'
+  const urls = intentionURLs('en-IN')
+  get.mockImplementation(async url => {
+    if (url.endsWith('/' + missing + '.mp3')) throw new Error('missing ' + missing)
+    return new Response('mp3')
+  })
+  audio.play('en-IN', cue)
   await flush()
+  expect(get.mock.calls.map(([url]) => url)).toEqual(urls)
   expect(sources[0].start).toHaveBeenCalledOnce()
   sources[0].onended?.()
-  audio.play('en-IN', 'water')
+  get.mockImplementation(async () => new Response('mp3'))
+  audio.play('en-IN', missing)
   await flush()
-  const urls = intentionURLs('en-IN')
   expect(get.mock.calls.map(([url]) => url)).toEqual([...urls, ...urls])
   expect(sources[1].start).toHaveBeenCalledOnce()
   expect(synth.speak).not.toHaveBeenCalled()
@@ -281,14 +287,15 @@ it('does not wait for an unrelated stall and immediately cancels the group on he
   const { audio, get, sources, speaking, error } = setup()
   let finish!: (response: Response) => void
   get.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
-  audio.play('ml-IN', 'restroom')
+  audio.play('ml-IN', 'walk')
   await flush()
+  expect(get.mock.calls.map(([url]) => url)).toEqual(intentionURLs('ml-IN'))
   expect(sources[0].start).toHaveBeenCalledOnce()
   audio.play('ml-IN', 'unwell')
   expect(sources[0].stop).toHaveBeenCalledOnce()
   for (const [, options] of get.mock.calls) expect(options.signal?.aborted).toBe(true)
   await flush()
-  expect(get.mock.calls[3][0]).toMatch(/ml-IN\/unwell\.mp3$/)
+  expect(get.mock.calls[intentions.length][0]).toMatch(/ml-IN\/unwell\.mp3$/)
   expect(sources[1].start).toHaveBeenCalledOnce()
   finish(new Response('late'))
   await flush()
@@ -298,18 +305,23 @@ it('does not wait for an unrelated stall and immediately cancels the group on he
   audio.dispose()
 })
 
-it('uses the local preferred voice for only the failed clip, with no gap in the mic gate', async () => {
+it.each([
+  ['en-IN', 'medicine', 'Stay seated. Take a breath. Hold your support. Next, medicine.'],
+  ['en-IN', 'walk', 'Stay seated. Take a breath. Hold your support. Next, a walk.'],
+  ['ml-IN', 'walk', 'ഇരിക്കൂ. പതുക്കെ ശ്വാസമെടുക്കൂ. കൈത്താങ്ങിൽ പിടിക്കൂ. അടുത്തത് ചെറിയൊരു നടത്തം.'],
+] as const)('uses local %s speech for only the failed %s clip, keeping the mic suspended', async (locale, cue, text) => {
   const { audio, get, sources, speaking, error } = setup()
   const { synth, voices, line } = synthesis('ml-IN', 'en-US', 'en-IN')
-  voices.unshift({ lang: 'en-IN', localService: false })
+  voices.unshift({ lang: locale, localService: false })
   get.mockImplementation(async url => {
-    if (url.endsWith('/medicine.mp3')) throw new Error('offline')
+    if (url.endsWith('/' + cue + '.mp3')) throw new Error('offline')
     return new Response('mp3')
   })
-  audio.play('en-IN', 'medicine', 'settle')
+  audio.play(locale, cue, 'settle')
   await flush()
-  expect(line().voice).toBe(voices[3])
-  expect(line().text).toBe('Stay seated. Take a breath. Hold your support. Next, medicine.')
+  expect(get.mock.calls.map(([url]) => url)).toEqual(intentionURLs(locale))
+  expect(line().voice).toMatchObject({ lang: locale, localService: true })
+  expect(line().text).toBe(text)
   line().onend?.(new Event('end') as SpeechSynthesisEvent)
   await flush()
   expect(synth.speak).toHaveBeenCalledOnce()

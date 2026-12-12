@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { initialSession, reduceSession, slowerVisible, type Intent, type Session } from '../src/session/machine'
 import { clockText, remainingSeconds } from '../src/session/clock'
+import { intentions } from '../src/types'
 
 function session() {
   let current = initialSession()
@@ -155,20 +156,20 @@ describe('seated practice', () => {
 })
 
 describe('transition and interruptions', () => {
-  it('starts the timer only on selection and waits for explicit confirmation after 30 active seconds', () => {
+  it.each(intentions)('starts on selecting %s and waits for confirmation after 30 active seconds', intention => {
     const go = session()
     const choose = go('standing')
     expect(choose).toMatchObject({ phase: 'choose', originMs: null })
     expect(go('steady', 500)).toBe(choose)
     expect(go('tick', 60_000)).toBe(choose)
-    expect(go('water', 60_000)).toMatchObject({ phase: 'buffer', intention: 'water' })
+    expect(go(intention, 60_000)).toMatchObject({ phase: 'buffer', intention })
     expect(go('steady', 65_000).phase).toBe('buffer')
     expect(go('tick', 74_999).phase).toBe('buffer')
     expect(go('tick', 75_000).phase).toBe('settle')
     expect(go('steady', 89_999).phase).toBe('settle')
-    expect(go('tick', 90_000)).toMatchObject({ phase: 'check', intention: 'water' })
+    expect(go('tick', 90_000)).toMatchObject({ phase: 'check', intention })
     expect(go('tick', 300_000).phase).toBe('check')
-    expect(go('steady', 310_000)).toMatchObject({ phase: 'rise', intention: 'water' })
+    expect(go('steady', 310_000)).toMatchObject({ phase: 'rise', intention })
     expect(go('hidden', 315_000).phase).toBe('check')
     const home = go('home', 330_000)
     expect(home.intention).toBeUndefined()
@@ -176,12 +177,12 @@ describe('transition and interruptions', () => {
     expect(home.last).not.toHaveProperty('intention')
   })
 
-  it.each(['water', 'medicine', 'restroom'] as const)('locks the spoken intention %s from Home', intention => {
+  it.each(intentions)('locks the spoken intention %s from Home', intention => {
     const go = session()
     expect(go(intention, 5_000)).toMatchObject({ phase: 'buffer', intention })
     for (const time of [6_000, 20_000, 35_000]) {
       const step = go('tick', time)
-      for (const event of ['water', 'medicine', 'restroom', 'practice', 'standing', 'demo'] as const)
+      for (const event of [...intentions, 'practice', 'standing', 'demo'] as const)
         expect(go(event, time)).toBe(step)
     }
     expect(go('tick', 35_000)).toMatchObject({ phase: 'check', intention })
@@ -208,16 +209,17 @@ describe('transition and interruptions', () => {
     expect(go('tick',101_000).phase).toBe(at === 14000 ? 'settle' : 'check')
   })
 
-  it.each(['practice','standing'] as const)('Unwell invalidates %s and ignores late async work', mode => {
+  it.each(['practice', ...intentions] as const)('Unwell invalidates %s and ignores late async work', activity => {
     const go = session()
-    go(mode)
-    if (mode === 'practice') {
+    if (activity === 'practice') {
+      go('practice')
       go('camera')
       go({type:'tracking',status:'live'})
       go('start')
       go('leaves')
     } else {
-      go('medicine')
+      go('standing')
+      go(activity)
     }
     const interrupted = go('unwell', 2000)
     expect(interrupted).toMatchObject({
@@ -228,7 +230,7 @@ describe('transition and interruptions', () => {
     expect(interrupted.last).not.toHaveProperty('intention')
     for (const event of [
       'resume', 'start', 'tick', 'steady', 'camera', 'earlyRest', 'standing', 'practice',
-      'water', 'medicine', 'restroom', 'leaves', 'demo',
+      ...intentions, 'leaves', 'demo',
     ] as const) {
       expect(go(event,190000)).toBe(interrupted)
     }

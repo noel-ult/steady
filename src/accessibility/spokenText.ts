@@ -13,11 +13,12 @@ function prompt(locale: Locale, cue: Cue): string {
     case 'unwell': return `${t.safe} ${t.dizzy}`
     case 'urgent': return t.urgent.replace('112', ml ? 'ഒന്ന്, ഒന്ന്, രണ്ട്' : 'one, one, two')
     case 'choose': return ml ? 'എന്തിനാണ് എഴുന്നേൽക്കുന്നത്?' : 'What are you getting up for?'
-    case 'water': case 'medicine': case 'restroom': {
+    case 'water': case 'medicine': case 'restroom': case 'walk': {
       const next = {
         water: ml ? 'വെള്ളം' : 'water',
         medicine: ml ? 'മരുന്ന്' : 'medicine',
         restroom: ml ? 'ശുചിമുറി' : 'the restroom',
+        walk: ml ? 'ചെറിയൊരു നടത്തം' : 'a walk',
       }[cue]
       return ml
         ? `ഇരിക്കൂ. പതുക്കെ ശ്വാസമെടുക്കൂ. കൈത്താങ്ങിൽ പിടിക്കൂ. അടുത്തത് ${next}.`

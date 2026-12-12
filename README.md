@@ -12,7 +12,7 @@ Steady supports selective attention, working memory and orientation. A seated us
 | --- | --- |
 | **I feel dizzy or unwell** | Stops the routine, camera and commands. Shows the local weekday and time of day, a static horizon, family contact options and India’s emergency link. |
 | **I’m feeling okay** | Four 20-second periods of focus alternate with 10-second rests. The optional camera estimates head movement on the device. If the user chooses moving leaves, the app fades them as movement increases. |
-| **I’m about to stand up** | Tap or say Water, Medicine or Restroom. One word stays visible through a 30-second seated pause. Only **I feel steady** reveals the slow-rise cue. **Stay seated** exits. |
+| **I’m about to stand up** | Tap or say **Water**, **Medicine**, **Restroom** or **Walk around**. A single reminder stays visible during a 30-second seated pause. Only **I feel steady** reveals the slow-rise cue. **Stay seated** exits. |
 
 This is a hackathon prototype. It cannot measure balance, check eye fixation, diagnose dizziness or decide when it is safe to stand. Follow only head movements already taught by a qualified therapist. The [safety notes and design rationale](docs/architecture.md#safety-boundaries) describe the limits of the demo.
 
@@ -41,7 +41,7 @@ Calls and messages require an appropriate device, app and service. WhatsApp need
 
 ## Sound and hands-free controls
 
-Use the speaker button to mute or unmute. The language button changes the text and audio. The app includes 17 [locally bundled synthetic clips](docs/voice.md) per language. A matching local device voice can cover a failed recording. Test the translations and recordings with fluent speakers before participant use.
+Use the speaker button to mute or unmute. The language button changes the text and audio. The app includes 18 [locally bundled synthetic clips](docs/voice.md) per language. A matching local device voice can cover a failed recording. Test the translations and recordings with fluent speakers before participant use.
 
 **Local voice commands** in the family panel is optional. A compatible browser and an installed language pack are required. Speak between audio prompts when the microphone indicates listening.
 
@@ -49,7 +49,7 @@ Use the speaker button to mute or unmute. The language button changes the text a
 | --- | --- | --- |
 | Open seated practice | Practice | പരിശീലനം |
 | Open seated preparation | Stand up | എഴുന്നേൽക്കണം |
-| Choose an intention | Water, Medicine, Restroom | വെള്ളം, മരുന്ന്, ശുചിമുറി |
+| Choose an intention | Water, Medicine, Restroom, Walk around | വെള്ളം, മരുന്ന്, ശുചിമുറി, ഒന്നു നടക്കാൻ |
 | Open help | I feel dizzy | തല ചുറ്റുന്നു |
 | Control practice | Start, Pause, Resume, Stop | തുടങ്ങൂ, കാത്തിരിക്കൂ, തുടരൂ, നിർത്തൂ |
 

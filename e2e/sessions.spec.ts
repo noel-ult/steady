@@ -106,6 +106,27 @@ for (const language of ['en', 'ml']) {
   }
 }
 
+test('a walk needs no destination and stays selected through language change and readiness', async ({ page }) => {
+  await page.locator('.mode-card.standing').click()
+  await page.getByRole('button', { name: 'Walk around', exact: true }).click()
+  await expect(page.locator('h1')).toHaveText('A walk')
+  await expect(page.getByRole('timer')).toContainText('30')
+  await page.clock.fastForward(16_000)
+  await page.locator('.language').click()
+  await expect(page.locator('h1')).toHaveText('നടത്തം')
+  await expect(page.locator('#intention-cue')).toContainText('പാദങ്ങൾ തറയിൽ')
+  await page.clock.fastForward(15_000)
+  await expect(page.getByRole('timer')).toHaveCount(0)
+  await expect(page.locator('h1')).toHaveText('നടത്തം')
+  await page.locator('.language').click()
+  await page.getByRole('button', { name: 'I feel steady', exact: true }).click()
+  await expect(page.locator('h1')).toContainText('Rise slowly.')
+  await expect(page.locator('.intention-title')).toHaveText('A walk')
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(page.locator('.home-view')).toBeVisible()
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/walk|നടത്തം/i)
+})
+
 test('help immediately stops preparation, restores on reload and never resumes the routine', async ({ page }) => {
   await page.locator('.mode-card.standing').click()
   await page.getByRole('button', { name: 'Medicine' }).click()

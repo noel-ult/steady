@@ -116,6 +116,27 @@ test('Malayalam commands can open preparation and help but cannot confirm standi
   await expect(page.locator('html')).toHaveAttribute('data-recognizer', 'off')
 })
 
+test('voice can choose a walk from Home without authorizing a rise', async ({ page }) => {
+  await page.clock.install()
+  await mockVoice(page)
+  await page.locator('.sound').click()
+  await page.locator('#toggle-family').click()
+  await page.getByRole('switch', { name: 'Local voice commands' }).click()
+  await beginCapture(page, 'en-IN')
+  await speak(page, 'Just roaming around')
+  await expect(page.locator('h1')).toHaveText('A walk')
+  await expect(page.locator('#intention-cue')).toContainText('Stay seated')
+  await expect(page.locator('#family')).toHaveCount(0)
+  await page.clock.fastForward(31_000)
+  await speak(page, 'Walk around')
+  await speak(page, 'I feel steady')
+  await expect(page.getByRole('button', { name: 'I feel steady', exact: true })).toBeVisible()
+  await speak(page, 'I feel dizzy')
+  await expect(page.locator('.unwell-view')).toBeVisible()
+  await expect(page.locator('.intention-title')).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/walk|roam/i)
+})
+
 test('missing speech packs leave touch controls available without starting capture', async ({ page }) => {
   await mockVoice(page, 'downloadable')
   await page.locator('#toggle-family').click()

@@ -8,6 +8,11 @@ const phrases: Record<Command, string[]> = {
   water: ['water', 'drink water', 'വെള്ളം', 'വെള്ളം കുടിക്കണം'],
   medicine: ['medicine', 'medication', 'മരുന്ന്', 'മരുന്ന് കഴിക്കണം'],
   restroom: ['restroom', 'rest room', 'bathroom', 'toilet', 'ശുചിമുറി', 'ടോയ്ലറ്റ്', 'ടോയ്‌ലറ്റ്'],
+  walk: [
+    'walk', 'a walk', 'walk around', 'go for a walk', 'just a walk', 'just walking',
+    'i want to walk', 'i want to walk around', 'roam around', 'roaming around', 'just roaming around',
+    'നടത്തം', 'നടക്കാൻ', 'ഒന്നു നടക്കാൻ', 'ഒന്ന് നടക്കാൻ', 'നടക്കണം', 'ഒന്ന് നടക്കണം', 'ഒന്നു നടക്കണം',
+  ],
   practice: [
     'practice', 'practise', 'start practice', 'exercise', 'im feeling okay', 'i am feeling okay',
     'പരിശീലനം', 'പരിശീലിക്കാം', 'പ്രാക്ടീസ്', 'എനിക്ക് സുഖമാണ്',
