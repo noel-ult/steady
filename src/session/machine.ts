@@ -1,6 +1,6 @@
-import type { Mode, Phase, SessionSummary, TrackingStatus } from '../types'
+import type { Intention, Mode, Phase, SessionSummary, TrackingStatus } from '../types'
 import type { CameraIssue } from '../vision/camera'
-import { BLOCK_MS, FEET_MS, FOCUS_MS, PRACTICE_MS, STANDING_MS } from './clock'
+import { BLOCK_MS, SETTLE_AFTER_MS, FOCUS_MS, PRACTICE_MS, STANDING_MS } from './clock'
 import { SLOWER_DISPLAY_MS } from './pacing'
 
 export interface Session {
@@ -12,6 +12,9 @@ export interface Session {
   cueUntilMs: number
   cueCount: number
   camera: boolean
+  demo: boolean
+  leaves: boolean
+  intention?: Intention
   tracking: TrackingStatus
   issue?: CameraIssue
   trackedMs: number
@@ -20,7 +23,8 @@ export interface Session {
   last?: SessionSummary
 }
 
-type EventName = Mode | 'start' | 'pause' | 'resume' | 'tick' | 'steady' | 'camera'
+type EventName = Mode | Intention | 'start' | 'pause' | 'resume' | 'tick' | 'steady' | 'camera'
+  | 'demo' | 'leaves' | 'still' | 'forget'
   | 'coaching' | 'slower' | 'earlyRest' | 'hidden'
 
 export type Intent = { type: EventName }
@@ -31,7 +35,7 @@ export function initialSession(unwell = false): Session {
   return {
     phase: unwell ? 'unwell' : 'home',
     originMs: null, elapsedMs: 0, paused: false, earlyRest: false,
-    cueUntilMs: 0, cueCount: 0, camera: false, tracking: 'off',
+    cueUntilMs: 0, cueCount: 0, camera: false, demo: false, leaves: false, tracking: 'off',
     trackedMs: 0, liveSinceMs: null, coaching: false,
   }
 }
@@ -60,6 +64,7 @@ function tracked(s: Session, now: number) {
 }
 
 function summarize(s: Session, now: number, outcome: SessionSummary['outcome']) {
+  if (s.demo) return s.last
   const mode = modeFor(s.phase)
   if ((mode !== 'practice' && mode !== 'standing') || (!s.paused && !isRunning(s))) return s.last
   const duration = elapsed(s, now)
@@ -73,6 +78,7 @@ function summarize(s: Session, now: number, outcome: SessionSummary['outcome']) 
 function finish(s: Session, now: number, phase: 'done' | 'check'): Session {
   return {
     ...initialSession(), phase, coaching: s.coaching,
+    intention: s.intention, demo: s.demo,
     elapsedMs: elapsed(s, now), last: summarize(s, now, 'completed'),
   }
 }
@@ -84,7 +90,7 @@ function advance(s: Session, now: number): Session {
   const elapsedMs = elapsed(s, now)
   if (modeFor(s.phase) === 'standing') {
     if (elapsedMs >= STANDING_MS) return finish(s, now, 'check')
-    return { ...s, elapsedMs, phase: elapsedMs < FEET_MS ? 'feet' : 'settle' }
+    return { ...s, elapsedMs, phase: elapsedMs < SETTLE_AFTER_MS ? 'buffer' : 'settle' }
   }
   if (elapsedMs >= PRACTICE_MS) return finish(s, now, 'done')
   const sameBlock = Math.floor(s.elapsedMs / BLOCK_MS) === Math.floor(elapsedMs / BLOCK_MS)
@@ -97,16 +103,37 @@ export function reduceSession(s: Session, event: Event): Session {
   const { now, type } = event
   if (type === 'unwell' || type === 'home') {
     return {
-      ...initialSession(type === 'unwell'), coaching: s.coaching,
+      ...initialSession(type === 'unwell'), coaching: !s.demo && s.coaching,
       last: summarize(s, now, type === 'unwell' ? 'unwell' : 'stopped'),
     }
   }
   if (s.phase === 'unwell') return s
   switch (type) {
+    case 'forget':
+      return s.phase === 'home' ? { ...s, last: undefined } : s
     case 'practice':
       return s.phase === 'home' ? { ...s, phase: 'prepare' } : s
     case 'standing':
-      return s.phase === 'home' ? { ...s, phase: 'feet', originMs: now } : s
+      return s.phase === 'home' ? { ...s, phase: 'choose' } : s
+    case 'water':
+    case 'medicine':
+    case 'restroom':
+      if (s.phase !== 'choose' && s.phase !== 'home') return s
+      return { ...s, phase: 'buffer', intention: type, originMs: now }
+    case 'demo':
+      if (modeFor(s.phase) === 'standing') return s
+      if (s.demo) return { ...initialSession(), last: s.last }
+      // A judge can start a clean demonstration even if the live camera failed.
+      // Keep the interrupted real session separate. Never reuse its stream.
+      return {
+        ...initialSession(), phase: 'focus', originMs: now, demo: true, camera: true,
+        tracking: 'loading', leaves: true, last: summarize(s, now, 'stopped'),
+      }
+    case 'leaves':
+      if (s.phase !== 'focus' || s.paused || s.tracking !== 'live') return s
+      return { ...s, leaves: !s.leaves }
+    case 'still':
+      return s.leaves ? { ...s, leaves: false } : s
     case 'camera':
       if (s.phase !== 'prepare') return s
       return { ...s, camera: !s.camera, tracking: s.camera ? 'off' : 'loading', issue: undefined }
@@ -117,6 +144,7 @@ export function reduceSession(s: Session, event: Event): Session {
       return {
         ...s, tracking: event.status, issue: event.issue,
         camera: event.status !== 'timed',
+        leaves: event.status === 'timed' || event.status === 'lost' ? false : s.leaves,
         trackedMs: tracked(s, now),
         liveSinceMs: event.status === 'live' && isRunning(s) ? now : null,
         cueUntilMs: event.status === 'live' ? s.cueUntilMs : 0,

@@ -44,6 +44,7 @@ jobs:
           fetch / text/html
           grep -iq '^cache-control: no-cache, no-transform' headers
           grep -iq "^content-security-policy: .*connect-src 'self';" headers
+          grep -iq "^content-security-policy: .*media-src 'self' blob:;" headers
           grep -iq '^permissions-policy: camera=(self), microphone=(self)' headers
           asset=$(grep -oEm1 '/assets/[^"]+\.js' body)
           fetch "$asset" '(application|text)/javascript'
@@ -55,6 +56,10 @@ jobs:
           grep -iq '^cache-control: no-cache, no-store' headers
           fetch /audio/ml-IN/home.mp3 audio/mpeg
           grep -iq '^cache-control: no-cache, private' headers
+          for format in mp4 webm; do
+            fetch "/demo/attention.$format" "video/$format"
+            cmp body "$GITHUB_WORKSPACE/public/demo/attention.$format"
+          done
 
           fetch /vision/v1/face_landmarker.task application/octet-stream
           cmp body "$GITHUB_WORKSPACE/public/vision/v1/face_landmarker.task"

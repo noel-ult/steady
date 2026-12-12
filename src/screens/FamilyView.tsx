@@ -3,8 +3,11 @@ import { Play, Square, X } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import { Switch } from '../components/Switch'
 import { ContactForm } from '../components/ContactForm'
-import { VelocityChart } from '../components/VelocityChart'
+import { SwayChart, VelocityChart } from '../components/VelocityChart'
+import { FaceMesh } from '../components/FaceMesh'
+import { PracticeLog } from '../components/PracticeLog'
 import type { Contact } from '../family/contact'
+import type { Journal } from '../family/journal'
 import { coveragePercent, type MotionHistory } from '../family/summary'
 import { getOfflineStatus, subscribeOffline } from '../offline'
 import { sampleTrace } from '../vision/sampleTrace'
@@ -20,6 +23,11 @@ interface Props {
   close: () => void
   unwell: () => void
   toggleCoaching: () => void
+  toggleDemo: () => void
+  reducedMotion: boolean
+  logFailed: boolean
+  journal: Journal
+  clearLog: () => void
   contact: Contact | null
   save: (value: Contact | null) => boolean
   voiceAvailable: boolean
@@ -72,18 +80,22 @@ function simulatedRun() {
   })
 }
 
-function Telemetry({ t, session, history, toggleCoaching }: Pick<Props, 'session' | 't' | 'history' | 'toggleCoaching'>) {
-  const { tracking, phase, paused, coaching } = session
-  const [samples, setSamples] = useState(() => history.snapshot())
+function Telemetry({ t, session, history, reducedMotion }: Props) {
+  const { tracking, phase, paused, coaching, demo } = session
+  const [readings, setReadings] = useState(() => ({
+    samples: history.snapshot(), mesh: history.mesh, background: history.getBackground(),
+  }))
   const [replay, setReplay] = useState<ReturnType<typeof simulatedRun> | null>(null)
   const [cursor, setCursor] = useState(0)
   useEffect(() => {
-    if (tracking !== 'live') return
-    const refresh = () => setSamples(history.snapshot())
+    const refresh = () => setReadings({
+      samples: history.snapshot(), mesh: history.mesh, background: history.getBackground(),
+    })
     refresh()
-    const id = window.setInterval(refresh, 250)
+    if (tracking !== 'live') return
+    const id = window.setInterval(refresh, 100)
     return () => clearInterval(id)
-  }, [tracking, history])
+  }, [tracking, history, demo])
   useEffect(() => {
     if (!replay) return
     const start = performance.now()
@@ -95,7 +107,10 @@ function Telemetry({ t, session, history, toggleCoaching }: Pick<Props, 'session
     return () => clearInterval(timer)
   }, [replay])
 
-  const values = replay ? replay.slice(0, cursor) : tracking === 'live' ? samples : []
+  const live = tracking === 'live' && !paused && !replay
+  const values = replay ? replay.slice(0, cursor) : live ? readings.samples : []
+  const background = live && phase === 'focus' ? readings.background : null
+  const opacity = session.leaves && !reducedMotion ? Math.round((background?.opacity ?? 0) * 100) : 0
   const current = values.at(-1)
   const demonstration = replay?.[cursor - 1]
   const early = replay ? demonstration?.earlyRest : session.earlyRest
@@ -106,13 +121,16 @@ function Telemetry({ t, session, history, toggleCoaching }: Pick<Props, 'session
       : phase === 'done' ? t.completed : phase === 'prepare' ? t.ready : t.home
   const fps = current && values.length > 1
     ? Math.round((values.length - 1) * 1000 / (current.timestampMs - values[0].timestampMs)) : 0
-  const degrees = (n?: number) => n === undefined ? '—' : n.toFixed(1) + ' °/s'
+  const degrees = (n?: number) => n === undefined ? '—' : n.toFixed(1) + '°'
+  const speed = (n?: number) => n === undefined ? '—' : n.toFixed(1) + ' °/s'
   return (
     <>
       <section className="readings">
         <div className="tracking-row">
-          <h3>{t.camera}</h3>
-          <span className={tracking === 'live' ? 'live-indicator' : ''}>{tracking === 'timed' ? t.timedStatus : t[tracking]}</span>
+          {demo ? <span className={live ? 'live-indicator' : ''}>{t.demoVideo}</span> : <h3>{t.camera}</h3>}
+          {(!demo || !live) && <span className={live ? 'live-indicator' : ''}>
+            {tracking === 'timed' ? t.timedStatus : t[tracking]}
+          </span>}
           {!replay && fps > 0 && <span className="ml-auto">{fps} fps</span>}
           {phase === 'home' && <button type="button" className="action secondary sample-button" onClick={() => {
             setCursor(0)
@@ -122,23 +140,39 @@ function Telemetry({ t, session, history, toggleCoaching }: Pick<Props, 'session
             {replay ? t.replayEnd : t.replay}
           </button>}
         </div>
-        {session.issue && <p className="panel-note">{t[session.issue]}</p>}
+        {session.issue && <p className="panel-note">{demo ? t.demoError : t[session.issue]}</p>}
         {replay && <p className="sample-label" role="status">{t.simulated}</p>}
+        {live && readings.mesh && <FaceMesh frame={readings.mesh} label={t.mesh} />}
+        {current && <dl className="angles">
+          <div><dt>{t.yaw}</dt><dd>{degrees(current.smoothedYawDeg)}</dd></div>
+          <div><dt>{t.pitch}</dt><dd>{degrees(current.smoothedPitchDeg)}</dd></div>
+        </dl>}
         <h3>{t.speed}</h3>
-        <p className="speed-reading">{degrees(current?.filteredSpeedDps)}</p>
+        <p className="speed-reading">{speed(current?.filteredSpeedDps)}</p>
         <VelocityChart samples={values} label={t.tenSeconds} thresholdVisible={!!replay || coaching} />
+        {!replay && <div className="visibility-meter">
+          <h3><span>{t.visibility}</span> <span>{opacity}%</span></h3>
+          <div role="meter" aria-label={t.visibility} aria-valuenow={opacity} aria-valuemin={0} aria-valuemax={100}>
+            <div style={{ width: opacity + '%' }} />
+          </div>
+          <p className="panel-note">{reducedMotion ? t.motionBlocked
+            : session.leaves && background ? t[background.state] : t.hidden}</p>
+        </div>}
         <dl>
-          <div><dt>{t.rawSpeed}</dt><dd>{degrees(current?.yawSpeedDps)}</dd></div>
-          <div><dt>{t.totalSpeed}</dt><dd>{degrees(current?.totalSpeedDps)}</dd></div>
+          <div><dt>{t.sway}</dt><dd>{degrees(current?.swayDeg)}</dd></div>
+        </dl>
+        <SwayChart samples={values} />
+        <dl>
+          {!replay && <>
+            <div><dt>{t.baseline}</dt><dd>{speed(background?.baseline)}</dd></div>
+            <div><dt>{t.cutoff}</dt><dd>{speed(background?.high)}</dd></div>
+          </>}
+          <div><dt>{t.rawSpeed}</dt><dd>{speed(current?.yawSpeedDps)}</dd></div>
+          <div><dt>{t.totalSpeed}</dt><dd>{speed(current?.totalSpeedDps)}</dd></div>
           <div><dt>{t.threshold}</dt><dd>{coaching || replay ? DEMO_THRESHOLD + ' °/s' : t.off}</dd></div>
           <div><dt>{t.feedback}</dt><dd>{feedback}</dd></div>
           <div><dt>{t.phase}</dt><dd>{phaseLabel}</dd></div>
         </dl>
-      </section>
-      <SessionReport t={t} last={session.last} />
-      <section>
-        <Switch label={t.coaching} checked={coaching} onToggle={toggleCoaching} describedBy="demo-note" />
-        <p className="panel-note" id="demo-note">{t.demoNote}</p>
       </section>
     </>
   )
@@ -153,7 +187,17 @@ export function FamilyView(props: Props) {
         <button type="button" aria-label={t.close} onClick={close}><X aria-hidden="true" /></button>
       </div>
       <button className="action help-button mobile-help" onClick={props.unwell}>{t.unwell}</button>
+      <section className="demo-switch">
+        <Switch label={t.demoVideo} checked={session.demo} onToggle={props.toggleDemo} describedBy={session.demo ? undefined : 'demo-help'} />
+        {!session.demo && <p className="panel-note" id="demo-help">{t.demoHelp}</p>}
+      </section>
       <Telemetry key={session.phase === 'home' ? 'demo' : 'practice'} {...props} />
+      <PracticeLog t={t} home={session.phase === 'home'} log={props.journal} logFailed={props.logFailed} clearLog={props.clearLog} />
+      <SessionReport t={t} last={session.last} />
+      <section>
+        <Switch label={t.coaching} checked={session.coaching} onToggle={props.toggleCoaching} describedBy="demo-note" />
+        <p className="panel-note" id="demo-note">{t.demoNote}</p>
+      </section>
       <ContactForm t={t} contact={contact} save={save} />
       <section>
         {voiceAvailable ? <>

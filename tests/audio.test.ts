@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createAudio } from '../src/accessibility/audio'
 
 class FakeSource {
+  buffer?: { duration: number }
   onended: (() => void) | null = null
   connect = vi.fn()
   disconnect = vi.fn()
@@ -19,7 +20,7 @@ function setup() {
     state: 'suspended',
     resume: vi.fn(async () => { output.state = 'running' }),
     close: vi.fn(async () => { output.state = 'closed' }),
-    decodeAudioData: vi.fn(async () => ({ duration: 2 })),
+    decodeAudioData: vi.fn(async (_bytes: ArrayBuffer) => ({ duration: 2 })),
     createBufferSource: vi.fn(() => {
       const source = new FakeSource()
       sources.push(source)
@@ -42,6 +43,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const flush = () => vi.advanceTimersByTimeAsync(0)
+
+function synthesis(...locales: string[]) {
+  const voices = locales.map(lang => ({ lang, localService: true }))
+  const synth = Object.assign(new EventTarget(), {
+    getVoices: vi.fn(() => voices),
+    speak: vi.fn((_line: SpeechSynthesisUtterance) => {}),
+    cancel: vi.fn(),
+  })
+  vi.stubGlobal('speechSynthesis', synth)
+  vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} })
+  return { synth, voices, line: (index = 0) => synth.speak.mock.calls[index][0] }
+}
 
 it('resumes in the click handler and speaks a queue with no microphone gap', async () => {
   const { audio, makeOutput, output, get, sources, speaking, error } = setup()
@@ -186,5 +199,250 @@ it('releases a failed source and ignores stale unlock errors', async () => {
   expect(failed.disconnect).toHaveBeenCalledOnce()
   expect(error).toHaveBeenCalledOnce()
   expect(speaking.mock.calls).toEqual([[true], [false]])
+  audio.dispose()
+})
+
+it('guards duplicate cues for 1.5 seconds, keeping new instructions and help immediate', async () => {
+  const { audio, sources, get, speaking } = setup()
+  const { synth } = synthesis('en-IN')
+  audio.play('en-IN', 'choose')
+  audio.play('en-IN', 'choose')
+  await flush()
+  expect(get).toHaveBeenCalledOnce()
+  sources[0].onended?.()
+  await vi.advanceTimersByTimeAsync(1499)
+  audio.play('en-IN', 'choose')
+  await flush()
+  expect(sources).toHaveLength(1)
+  await vi.advanceTimersByTimeAsync(1)
+  audio.play('en-IN', 'choose')
+  await flush()
+  expect(sources).toHaveLength(2)
+  audio.play('en-IN', 'water')
+  await flush()
+  audio.play('en-IN', 'unwell')
+  await flush()
+  expect(sources).toHaveLength(4)
+  expect(get.mock.calls.at(-1)?.[0]).toMatch(/en-IN\/unwell\.mp3$/)
+  expect(speaking.mock.calls).toEqual([[true], [false], [true]])
+  expect(synth.getVoices).not.toHaveBeenCalled()
+  audio.dispose()
+})
+
+const intentions = ['water', 'medicine', 'restroom'] as const
+const intentionURLs = (locale: string) => intentions.map(name => import.meta.env.BASE_URL + 'audio/' + locale + '/' + name + '.mp3')
+
+it.each(intentions)('requests the same group for %s and plays only the selection', async cue => {
+  const { audio, get, output, sources, error } = setup()
+  for (const language of ['en-IN', 'ml-IN'] as const) {
+    const urls = intentionURLs(language)
+    get.mockClear()
+    get.mockImplementation(async url => new Response(String(urls.indexOf(url) + 1)))
+    output.decodeAudioData.mockImplementation(async bytes => ({ duration: Number(new TextDecoder().decode(bytes)) }))
+    const initial = sources.length
+    audio.play(language, cue)
+    await flush()
+    expect(get.mock.calls.map(([url]) => url)).toEqual(urls)
+    expect(sources).toHaveLength(initial + 1)
+    expect(sources[initial].buffer?.duration).toBe(intentions.indexOf(cue) + 1)
+    expect(sources[initial].start).toHaveBeenCalledOnce()
+    sources[initial].onended?.()
+    const next = (intentions.indexOf(cue) + 1) % intentions.length
+    audio.play(language, intentions[next])
+    await flush()
+    expect(get).toHaveBeenCalledTimes(3)
+    expect(sources).toHaveLength(initial + 2)
+    expect(sources[initial + 1].buffer?.duration).toBe(next + 1)
+    sources[initial + 1].onended?.()
+  }
+  expect(error).not.toHaveBeenCalled()
+  audio.dispose()
+})
+
+it('plays despite a failed sibling, then retries the complete group in order', async () => {
+  const { audio, get, sources, error } = setup()
+  const { synth } = synthesis('en-IN')
+  get.mockRejectedValueOnce(new Error('missing water'))
+  audio.play('en-IN', 'medicine')
+  await flush()
+  expect(sources[0].start).toHaveBeenCalledOnce()
+  sources[0].onended?.()
+  audio.play('en-IN', 'water')
+  await flush()
+  const urls = intentionURLs('en-IN')
+  expect(get.mock.calls.map(([url]) => url)).toEqual([...urls, ...urls])
+  expect(sources[1].start).toHaveBeenCalledOnce()
+  expect(synth.speak).not.toHaveBeenCalled()
+  expect(error).not.toHaveBeenCalled()
+  audio.dispose()
+})
+
+it('does not wait for an unrelated stall and immediately cancels the group on help', async () => {
+  const { audio, get, sources, speaking, error } = setup()
+  let finish!: (response: Response) => void
+  get.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  audio.play('ml-IN', 'restroom')
+  await flush()
+  expect(sources[0].start).toHaveBeenCalledOnce()
+  audio.play('ml-IN', 'unwell')
+  expect(sources[0].stop).toHaveBeenCalledOnce()
+  for (const [, options] of get.mock.calls) expect(options.signal?.aborted).toBe(true)
+  await flush()
+  expect(get.mock.calls[3][0]).toMatch(/ml-IN\/unwell\.mp3$/)
+  expect(sources[1].start).toHaveBeenCalledOnce()
+  finish(new Response('late'))
+  await flush()
+  expect(sources).toHaveLength(2)
+  expect(speaking.mock.calls).toEqual([[true]])
+  expect(error).not.toHaveBeenCalled()
+  audio.dispose()
+})
+
+it('uses the local preferred voice for only the failed clip, with no gap in the mic gate', async () => {
+  const { audio, get, sources, speaking, error } = setup()
+  const { synth, voices, line } = synthesis('ml-IN', 'en-US', 'en-IN')
+  voices.unshift({ lang: 'en-IN', localService: false })
+  get.mockImplementation(async url => {
+    if (url.endsWith('/medicine.mp3')) throw new Error('offline')
+    return new Response('mp3')
+  })
+  audio.play('en-IN', 'medicine', 'settle')
+  await flush()
+  expect(line().voice).toBe(voices[3])
+  expect(line().text).toBe('Stay seated. Take a breath. Hold your support. Next, medicine.')
+  line().onend?.(new Event('end') as SpeechSynthesisEvent)
+  await flush()
+  expect(synth.speak).toHaveBeenCalledOnce()
+  expect(sources[0].start).toHaveBeenCalledOnce()
+  expect(speaking.mock.calls).toEqual([[true]])
+  sources[0].onended?.()
+  expect(speaking.mock.calls).toEqual([[true], [false]])
+  expect(error).not.toHaveBeenCalled()
+  audio.dispose()
+})
+
+it('never uses another language, a remote voice, or an unspecified default', async () => {
+  const { audio, get, speaking, error } = setup()
+  const { synth, voices } = synthesis('en-IN')
+  voices.push({ lang: 'ml-IN', localService: false })
+  get.mockRejectedValue(new Error('offline'))
+  audio.play('ml-IN', 'choose')
+  await flush()
+  expect(synth.speak).not.toHaveBeenCalled()
+  expect(speaking.mock.calls).toEqual([[true], [false]])
+  expect(error).toHaveBeenCalledOnce()
+  audio.dispose()
+})
+
+it('waits briefly for newly installed voices and times out safely if no voices load', async () => {
+  const { audio, output, speaking, error } = setup()
+  const { synth, voices, line } = synthesis()
+  output.decodeAudioData.mockRejectedValue(new Error('invalid'))
+  audio.play('ml-IN', 'restroom')
+  await flush()
+  voices.push({ lang: 'ml-IN', localService: true })
+  synth.dispatchEvent(new Event('voiceschanged'))
+  expect(line().text).toContain('അടുത്തത് ശുചിമുറി.')
+  expect(line().lang).toBe('ml-IN')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(error).not.toHaveBeenCalled()
+  audio.stop()
+  voices.length = 0
+  audio.play('ml-IN', 'choose')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(error).toHaveBeenCalledOnce()
+  expect(speaking).toHaveBeenLastCalledWith(false)
+  voices.push({ lang: 'ml-IN', localService: true })
+  synth.dispatchEvent(new Event('voiceschanged'))
+  expect(synth.speak).toHaveBeenCalledOnce()
+  audio.dispose()
+})
+
+it('does not start a late local voice after the user has left the page', async () => {
+  const { audio, page, error, speaking } = setup()
+  const { synth, voices } = synthesis()
+  vi.stubGlobal('AudioContext', undefined)
+  audio.unlock()
+  await flush()
+  audio.play('ml-IN', 'choose')
+  await flush()
+  expect(synth.getVoices).toHaveBeenCalledOnce()
+  page.dispatchEvent(new Event('pagehide'))
+  voices.push({ lang: 'ml-IN', localService: true })
+  synth.dispatchEvent(new Event('voiceschanged'))
+  await vi.runAllTimersAsync()
+  expect(synth.speak).not.toHaveBeenCalled()
+  expect(error).not.toHaveBeenCalled()
+  expect(speaking.mock.calls).toEqual([[true], [false]])
+  audio.dispose()
+})
+
+it.each(['restricted', 'throw', 'event'])('releases the mic and reports %s speech failure once', async fault => {
+  const { audio, get, error, speaking } = setup()
+  const { synth, line } = synthesis('en-IN')
+  get.mockRejectedValue(new Error('offline'))
+  if (fault === 'restricted') synth.getVoices.mockImplementation(() => { throw new Error('unavailable') })
+  if (fault === 'throw') synth.speak.mockImplementation(() => { throw new Error('unavailable') })
+  audio.play('en-IN', 'focus')
+  await flush()
+  if (fault === 'event') line().onerror?.(new Event('error') as SpeechSynthesisErrorEvent)
+  await vi.runAllTimersAsync()
+  expect(speaking.mock.calls).toEqual([[true], [false]])
+  expect(error).toHaveBeenCalledOnce()
+  audio.dispose()
+})
+
+it.each(['stop', 'hidden', 'pagehide', 'dispose', 'superseded'])(
+  'cancels local speech on %s and ignores stale speech callbacks', async reason => {
+    const { audio, doc, page, get, error, speaking } = setup()
+    const { synth, line } = synthesis('en-US', 'ml-IN')
+    get.mockRejectedValue(new Error('offline'))
+    audio.play('en-IN', 'water')
+    await flush()
+    expect(line().lang).toBe('en-US')
+    const old = line()
+    const lateEnd = old.onend
+    const lateError = old.onerror
+    if (reason === 'stop') audio.stop()
+    if (reason === 'hidden') {
+      doc.hidden = true
+      doc.dispatchEvent(new Event('visibilitychange'))
+    }
+    if (reason === 'pagehide') page.dispatchEvent(new Event('pagehide'))
+    if (reason === 'dispose') audio.dispose()
+    if (reason === 'superseded') audio.play('ml-IN', 'urgent')
+    lateEnd?.call(old, new Event('end') as SpeechSynthesisEvent)
+    lateError?.call(old, new Event('error') as SpeechSynthesisErrorEvent)
+    await flush()
+    expect(synth.cancel).toHaveBeenCalledOnce()
+    if (reason === 'superseded') {
+      expect(speaking.mock.calls).toEqual([[true]])
+      expect(line(1).text).toContain('ഒന്ന്, ഒന്ന്, രണ്ട്')
+      line(1).onend?.(new Event('end') as SpeechSynthesisEvent)
+    }
+    expect(speaking.mock.calls).toEqual([[true], [false]])
+    expect(error).not.toHaveBeenCalled()
+    audio.dispose()
+    expect(vi.getTimerCount()).toBe(0)
+  },
+)
+
+it('cancels a stalled recording before speech and fails safely if speech stalls too', async () => {
+  const { audio, get, error, speaking, sources } = setup()
+  const { synth } = synthesis('en-IN')
+  let finish!: (response: Response) => void
+  get.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+  audio.play('en-IN', 'focus')
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(get.mock.calls[0][1].signal?.aborted).toBe(true)
+  expect(synth.speak).toHaveBeenCalledOnce()
+  finish(new Response('late'))
+  await flush()
+  expect(sources).toHaveLength(0)
+  expect(speaking.mock.calls).toEqual([[true]])
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(synth.cancel).toHaveBeenCalledOnce()
+  expect(speaking.mock.calls).toEqual([[true], [false]])
+  expect(error).toHaveBeenCalledOnce()
   audio.dispose()
 })

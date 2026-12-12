@@ -29,7 +29,7 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
   const durations = await page.evaluate(async () => {
     const ctx = new AudioContext()
     const cues = ['home', 'prepare', 'focus', 'rest', 'slower', 'feet', 'settle',
-      'steady', 'rise', 'complete', 'unwell', 'urgent', 'send']
+      'steady', 'rise', 'complete', 'unwell', 'urgent', 'send', 'choose', 'water', 'medicine', 'restroom']
     const decoded: number[] = []
     for (const language of ['en-IN', 'ml-IN']) {
       for (const cue of cues) {
@@ -41,6 +41,6 @@ test('the shell, both languages and all spoken cues survive an uncached camera o
     await ctx.close()
     return decoded
   })
-  expect(durations).toHaveLength(26)
+  expect(durations).toHaveLength(34)
   expect(Math.min(...durations)).toBeGreaterThan(0.1)
 })

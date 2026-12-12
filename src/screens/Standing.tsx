@@ -1,51 +1,91 @@
+import { ChevronRight, GlassWater, Pill, Toilet } from 'lucide-react'
 import type { Copy } from '../accessibility/translations'
 import { Horizon } from '../components/Horizon'
 import { UnwellButton } from '../components/UnwellButton'
 import { Repeat } from '../components/Repeat'
-import { FEET_MS, STANDING_MS, remainingSeconds } from '../session/clock'
+import { STANDING_MS, remainingSeconds } from '../session/clock'
 import type { Session, Intent } from '../session/machine'
+import type { Intention } from '../types'
+
+const icons = { water: GlassWater, medicine: Pill, restroom: Toilet }
+const choices: Intention[] = ['water', 'medicine', 'restroom']
 
 export function Standing({ t, session, send, repeat }: {
   t: Copy, session: Session, send: (event: Intent) => void, repeat?: () => void
 }) {
-  const { phase, paused } = session
-  const seconds = remainingSeconds(phase === 'feet' ? FEET_MS : STANDING_MS, session.elapsedMs)
-  const title = paused ? t.paused : phase === 'rise' ? t.rise : t.stay
-  const instructions = { feet: t.feet, settle: t.settle, check: t.steady, rise: t.wait }
-  const prompt = paused ? t.stay : instructions[phase as keyof typeof instructions]
+  const { phase, paused, intention } = session
+  const exits = <>
+    <button className="action secondary" onClick={() => send({ type: 'home' })}>
+      {phase === 'rise' ? t.done : t.stay}
+    </button>
+    <UnwellButton label={t.unwell} onClick={() => send({ type: 'unwell' })} />
+  </>
+  const replay = repeat && !paused && <Repeat label={t.repeat} onClick={repeat} />
+  if (!intention) {
+    return (
+      <div className="activity stand-view choose-view">
+        <div className="choose-title">
+          <h1 tabIndex={-1}>{t.choose}</h1>
+          {replay}
+        </div>
+        <div className="intention-list">
+          {choices.map(choice => {
+            const Icon = icons[choice]
+            return (
+              <button className="action secondary intention" key={choice} onClick={() => send({ type: choice })}>
+                <span className="intention-icon"><Icon strokeWidth={1.65} aria-hidden="true" /></span>
+                <span>{t[choice]}</span>
+                <ChevronRight aria-hidden="true" />
+              </button>
+            )
+          })}
+        </div>
+        <div className="action-stack">{exits}</div>
+      </div>
+    )
+  }
+
+  const seconds = remainingSeconds(STANDING_MS, session.elapsedMs)
+  const Icon = icons[intention]
+  const prompt = paused ? t.paused : phase === 'check' ? t.steady : phase === 'settle' ? t.settle : t.breathe
   return (
     <div className="activity stand-view">
-      <div className="replay-space">
-        {repeat && !paused && <Repeat label={t.repeat} onClick={repeat} />}
+      <div className="intention-top">
+        <span className={'intention-icon' + (paused ? ' invisible' : '')}><Icon strokeWidth={1.6} aria-hidden="true" /></span>
+        {/* A second tap on Resume must never hit the readiness confirmation. */}
+        {paused
+          ? <button className="action primary resume-guide" onClick={() => send({ type: 'resume' })}>{t.resume}</button>
+          : replay}
       </div>
       <div className="stand-prompt" aria-live="polite">
-        <h1 tabIndex={-1}>{title}</h1>
-        <div className="stand-copy instruction">
-          {/* Reserve the space of the longest translated prompt before the clock starts. */}
-          <span aria-hidden="true">{t.feet}</span>
-          <span aria-hidden="true">{t.settle}</span>
-          <span aria-hidden="true">{t.steady}</span>
-          <p>{prompt}</p>
-        </div>
+        {phase === 'rise' ? <>
+          <p className="intention-title">{t[intention]}</p>
+          <h1 tabIndex={-1}>{t.rise}</h1>
+          <p className="instruction">{t.wait}</p>
+        </> : <>
+          <h1 className="intention-title" tabIndex={-1} aria-describedby="intention-cue">{t[intention]}</h1>
+          <div className="stand-copy instruction">
+            {/* Measure every cue before timing begins, including at 200% text. */}
+            {[t.breathe, t.settle, t.steady, t.paused].map(text =>
+              <span key={text} aria-hidden="true">{text}</span>
+            )}
+            <p id="intention-cue">{prompt}</p>
+          </div>
+        </>}
       </div>
       <Horizon />
       <div className="action-stack">
-        <div className="standing-choice">
-          {/* The countdown becomes the confirmation. Neither exit moves underneath a finger. */}
+        {phase !== 'rise' && <div className="standing-choice">
+          {/* Reserve the next button's space so that neither exit shifts under a finger. */}
           <span aria-hidden="true" className="action">{t.yes}</span>
-          <span aria-hidden="true" className="stand-clock">15 {t.seconds}</span>
-          {paused ? (
-            <button className="action primary" onClick={() => send({ type: 'resume' })}>{t.resume}</button>
-          ) : phase === 'check' ? (
+          <span aria-hidden="true" className="stand-clock">30 {t.seconds}</span>
+          {phase === 'check' ? (
             <button className="action primary" onClick={() => send({ type: 'steady' })}>{t.yes}</button>
-          ) : phase !== 'rise' && (
+          ) : (
             <div className="stand-clock" role="timer">{seconds} {seconds === 1 ? t.second : t.seconds}</div>
           )}
-        </div>
-        <button className="action secondary" onClick={() => send({ type: 'home' })}>
-          {phase === 'rise' ? t.done : t.stay}
-        </button>
-        <UnwellButton label={t.unwell} onClick={() => send({ type: 'unwell' })} />
+        </div>}
+        {exits}
       </div>
     </div>
   )

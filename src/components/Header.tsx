@@ -41,7 +41,7 @@ export function Header({ locale, changeLocale, sound, toggleSound, toggleFamily,
             <VoiceIcon className={listening ? 'text-teal' : undefined} aria-hidden="true" />
           </button>}
           {toggleFamily && <button id="toggle-family" className="tool square chart-toggle" aria-label={t.family}
-            title={t.family} aria-expanded={familyOpen} aria-controls={familyOpen ? 'family' : undefined}
+            title={t.family + ' (Shift + D)'} aria-keyshortcuts="Shift+D" aria-expanded={familyOpen} aria-controls={familyOpen ? 'family' : undefined}
             onClick={toggleFamily}>
             <ChartNoAxesColumn aria-hidden="true" strokeWidth={3} />
           </button>}

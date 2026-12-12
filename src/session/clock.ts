@@ -1,7 +1,7 @@
 export const PRACTICE_MS = 120_000
 export const BLOCK_MS = 30_000
 export const FOCUS_MS = 20_000
-export const FEET_MS = 15_000
+export const SETTLE_AFTER_MS = 15_000
 export const STANDING_MS = 30_000
 
 export function remainingSeconds(total: number, elapsed: number) {

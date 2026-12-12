@@ -1,15 +1,21 @@
+import { speakLocal } from './spokenText'
+
 export type Locale = 'en-IN' | 'ml-IN'
 export type Cue =
   | 'home' | 'prepare' | 'focus' | 'rest' | 'slower' | 'feet' | 'settle'
   | 'steady' | 'rise' | 'complete' | 'unwell' | 'urgent' | 'send'
+  | 'choose' | 'water' | 'medicine' | 'restroom'
+
+const REPEAT_GUARD_MS = 1500
+const intentions: readonly Cue[] = ['water', 'medicine', 'restroom']
 
 export function createAudio(onSpeaking: (active: boolean) => void, onError: () => void) {
   const decoded = new Map<string, AudioBuffer>()
   let context: AudioContext | undefined
-  let queue: AbortController | undefined
+  let active: AbortController | undefined
   let source: AudioBufferSourceNode | undefined
   let timeout: ReturnType<typeof setTimeout> | undefined
-  let revision = 0
+  let last: { key: string, at: number } | undefined
   let disposed = false
 
   async function ready() {
@@ -22,30 +28,41 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
 
   function unlock() {
     if (disposed || globalThis.document?.hidden) return
-    const attempt = ++revision
-    void ready().catch(() => {
-      if (attempt === revision && !queue) onError()
-    })
+    // A failed unlock can still be recovered by a local voice at playback time.
+    void ready().catch(() => {})
   }
 
-  async function load(output: AudioContext, url: string, signal: AbortSignal) {
-    const cached = decoded.get(url)
-    if (cached) return cached
+  async function decode(output: AudioContext, url: string, signal: AbortSignal) {
     // A full-file GET works with the same response stored by the PWA precache.
     const response = await fetch(url, { mode: 'same-origin', signal })
     if (!response.ok || response.status === 206) throw new Error('Incomplete audio')
     const bytes = await response.arrayBuffer()
     signal.throwIfAborted()
-    const buffer = await output.decodeAudioData(bytes)
-    if (!signal.aborted) decoded.set(url, buffer)
-    return buffer
+    return output.decodeAudioData(bytes)
+  }
+
+  function load(output: AudioContext, locale: Locale, cue: Cue, signal: AbortSignal) {
+    const path = (name: Cue) => `${import.meta.env.BASE_URL}audio/${locale}/${name}.mp3`
+    const cached = decoded.get(path(cue))
+    if (cached) return cached
+
+    // Before the service worker takes control, a single filename could reveal
+    // an intention to the host. Request and cache these three as a unit, even
+    // on retries. Playback waits only for the selected recording.
+    const group = intentions.includes(cue) ? intentions : [cue]
+    const clips = group.map(name => decode(output, path(name), signal))
+    void Promise.allSettled(clips).then(results => {
+      if (!signal.aborted && results.every(result => result.status === 'fulfilled')) {
+        results.forEach((result, i) => decoded.set(path(group[i]), result.value))
+      }
+    })
+    return clips[group.indexOf(cue)]
   }
 
   function cancel() {
-    ++revision
     clearTimeout(timeout)
-    queue?.abort()
-    queue = undefined
+    active?.abort()
+    active = undefined
     if (source) {
       source.onended = null
       source.stop()
@@ -54,38 +71,61 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
     }
   }
 
-  function stop() {
-    const speaking = Boolean(queue)
+  function finish() {
+    const speaking = Boolean(active)
     cancel()
     if (speaking) onSpeaking(false)
   }
 
+  function stop() {
+    last = undefined
+    finish()
+  }
+
+  function startStage() {
+    const replacing = Boolean(active)
+    cancel()
+    active = new AbortController()
+    // Keep recognition suspended across clips, replacements and speech fallback.
+    if (!replacing) onSpeaking(true)
+    return active.signal
+  }
+
   function play(locale: Locale, ...cues: Cue[]) {
     if (disposed || globalThis.document?.hidden || !cues.length) return stop()
-    const replacing = Boolean(queue)
-    cancel()
-    queue = new AbortController()
-    const { signal } = queue
-    // Keep recognition suspended across every clip, including replacements.
-    if (!replacing) onSpeaking(true)
+    // Ignore accidental double taps. A new instruction or language takes effect immediately.
+    const key = [locale, ...cues].join('/')
+    const at = performance.now()
+    if (last?.key === key && at - last.at < REPEAT_GUARD_MS) return
+    last = { key, at }
 
-    function fail() {
+    function fail(signal: AbortSignal) {
       if (signal.aborted) return
       stop()
       onError()
     }
 
-    async function next() {
-      if (signal.aborted) return
+    function next() {
+      if (globalThis.document?.hidden) return stop()
       const cue = cues.shift()
-      if (!cue) return stop()
-      // Autoplay blocking or a device interruption can leave resume or ended pending.
-      clearTimeout(timeout)
-      timeout = setTimeout(fail, 10_000)
+      if (!cue) return finish()
+      const signal = startStage()
+      const fallback = () => {
+        if (signal.aborted) return
+        if (globalThis.document?.hidden) return stop()
+        const speech = startStage()
+        timeout = setTimeout(() => fail(speech), 30_000)
+        speakLocal(locale, cue, speech, next, () => fail(speech))
+      }
+      // A suspended context or a stalled download must not strand the microphone.
+      timeout = setTimeout(fallback, 10_000)
+      void playFile(cue, signal).catch(fallback)
+    }
+
+    async function playFile(cue: Cue, signal: AbortSignal) {
       const output = await ready()
       if (signal.aborted) return
-      const url = `${import.meta.env.BASE_URL}audio/${locale}/${cue}.mp3`
-      const buffer = await load(output, url, signal)
+      const buffer = await load(output, locale, cue, signal)
       if (signal.aborted) return
       if (globalThis.document?.hidden) return stop()
       const node = output.createBufferSource()
@@ -95,7 +135,7 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
         if (source !== node || signal.aborted) return
         node.disconnect()
         source = undefined
-        void next().catch(fail)
+        next()
       }
       try {
         node.start()
@@ -105,10 +145,10 @@ export function createAudio(onSpeaking: (active: boolean) => void, onError: () =
       }
       source = node
       clearTimeout(timeout)
-      timeout = setTimeout(fail, buffer.duration * 1000 + 3000)
+      timeout = setTimeout(() => fail(signal), buffer.duration * 1000 + 3000)
     }
 
-    void next().catch(fail)
+    next()
   }
 
   function onVisibility() {

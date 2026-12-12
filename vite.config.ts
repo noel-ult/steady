@@ -17,7 +17,7 @@ export default defineConfig({
       manifest: {
         name: 'Steady',
         short_name: 'Steady',
-        description: 'Calm seated practice and family support',
+        description: 'Seated attention practice, a reminder before standing and family support',
         lang: 'en-IN',
         start_url: base,
         scope: base,
@@ -36,7 +36,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/\/vision\//, /\/healthz/],
-        globPatterns: ['**/*.{html,js,css,webp,png,woff2,mp3,webmanifest}'],
+        globPatterns: ['**/*.{html,js,css,webp,png,woff2,mp3,mp4,webm,webmanifest}'],
         globIgnores: ['vision/**', 'notices/**'],
         runtimeCaching: [{
           urlPattern: ({ url, sameOrigin }) => sameOrigin &&

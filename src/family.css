@@ -23,13 +23,39 @@
 .family-panel section { padding-block: 1rem; }
 .family-panel section + section { border-top: 1px solid var(--color-rule); }
 .family-panel h3 { font-weight: 730; font-size: 1.18rem; margin-block: 0 .36rem; }
-.tracking-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; border-bottom: 1px solid var(--color-rule); padding-bottom: .55rem; margin-bottom: 1rem; }
+.family-panel .demo-switch { padding-block: .22rem; }
+.demo-switch .switch-row { font-size: 1.25rem; }
+.family-panel .readings { padding-top: .45rem; }
+.tracking-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding-bottom: .55rem; }
 .tracking-row h3 { margin-bottom: 0; }
 .live-indicator { display: inline-flex; align-items: center; gap: .48rem; }
 .live-indicator::before { content: ""; display: block; width: .69rem; height: .69rem; background: #007c67; border-radius: 50%; }
-.speed-reading { font-size: 2.3rem; font-weight: 750; line-height: 1.16; }
-.speed-chart { width: 100%; margin: .8rem auto; max-width: 32rem; }
+.face-mesh { display: block; width: 100%; height: auto; border-radius: .75rem; background: #0b273f; }
+.readings .angles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding-block: .6rem;
+  border-bottom: 1px solid var(--color-rule);
+  margin-bottom: .45rem;
+}
+.readings .angles > div { display: block; padding: 0 .25rem; }
+.readings .angles > div + div { border-top: 0; border-left: 1px solid var(--color-rule); padding-left: 1rem; }
+.readings .angles dd { font-size: clamp(1.45rem, 2.2vw, 2rem); font-weight: 730; line-height: 1.15; }
+.readings .angles dt { font-weight: 600; }
+.speed-reading { font-size: 2.3rem; font-weight: 750; line-height: 1.16; font-variant-numeric: tabular-nums; }
+.speed-chart { width: 100%; margin: .4rem auto .9rem; max-width: 32rem; }
 .speed-chart figcaption { text-align: center; font-size: 1rem; }
+.sway-chart { width: 100%; }
+.visibility-meter { border-block: 1px solid var(--color-rule); padding: .75rem 0 .5rem; margin-bottom: .5rem; }
+.visibility-meter h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem; }
+.visibility-meter [role=meter] { background: #dbe5e9; border-radius: 1rem; margin: .6rem 0 .3rem; }
+.visibility-meter [role=meter] > div { background: var(--color-teal); height: .7rem; border-radius: inherit; }
+.day-record { padding-top: .8rem; margin-bottom: .5rem; }
+.day-record time { font-weight: 700; color: var(--color-teal); overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  .visibility-meter [role=meter] { border: 1px solid CanvasText; }
+  .visibility-meter [role=meter] > div { background: Highlight; forced-color-adjust: none; }
+}
 .sample-label { background: #ffefcf; border-left: 4px solid #965705; font-weight: 760; padding: .65rem; margin-bottom: .75rem; text-transform: uppercase; }
 .family-panel dl > div { display: flex; flex-wrap: wrap; gap: .2rem .6rem; justify-content: space-between; padding-block: .25rem; }
 .family-panel dl > div + div { border-top: 1px solid #e2e8eb; }
@@ -58,7 +84,7 @@
 .family-panel :is(input, button, select) { scroll-margin-top: 7rem; }
 @media (min-width: 68rem) {
   .panel-heading { position: sticky; top: 0; z-index: 1; }
-  .workspace { --panel-width: clamp(22rem,31vw,29rem); }
+  .workspace { --panel-width: clamp(22rem,33.3vw,33rem); }
   .workspace.with-family, .split-target {
     display: grid;
     grid-template-columns: minmax(0,1fr) var(--panel-width);
@@ -86,12 +112,25 @@
     width: min(56rem, calc(100cqi - var(--panel-width) - 4rem));
     justify-self: end;
   }
-  .split-target .practice-view { width: 89%; max-width: 56rem; }
+  .split-target .practice-view { width: 91%; max-width: 62rem; }
 }
 @media (max-width: 67.99rem) {
   .family-panel { width: min(100%, 41rem); margin: 1.5rem auto 0; container-type: inline-size; }
   .with-family main { flex: none; }
   .mobile-help { display: flex; background: white; position: sticky; top: 0; z-index: 2; }
+}
+@media (min-width: 68rem) and (max-height: 900px) {
+  .family-panel .panel-heading { padding-block: .2rem; }
+  .family-panel .demo-switch { padding-block: 0; }
+  .family-panel .readings { padding-top: .25rem; }
+  .tracking-row { padding-bottom: .25rem; }
+  .face-mesh { height: clamp(6rem, 15svh, 10rem); object-fit: contain; }
+  .readings .angles { padding-block: .25rem; margin-bottom: .25rem; }
+  .readings .angles dd { font-size: 1.55rem; }
+  .speed-reading { font-size: 1.8rem; }
+  .speed-chart { margin-block: .2rem .4rem; }
+  .speed-chart svg { height: clamp(5rem, 12svh, 7.4rem); width: 100%; }
+  .visibility-meter { padding-block: .4rem; }
 }
 @media (max-width: 23rem) {
   .contact-form .action-row { flex-direction: column; }

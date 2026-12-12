@@ -3,15 +3,39 @@ import { MotionTracker, type MotionSample } from './angles'
 export interface FrameRequest {
   bitmap: ImageBitmap
   timestampMs: number
+  mesh?: boolean
+}
+
+export interface MeshTopology {
+  lines: Uint16Array
+  outline: Uint16Array
 }
 
 export type FaceReply =
-  | { type: 'ready' }
+  | ({ type: 'ready' } & MeshTopology)
   | { type: 'error' }
-  | { type: 'result'; tracked: boolean; sample: MotionSample | null }
+  | { type: 'result'; tracked: boolean; sample: MotionSample | null; mesh?: { points: Float32Array, aspect: number } }
 
-function reply(message: FaceReply) {
-  self.postMessage(message)
+function reply(message: FaceReply, transfer?: Transferable[]) {
+  if (transfer) self.postMessage(message, { transfer })
+  else self.postMessage(message)
+}
+
+function edges(connections: { start: number, end: number }[]) {
+  return new Uint16Array(connections.flatMap(({ start, end }) => [start, end]))
+}
+
+// The drawer only needs normalized image coordinates. Exclude depth, scores and pixels.
+function meshPoints(landmarks?: { x: number, y: number }[]) {
+  if (landmarks?.length !== 478) return
+  const points = new Float32Array(landmarks.length * 2)
+  for (let i = 0; i < landmarks.length; i++) {
+    const { x, y } = landmarks[i]
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return
+    points[2 * i] = x
+    points[2 * i + 1] = y
+  }
+  return points
 }
 
 async function initialize() {
@@ -42,18 +66,31 @@ async function initialize() {
     outputFacialTransformationMatrixes: true,
   })
   const tracker = new MotionTracker()
-  self.onmessage = ({ data: { bitmap, timestampMs } }: MessageEvent<FrameRequest>) => {
+  self.onmessage = ({ data: { bitmap, timestampMs, mesh } }: MessageEvent<FrameRequest>) => {
     try {
       const result = landmarker.detectForVideo(bitmap, timestampMs)
       const sample = tracker.measure(result.facialTransformationMatrixes[0], timestampMs)
-      reply({ type: 'result', tracked: tracker.tracking, sample })
+      const data = { type: 'result', tracked: tracker.tracking, sample } as const
+      const points = mesh && sample && meshPoints(result.faceLandmarks[0])
+      if (points && bitmap.width > 0 && bitmap.height > 0) {
+        reply({ ...data, mesh: { points, aspect: bitmap.width / bitmap.height } }, [points.buffer])
+      } else {
+        reply(data)
+      }
     } catch {
       reply({ type: 'error' })
     } finally {
       bitmap.close()
     }
   }
-  reply({ type: 'ready' })
+  // Index buffers are constant for the entire session and contain no face data.
+  const lines = edges(FaceLandmarker.FACE_LANDMARKS_TESSELATION)
+  const outline = edges([
+    ...FaceLandmarker.FACE_LANDMARKS_CONTOURS,
+    ...FaceLandmarker.FACE_LANDMARKS_LEFT_IRIS,
+    ...FaceLandmarker.FACE_LANDMARKS_RIGHT_IRIS,
+  ])
+  reply({ type: 'ready', lines, outline }, [lines.buffer, outline.buffer])
 }
 
 void initialize().catch(() => reply({ type: 'error' }))

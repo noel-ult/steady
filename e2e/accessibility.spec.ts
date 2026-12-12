@@ -44,6 +44,8 @@ for (const language of ['en', 'ml']) {
     await checkScreen(page, 'help with contact')
     await page.locator('button.secondary').click()
     await page.locator('.mode-card.standing').click()
+    await checkScreen(page, 'intentions')
+    await page.locator('.intention').last().click()
     await checkScreen(page, 'standing')
   })
 }
