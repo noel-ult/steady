@@ -7,7 +7,7 @@ import type { Phase } from '../types'
 
 const cueByPhase: Record<Phase, Cue> = {
   home: 'home', prepare: 'prepare', focus: 'focus', rest: 'rest',
-  feet: 'feet', settle: 'settle', check: 'steady', rise: 'rise',
+  choose: 'choose', buffer: 'choose', settle: 'settle', check: 'steady', rise: 'rise',
   done: 'complete', unwell: 'unwell',
 }
 
@@ -71,6 +71,7 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
 
   useLayoutEffect(() => { document.documentElement.lang = locale }, [locale])
   const { phase, paused } = session
+  const cue = phase === 'buffer' && session.intention ? session.intention : cueByPhase[phase]
   const slower = slowerVisible(session)
   useLayoutEffect(() => {
     if (phase === 'unwell' || phase === 'home') stopVoice()
@@ -79,8 +80,8 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
 
   useLayoutEffect(() => {
     if (!sound || paused || !active.current || document.hidden) audio.current?.stop()
-    else audio.current?.play(locale, cueByPhase[phase])
-  }, [locale, sound, phase, paused])
+    else audio.current?.play(locale, cue)
+  }, [locale, sound, cue, paused])
 
   useLayoutEffect(() => {
     if (sound && slower) {
@@ -116,12 +117,13 @@ export function useGuidance(session: Session, send: (intent: Intent) => void) {
     remember('sound', !sound)
     setSound(!sound)
   }
-  function repeat(cue: Cue = cueByPhase[phase]) {
-    if (sound && !paused) audio.current?.play(locale, cue)
+  function repeat(request: Cue = cue) {
+    if (sound && !paused) audio.current?.play(locale, request)
   }
 
   return {
     locale, sound, voiceEnabled, listening, voiceAvailable: supportsLocalVoice(),
     audioFailed, voiceFailed, toggleSound, toggleVoice, changeLocale, unlock, repeat,
+    quiet: () => audio.current?.stop(),
   }
 }

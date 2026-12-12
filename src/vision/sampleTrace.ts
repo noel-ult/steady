@@ -1,29 +1,28 @@
-import { MotionTracker, type MotionSample } from './angles'
+import { MotionTracker, POSE_ALPHA, type MotionSample } from './angles'
 
-// Synthetic yaw keyframes [milliseconds, degrees]. Both fast passages use
-// small alternating turns, with a quiet interval between them.
-const keyframes = [
-  [0, 0], [1000, 8], [2000, -8],
-  [2500, 27], [3000, -8],
-  [4000, 3], [5100, -5], [6200, 0],
-  [6700, -31], [7700, 31], [8700, -31], [9400, 12],
-  [10000, 5],
-]
-
+// Deterministic synthetic pose sequence for the chart when no camera or video
+// decoder is available. Nothing in this test trace is a movement instruction.
 export function sampleTrace(): MotionSample[] {
   const tracker = new MotionTracker()
   const samples: MotionSample[] = []
-  let segment = 1
-  for (let timestampMs = 0; timestampMs <= 10000; timestampMs += 100) {
-    if (timestampMs > keyframes[segment][0]) segment++
-    const [start, from] = keyframes[segment - 1]
-    const [end, to] = keyframes[segment]
-    const angle = (from + (to - from) * (timestampMs - start) / (end - start)) * Math.PI / 180
-    const c = Math.cos(angle)
-    const s = Math.sin(angle)
+  let angle = 0
+  let previousYaw = 14, previousPitch = 0
+  for (let timestampMs = 0; timestampMs <= 10_000; timestampMs += 100) {
+    const fast = (timestampMs >= 2_200 && timestampMs <= 2_900) ||
+      (timestampMs >= 6_400 && timestampMs <= 9_200)
+    if (timestampMs) angle += fast ? 0.4 : 0.025
+    const yaw = 14 * Math.cos(angle), pitch = 14 * Math.sin(angle)
+
+    // Invert the filter for this known path so both the short and sustained
+    // intervals are repeatable. Run the resulting matrices through the real tracker.
+    const y = (previousYaw + (yaw - previousYaw) / POSE_ALPHA) * Math.PI / 180
+    const x = (previousPitch + (pitch - previousPitch) / POSE_ALPHA) * Math.PI / 180
+    previousYaw = yaw
+    previousPitch = pitch
+    const cy = Math.cos(y), sy = Math.sin(y), cx = Math.cos(x), sx = Math.sin(x)
     const sample = tracker.measure({
       rows: 4, columns: 4,
-      data: [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1],
+      data: [cy, 0, -sy, 0, sy * sx, cx, cy * sx, 0, sy * cx, -sx, cy * cx, 0, 0, 0, 0, 1],
     }, timestampMs)
     if (sample) samples.push(sample)
   }

@@ -7,6 +7,27 @@ interface Props {
   thresholdVisible: boolean
 }
 
+// Keep degrees separate from degrees per second. The numeric value remains
+// accessible in the adjacent definition list, with no live announcements per frame.
+export function SwayChart({ samples }: Pick<Props, 'samples'>) {
+  const latest = samples.at(-1)
+  if (!latest) return null
+  const max = Math.max(1, Math.ceil(Math.max(...samples.map(s => s.swayDeg))))
+  const points = samples.map(s => {
+    const x = 40 + (10_000 + s.timestampMs - latest.timestampMs) * 348 / 10_000
+    const y = 63 - s.swayDeg * 52 / max
+    return x.toFixed(1) + ',' + y.toFixed(1)
+  }).join(' ')
+  return (
+    <svg className="sway-chart" viewBox="0 0 400 78" aria-hidden="true">
+      <text x="32" y="16" textAnchor="end" fontSize="14" fill="currentColor">{max}°</text>
+      <text x="32" y="68" textAnchor="end" fontSize="14" fill="currentColor">0°</text>
+      <path d="M40 11H388 M40 37H388 M40 63H388" stroke="#c6d4dc" />
+      <polyline points={points} stroke="#174e49" strokeWidth="3" strokeLinejoin="round" fill="none" />
+    </svg>
+  )
+}
+
 export function VelocityChart({ samples, label, thresholdVisible }: Props) {
   const max = Math.ceil(Math.max(60, ...samples.map(s => s.filteredSpeedDps)) / 20) * 20
   const lastTime = samples.at(-1)?.timestampMs ?? 0

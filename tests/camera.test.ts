@@ -2,26 +2,31 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startCamera } from '../src/vision/camera'
 import type { FaceReply, FrameRequest } from '../src/vision/face.worker'
 
+const topology = { lines: new Uint16Array([0, 1]), outline: new Uint16Array([1, 2, 469, 470, 474, 475]) }
+const initialized: FaceReply = { type: 'ready', ...topology }
+
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.useRealTimers()
   vi.doUnmock('@mediapipe/tasks-vision')
 })
 
-it('restricts worker fetch before model startup and returns only motion samples', async () => {
+it('restricts worker fetch, transfers static topology once and sends only requested mesh data', async () => {
   const origin = 'https://steady.test'
   const base = `${origin}${import.meta.env.BASE_URL}vision/v1`
   const fetch = vi.fn(async () => new Response())
-  let initialized!: () => void
-  const ready = new Promise<void>(resolve => { initialized = resolve })
+  let resolveReady!: () => void
+  const ready = new Promise<void>(resolve => { resolveReady = resolve })
   const scope = {
     fetch, location: { origin },
-    postMessage: vi.fn((_message: FaceReply) => initialized()),
+    postMessage: vi.fn((_message: FaceReply, _options?: StructuredSerializeOptions) => resolveReady()),
     onmessage: (_message: { data: FrameRequest }) => {},
   }
   vi.stubGlobal('self', scope)
+  const landmarks = Array.from({ length: 478 }, (_, i) => ({ x: i / 477, y: 0.5, z: -0.2 }))
   const detectForVideo = vi.fn(() => ({
-    faceLandmarks: [[{ x: 0, y: 1 }]],
+    faceLandmarks: [landmarks],
     facialTransformationMatrixes: [{
       rows: 4, columns: 4,
       data: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
@@ -30,11 +35,20 @@ it('restricts worker fetch before model startup and returns only motion samples'
   const forVisionTasks = vi.fn()
   const createFromOptions = vi.fn(async () => ({ detectForVideo }))
   vi.doMock('@mediapipe/tasks-vision', () => ({
-    FilesetResolver: { forVisionTasks }, FaceLandmarker: { createFromOptions },
+    FilesetResolver: { forVisionTasks },
+    FaceLandmarker: {
+      createFromOptions,
+      FACE_LANDMARKS_TESSELATION: [{ start: 0, end: 1 }],
+      FACE_LANDMARKS_CONTOURS: [{ start: 1, end: 2 }],
+      FACE_LANDMARKS_LEFT_IRIS: [{ start: 469, end: 470 }],
+      FACE_LANDMARKS_RIGHT_IRIS: [{ start: 474, end: 475 }],
+    },
   }))
   await import('../src/vision/face.worker')
   await ready
-  expect(scope.postMessage).toHaveBeenCalledWith({ type: 'ready' })
+  expect(scope.postMessage).toHaveBeenCalledWith(initialized, {
+    transfer: [topology.lines.buffer, topology.outline.buffer],
+  })
   expect(forVisionTasks).toHaveBeenCalledWith(`${base}/wasm`, true)
   expect(createFromOptions).toHaveBeenCalledWith(undefined, expect.objectContaining({
     runningMode: 'VIDEO', numFaces: 1, outputFacialTransformationMatrixes: true,
@@ -47,10 +61,10 @@ it('restricts worker fetch before model startup and returns only motion samples'
   await guarded(`${base}/face_landmarker.task`)
   expect(fetch).toHaveBeenCalledWith(expect.any(Request), { redirect: 'error', mode: 'same-origin' })
 
-  function frame(timestampMs: number) {
+  function frame(timestampMs: number, mesh = false) {
     const close = vi.fn()
-    const bitmap = { close } as unknown as ImageBitmap
-    scope.onmessage({ data: { bitmap, timestampMs } })
+    const bitmap = { close, width: 640, height: 480 } as ImageBitmap
+    scope.onmessage({ data: { bitmap, timestampMs, mesh } })
     expect(close).toHaveBeenCalledOnce()
   }
   frame(0)
@@ -58,10 +72,26 @@ it('restricts worker fetch before model startup and returns only motion samples'
   frame(100)
   expect(scope.postMessage).toHaveBeenLastCalledWith({
     type: 'result', tracked: true,
-    sample: { timestampMs: 100, yawDeg: 0, yawSpeedDps: 0, totalSpeedDps: 0, filteredSpeedDps: 0 },
+    sample: expect.objectContaining({ timestampMs: 100, yawDeg: 0, yawSpeedDps: 0, totalSpeedDps: 0, filteredSpeedDps: 0 }),
   })
+  frame(200, true)
+  const [result, options] = scope.postMessage.mock.calls.at(-1)!
+  if (result.type !== 'result' || !result.mesh) throw new Error('Missing mesh')
+  const { points, aspect } = result.mesh
+  expect(points).toHaveLength(956)
+  expect([points[0], points[1], points[954], points[955]]).toEqual([0, 0.5, 1, 0.5])
+  expect(aspect).toBeCloseTo(4 / 3)
+  expect(options?.transfer).toEqual([points.buffer])
+  expect(result).not.toHaveProperty('lines')
+  expect(result).not.toHaveProperty('bitmap')
+  frame(300)
+  expect(scope.postMessage.mock.calls.at(-1)![0]).not.toHaveProperty('mesh')
+  landmarks[10].x = NaN
+  frame(400, true)
+  expect(scope.postMessage.mock.calls.at(-1)![0]).toMatchObject({ type: 'result', tracked: true })
+  expect(scope.postMessage.mock.calls.at(-1)![0]).not.toHaveProperty('mesh')
   detectForVideo.mockImplementationOnce(() => { throw new Error('Model failed') })
-  frame(200)
+  frame(500)
   expect(scope.postMessage).toHaveBeenLastCalledWith({ type: 'error' })
 })
 
@@ -96,10 +126,10 @@ function camera() {
   function emit(data: FaceReply) {
     worker.onmessage({ data })
   }
-  async function ready() {
-    const stop = startCamera(callbacks)
+  async function ready(options: Partial<Parameters<typeof startCamera>[0]> = {}) {
+    const stop = startCamera({ ...callbacks, ...options })
     await vi.advanceTimersByTimeAsync(0)
-    emit({ type: 'ready' })
+    emit(initialized)
     return stop
   }
   function capture(captureTime?: number, mediaTime = performance.now() / 1000) {
@@ -115,14 +145,63 @@ function camera() {
 
 const seed: FaceReply = { type: 'result', tracked: true, sample: null }
 const missing: FaceReply = { type: 'result', tracked: false, sample: null }
-function measured(timestampMs = performance.now()): FaceReply {
+function measured(timestampMs = performance.now()) {
   return {
     type: 'result', tracked: true,
-    sample: { timestampMs, yawDeg: 4, yawSpeedDps: 40, totalSpeedDps: 40, filteredSpeedDps: 40 },
-  }
+    sample: {
+      timestampMs, yawDeg: 4, pitchDeg: 1, smoothedYawDeg: 2, smoothedPitchDeg: 0.5, swayDeg: 0.2,
+      yawSpeedDps: 40, totalSpeedDps: 40, filteredSpeedDps: 40,
+    },
+  } satisfies FaceReply
 }
 
 describe('camera lifecycle', () => {
+  it('only hands a mesh to an open drawer, including when it closes during inference', async () => {
+    const c = camera()
+    let open = false
+    const onMesh = vi.fn()
+    const stop = await c.ready({ wantsMesh: () => open, onMesh })
+    const mesh = { points: new Float32Array(956), aspect: 1.25 }
+    await c.capture()
+    expect(c.worker.postMessage.mock.calls[0][0]).not.toHaveProperty('mesh')
+    c.emit(seed)
+    open = true
+    vi.advanceTimersByTime(100)
+    await c.capture()
+    expect(c.worker.postMessage.mock.calls[1][0].mesh).toBe(true)
+    c.emit({ ...measured(), mesh })
+    expect(onMesh).toHaveBeenCalledWith({ ...topology, ...mesh })
+    vi.advanceTimersByTime(100)
+    await c.capture()
+    open = false
+    c.emit({ ...measured(), mesh })
+    expect(onMesh.mock.calls).toEqual([[{ ...topology, ...mesh }], [null]])
+    expect(c.callbacks.onSample).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
+  it.each(['lost', 'stale', 'stop'])('clears the mesh on %s', async reason => {
+    const c = camera()
+    const onMesh = vi.fn()
+    const stop = await c.ready({ wantsMesh: () => true, onMesh })
+    await c.capture()
+    const mesh = { points: new Float32Array(956), aspect: 1.25 }
+    c.emit({ ...measured(), mesh })
+    if (reason === 'lost') {
+      vi.advanceTimersByTime(100)
+      await c.capture()
+      c.emit(missing)
+    } else if (reason === 'stale') {
+      vi.advanceTimersByTime(251)
+    } else {
+      stop()
+    }
+    expect(onMesh).toHaveBeenLastCalledWith(null)
+    stop()
+    c.emit({ ...measured(), mesh })
+    expect(onMesh).toHaveBeenCalledTimes(2)
+  })
+
   it('uses a silent front camera, one transferable at a time and the capture clock', async () => {
     const c = camera()
     const stop = await c.ready()
@@ -297,5 +376,147 @@ describe('camera lifecycle', () => {
     vi.advanceTimersByTime(1)
     expect(c.callbacks.onStatus).toHaveBeenLastCalledWith('lost', 'tracking')
     stop()
+  })
+})
+
+function demoCamera() {
+  const c = camera()
+  const video = Object.assign(c.video, {
+    src: '', loop: false, load: vi.fn(), currentTime: 0,
+    onended: null as (() => void) | null, onerror: null as (() => void) | null,
+    canPlayType: vi.fn((_codec: string) => 'probably'),
+    removeAttribute: vi.fn((name: string) => { if (name === 'src') video.src = '' }),
+  })
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('clip'))
+  vi.stubGlobal('fetch', fetch)
+  const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:demo')
+  const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  return { ...c, video, fetch, create, revoke }
+}
+
+describe('demo video', () => {
+  it('plays a whole, local, silent video without camera APIs and keeps timestamps monotonic across loops', async () => {
+    const c = demoCamera()
+    vi.stubGlobal('navigator', {})
+    const stop = await c.ready({ demo: true })
+    const signal = c.fetch.mock.calls[0][1].signal
+    expect(c.fetch).toHaveBeenCalledWith(`${import.meta.env.BASE_URL}demo/attention.webm`,
+      { mode: 'same-origin', redirect: 'error', signal })
+    expect(c.getUserMedia).not.toHaveBeenCalled()
+    expect(c.video).toMatchObject({ muted: true, playsInline: true, loop: true, src: 'blob:demo', srcObject: null })
+    vi.advanceTimersByTime(100)
+    await c.capture(15933, 15.933)
+    c.emit(seed)
+    vi.advanceTimersByTime(70)
+    await c.capture(0, 0)
+    expect(c.worker.postMessage.mock.calls.map(([frame]) => frame.timestampMs)).toEqual([100, 170])
+    c.emit(measured())
+    expect(c.callbacks.onStatus).toHaveBeenLastCalledWith('live')
+    stop()
+    stop()
+    expect(signal?.aborted).toBe(true)
+    expect(c.revoke).toHaveBeenCalledExactlyOnceWith('blob:demo')
+    expect(c.video.src).toBe('')
+    expect(c.video.pause).toHaveBeenCalledOnce()
+    expect(c.video.load).toHaveBeenCalledOnce()
+    expect(c.worker.terminate).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('skips a frozen demo frame and resumes at the loop boundary on the animation frame fallback', async () => {
+    const c = demoCamera()
+    Reflect.deleteProperty(c.video, 'requestVideoFrameCallback')
+    let callback!: FrameRequestCallback
+    const cancel = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', (next: FrameRequestCallback) => { callback = next; return 42 })
+    vi.stubGlobal('cancelAnimationFrame', cancel)
+    const stop = await c.ready({ demo: true })
+    c.video.currentTime = 15.9
+    await callback(performance.now())
+    c.emit(seed)
+    vi.advanceTimersByTime(80)
+    await callback(performance.now())
+    expect(c.createBitmap).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(80)
+    c.video.currentTime = 0
+    await callback(performance.now())
+    expect(c.worker.postMessage.mock.calls.map(([frame]) => frame.timestampMs)).toEqual([0, 160])
+    c.emit(measured())
+    stop()
+    expect(cancel).toHaveBeenCalledWith(42)
+    expect(c.revoke).toHaveBeenCalledOnce()
+  })
+
+  it.each(['onended', 'onerror'] as const)('closes a failed demo on %s and uses timed mode', async event => {
+    const c = demoCamera()
+    const stop = await c.ready({ demo: true })
+    c.video[event]?.()
+    expect(c.callbacks.onStatus).toHaveBeenLastCalledWith('timed', 'unavailable')
+    expect(c.getUserMedia).not.toHaveBeenCalled()
+    expect(c.worker.terminate).toHaveBeenCalledOnce()
+    expect(c.video.src).toBe('')
+    expect(c.video[event]).toBeNull()
+    stop()
+    expect(c.revoke).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('uses the other codec when a browser reports support but rejects playback', async () => {
+    const c = demoCamera()
+    c.video.play.mockRejectedValueOnce(new DOMException('Unsupported format', 'NotSupportedError'))
+    const stop = await c.ready({ demo: true })
+    expect(c.getUserMedia).not.toHaveBeenCalled()
+    expect(c.fetch.mock.calls[1][0]).toBe(`${import.meta.env.BASE_URL}demo/attention.mp4`)
+    expect(c.revoke).toHaveBeenCalledOnce()
+    expect(c.Worker).toHaveBeenCalledOnce()
+    stop()
+    expect(c.revoke).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses timed mode without a permission request if no complete clip is available', async () => {
+    const c = demoCamera()
+    c.video.canPlayType.mockImplementation(mime => mime.includes('mp4') ? 'probably' : '')
+    c.fetch.mockResolvedValue(new Response('partial', { status: 206 }))
+    startCamera({ ...c.callbacks, demo: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(c.getUserMedia).not.toHaveBeenCalled()
+    expect(c.callbacks.onStatus).toHaveBeenLastCalledWith('timed', 'unavailable')
+    expect(c.fetch).toHaveBeenCalledOnce()
+    expect(c.create).not.toHaveBeenCalled()
+    expect(c.Worker).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('aborts an in-progress download and discards its late response', async () => {
+    const c = demoCamera()
+    let finish!: (r: Response) => void
+    c.fetch.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const stop = startCamera({ ...c.callbacks, demo: true })
+    stop()
+    expect(c.fetch.mock.calls[0][1].signal?.aborted).toBe(true)
+    finish(new Response('late'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(c.getUserMedia).not.toHaveBeenCalled()
+    expect(c.create).not.toHaveBeenCalled()
+    expect(c.video.play).not.toHaveBeenCalled()
+    expect(c.Worker).not.toHaveBeenCalled()
+    expect(c.callbacks.onStatus.mock.calls).toEqual([['loading']])
+  })
+
+  it('detaches a pending player on timeout and ignores late playback', async () => {
+    const c = demoCamera()
+    let finish!: () => void
+    c.video.play.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    startCamera({ ...c.callbacks, demo: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(c.video.src).toBe('blob:demo')
+    vi.advanceTimersByTime(12_000)
+    finish()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(c.video.src).toBe('')
+    expect(c.revoke).toHaveBeenCalledOnce()
+    expect(c.Worker).not.toHaveBeenCalled()
+    expect(c.callbacks.onStatus).toHaveBeenLastCalledWith('timed', 'unavailable')
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

@@ -88,7 +88,8 @@ test('a sustained speed signal triggers the spoken cue and early rest only after
       }
       postMessage({ bitmap, timestampMs }: { bitmap: ImageBitmap, timestampMs: number }) {
         bitmap.close()
-        const sample = { timestampMs, yawDeg: 0, filteredSpeedDps: 60, yawSpeedDps: 60, totalSpeedDps: 60 }
+        const sample = { timestampMs, yawDeg: 0, pitchDeg: 0, smoothedYawDeg: 0, smoothedPitchDeg: 0,
+          swayDeg: 0, filteredSpeedDps: 60, yawSpeedDps: 60, totalSpeedDps: 60 }
         this.onmessage?.(new MessageEvent('message', { data: { type: 'result', tracked: true, sample } }))
       }
       terminate() { this.onmessage = undefined }
@@ -153,11 +154,56 @@ test.describe('MediaPipe with a fixture camera', () => {
     await expect(panel.getByText('Live', { exact: true })).toBeVisible()
     await expect(panel.locator('.speed-reading')).toHaveText(/^\d+\.\d °\/s$/)
     await expect(panel.getByText(/^\d+ fps$/)).toBeVisible()
+    await expect(panel.locator('.face-mesh')).toBeVisible()
+    const leaves = page.getByRole('button', { name: 'Show moving leaves' })
+    await expect(leaves).toBeVisible()
+    await expect(page.locator('.leaves')).toHaveCount(0)
+    await leaves.click()
+    await expect.poll(async () => Number(await panel.getByRole('meter').getAttribute('aria-valuenow')),
+      { timeout: 10_000 }).toBeGreaterThan(30)
+    await page.getByRole('button', { name: 'Hide leaves' }).click()
+    await expect(page.locator('.leaves')).toHaveCount(0)
+    await expect(panel.getByRole('meter')).toHaveAttribute('aria-valuenow', '0')
     expect(await videoState(page)).toBe('live')
     await page.getByRole('main').getByRole('button', { name: /dizzy/ }).click()
     await expect(page.getByRole('heading', { name: 'Sit or lie down safely.' })).toBeVisible()
     await expect.poll(() => videoState(page)).toBe('ended')
     await expect(panel).toHaveCount(0)
+    await expect(page.locator('.face-mesh, .anchor-letter')).toHaveCount(0)
+    const journal = await page.evaluate(() => JSON.parse(localStorage.getItem('steady:journal:v1')!))
+    expect(journal.days[0].sessions).toBe(1)
+    expect(journal.days[0].trackedSeconds).toBeGreaterThan(1)
     expect(external).toEqual([])
+  })
+
+  test('the Malayalam target stays fixed with live tracking, leaf controls and the drawer', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('.sound').click()
+    await enableCamera(page)
+    await expect(page.locator('#camera-help')).toHaveText('Camera · Live', { timeout: 15_000 })
+    await page.locator('.language').click()
+    await page.locator('main .action.primary').click()
+    // Chromium can round a percentage layout by 1/64th of a CSS pixel.
+    // Compare the rendered pixel bounds, just as for the timer-only path.
+    const anchorPixels = () => page.locator('.anchor-letter').evaluate(e => {
+      const { x, y, width, height } = e.getBoundingClientRect()
+      return [x, y, width, height].map(n => Math.round(n * devicePixelRatio))
+    })
+    const control = page.locator('.leaf-control')
+    await page.evaluate(() => document.fonts.ready)
+    for (const [width, height] of [[320, 568], [390, 844], [1280, 720], [1366, 768]]) {
+      await page.setViewportSize({ width, height })
+      await expect(control).toBeVisible()
+      const position = await anchorPixels()
+      await control.click()
+      expect(await anchorPixels()).toEqual(position)
+      await page.locator('#toggle-family').click()
+      expect(await anchorPixels()).toEqual(position)
+      await expect(page.locator('main .help-button')).toBeInViewport({ ratio: 0.99 })
+      await page.locator('#toggle-family').click()
+      await control.click()
+    }
+    await page.locator('main .help-button').click()
+    await expect(page.locator('.leaves, .face-mesh')).toHaveCount(0)
   })
 })

@@ -1,9 +1,13 @@
 import type { Locale } from './audio'
+import type { Intention } from '../types'
 
-export type Command = 'practice' | 'standing' | 'unwell' | 'stop' | 'start' | 'pause' | 'resume'
+export type Command = Intention | 'practice' | 'standing' | 'unwell' | 'stop' | 'start' | 'pause' | 'resume'
 
 // Only whole utterances can navigate. In particular, "don't stand up" is not a command.
 const phrases: Record<Command, string[]> = {
+  water: ['water', 'drink water', 'വെള്ളം', 'വെള്ളം കുടിക്കണം'],
+  medicine: ['medicine', 'medication', 'മരുന്ന്', 'മരുന്ന് കഴിക്കണം'],
+  restroom: ['restroom', 'rest room', 'bathroom', 'toilet', 'ശുചിമുറി', 'ടോയ്ലറ്റ്', 'ടോയ്‌ലറ്റ്'],
   practice: [
     'practice', 'practise', 'start practice', 'exercise', 'im feeling okay', 'i am feeling okay',
     'പരിശീലനം', 'പരിശീലിക്കാം', 'പ്രാക്ടീസ്', 'എനിക്ക് സുഖമാണ്',

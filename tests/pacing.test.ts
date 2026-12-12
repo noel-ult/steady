@@ -3,7 +3,8 @@ import { createPacer } from '../src/session/pacing'
 import { sampleTrace } from '../src/vision/sampleTrace'
 
 function point(timestampMs: number, filteredSpeedDps: number) {
-  return { timestampMs, filteredSpeedDps, yawDeg:0, totalSpeedDps:filteredSpeedDps, yawSpeedDps:filteredSpeedDps }
+  return { timestampMs, filteredSpeedDps, yawDeg:0, pitchDeg:0, smoothedYawDeg:0, smoothedPitchDeg:0,
+    swayDeg:0, totalSpeedDps:filteredSpeedDps, yawSpeedDps:filteredSpeedDps }
 }
 
 describe('pacing', () => {

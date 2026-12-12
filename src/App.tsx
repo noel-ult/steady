@@ -12,12 +12,12 @@ import { strings } from './accessibility/translations'
 import { CONTACT_KEY, readContact, saveContact, type Contact } from './family/contact'
 
 export function App() {
-  const { session, send, history } = useSession()
+  const [showFamily, setShowFamily] = useState(false)
+  const { session, send, history, reducedMotion, journal, logFailed, clearLog } = useSession(showFamily)
   const guidance = useGuidance(session, send)
   const { locale, voiceEnabled, sound, repeat } = guidance
   const t = strings[locale]
   const mode = modeFor(session.phase)
-  const [showFamily, setShowFamily] = useState(false)
   const [contact, setContact] = useState(readContact)
   const volatileContact = useRef(false)
   useEffect(() => {
@@ -37,11 +37,26 @@ export function App() {
   const familyAllowed = mode === 'home' || mode === 'practice'
   const familyOpen = familyAllowed && showFamily
   const screen = session.phase === 'rest' ? 'focus' :
-    session.phase === 'settle' || session.phase === 'check' ? 'feet' : session.phase
+    session.phase === 'settle' || session.phase === 'check' ? 'buffer' : session.phase
   const previous = useRef({ familyOpen, screen })
   const main = useRef<HTMLElement>(null)
   const activePractice = screen === 'focus'
   const [startedWithPanel, setStartedWithPanel] = useState(false)
+
+  useEffect(() => {
+    if (!familyAllowed) return
+    function shortcut(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.key === 'Escape') return setShowFamily(false)
+      if (!event.shiftKey || event.key.toLowerCase() !== 'd') return
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable ||
+        event.target.closest('input, textarea, select, [role="textbox"]'))) return
+      event.preventDefault()
+      setShowFamily(open => !open)
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [familyAllowed])
 
   useLayoutEffect(() => {
     if (!familyAllowed) setShowFamily(false)
@@ -68,8 +83,7 @@ export function App() {
   }
 
   return (
-    <div className="app" lang={locale} data-mode={mode} onClickCapture={guidance.unlock}
-      onKeyDown={event => { if (familyOpen && event.key === 'Escape') setShowFamily(false) }}>
+    <div className="app" lang={locale} data-mode={mode} onClickCapture={guidance.unlock}>
       <Header
         locale={locale} changeLocale={guidance.changeLocale}
         sound={sound} toggleSound={guidance.toggleSound}
@@ -81,11 +95,12 @@ export function App() {
       <div className={'workspace' + (familyOpen ? ' with-family' : '') + (activePractice ? (startedWithPanel ? ' split-target' : ' fixed-target') : '')}>
         <main ref={main}>
           {mode === 'home' && <Home t={t} choose={type => send({ type })} />}
-          {mode === 'practice' && <Practice t={t} history={familyOpen ? history : undefined} session={session} send={send} repeat={sound ? repeat : undefined} />}
+          {mode === 'practice' && <Practice t={t} history={history} reducedMotion={reducedMotion} session={session} send={send} repeat={sound ? repeat : undefined} />}
           {mode === 'standing' && <Standing t={t} session={session} send={send} repeat={sound ? repeat : undefined} />}
-          {mode === 'unwell' && <Unwell t={t} contact={contact} home={() => send({ type: 'home' })} speak={sound ? repeat : undefined} />}
+          {mode === 'unwell' && <Unwell t={t} contact={contact} home={() => send({ type: 'home' })} speak={sound ? repeat : undefined} quiet={guidance.quiet} />}
         </main>
         {familyOpen && <FamilyView t={t} session={session} history={history} close={() => setShowFamily(false)} unwell={() => send({ type: 'unwell' })}
+          toggleDemo={() => send({ type: 'demo' })} reducedMotion={reducedMotion} journal={journal} logFailed={logFailed} clearLog={clearLog}
           toggleCoaching={() => send({ type: 'coaching' })} contact={contact} save={save}
           voiceAvailable={guidance.voiceAvailable} voiceFailed={guidance.voiceFailed}
           listening={voiceEnabled} toggleVoice={guidance.toggleVoice} />}

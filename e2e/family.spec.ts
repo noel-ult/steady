@@ -35,6 +35,15 @@ test('validates a contact, opens help with an SMS draft and observes another tab
   await page.locator('.mode-card.unwell').click()
   const message = page.getByRole('link', { name: 'Message family' })
   await expect(message).toHaveAttribute('href', 'sms:' + number + '?body=' + draft)
+  // Prevent the external navigation. Check that the handoff stops prompts
+  // without sending the draft or starting a call.
+  await message.evaluate(link => link.addEventListener('click', event => event.preventDefault(), { once: true }))
+  const audio: string[] = []
+  page.on('request', request => {
+    if (request.url().endsWith('/send.mp3') && !request.serviceWorker()) audio.push(request.url())
+  })
+  await message.click()
+  expect(audio).toEqual([])
   await expect(page.getByRole('link', { name: 'Call family' })).toHaveAttribute('href', 'tel:' + number)
   await expect(page.locator('main')).toContainText('Tap Send in the next app.')
   const other = await context.newPage()
@@ -60,7 +69,7 @@ test('WhatsApp handoff includes the selected language, no telemetry or extra dat
   await expect(page.locator('.message-fallback')).toContainText(text)
 })
 
-test('Apple SMS shows a copyable draft first and never promises a prefilled message', async ({ page }) => {
+test('Apple SMS keeps the emergency link reachable and explains copying a draft', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' }))
   await page.goto('/')
   await saveContact(page, 'sms')
@@ -69,4 +78,44 @@ test('Apple SMS shows a copyable draft first and never promises a prefilled mess
   await expect(page.locator('.message-fallback')).toContainText(decodeURIComponent(draft))
   await expect(page.locator('main')).toContainText('Paste the message in the next app, then tap Send.')
   await expect(page.getByRole('button', { name: 'Copy message' })).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.locator('.language').click()
+  await expect(page.locator('a[href="tel:112"]')).toBeInViewport({ ratio: 0.99 })
+})
+
+test.describe('local orientation and expiry', () => {
+  test.use({ timezoneId: 'Asia/Kolkata' })
+
+  test('shows the local day and period in both languages without inferring a location', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-12T11:59:35+05:30') })
+    await page.goto('/')
+    await page.locator('.mode-card.unwell').click()
+    const orientation = page.locator('.orientation')
+    await expect(orientation).toHaveText('Saturday morning')
+    await page.clock.fastForward(65_000)
+    await expect(orientation).toHaveText('Saturday afternoon')
+    await page.locator('.language').click()
+    await expect(orientation).toHaveText('ശനിയാഴ്ച ഉച്ചയ്ക്ക്')
+    await page.clock.fastForward(13 * 3600_000)
+    await expect(orientation).toHaveText('ഞായറാഴ്ച രാത്രി')
+    await expect(page.locator('main [role=timer]')).toHaveCount(0)
+  })
+
+  test('the seventh day and baseline expire at local midnight with the drawer open', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-12T23:59:35+05:30') })
+    await page.addInitScript(() => {
+      localStorage.setItem('steady:journal:v1', JSON.stringify({
+        baselineDay: '2026-12-06', baseline: 2.5,
+        days: [{ day: '2026-12-06', sessions: 1, seconds: 120, trackedSeconds: 115, reductions: 1 }],
+      }))
+    })
+    await page.goto('/')
+    await page.locator('#toggle-family').click()
+    const log = page.locator('.practice-log')
+    await expect(log).toContainText('2026-12-06')
+    await expect(log).toContainText('2.5 °/s')
+    await page.clock.fastForward(30_000)
+    await expect(log).toContainText('No practices saved')
+    expect(await page.evaluate(() => localStorage.getItem('steady:journal:v1'))).toBeNull()
+  })
 })

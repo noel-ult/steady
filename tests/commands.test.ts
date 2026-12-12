@@ -152,6 +152,9 @@ it('rejects partial or blocked browser implementations before starting capture',
 it.each([
   ['Practice.', 'practice'], ['practise', 'practice'], ['പരിശീലനം', 'practice'], ['എനിക്ക് സുഖമാണ്', 'practice'],
   [' Please, stand  up! ', 'standing'], ['എഴുന്നേൽക്കണം', 'standing'], ['എഴുന്നേല്‍ക്കണം', 'standing'],
+  ['Water', 'water'], ['Drink water, please.', 'water'], ['വെള്ളം', 'water'], ['വെള്ളം കുടിക്കണം', 'water'],
+  ['Medicine', 'medicine'], ['മരുന്ന്', 'medicine'], ['മരുന്ന് കഴിക്കണം', 'medicine'],
+  ['Restroom', 'restroom'], ['Rest room', 'restroom'], ['ശുചിമുറി', 'restroom'], ['ടോയ്‌ലറ്റ്', 'restroom'],
   ['I feel dizzy', 'unwell'], ['I’m dizzy', 'unwell'], ['തല ചുറ്റുന്നു', 'unwell'], ['തലകറക്കം', 'unwell'], ['വയ്യ', 'unwell'],
   ['STOP', 'stop'], ['നിർത്തൂ', 'stop'], ['നിര്‍ത്തൂ', 'stop'],
   ['Start', 'start'], ['തുടങ്ങൂ', 'start'], ['Pause', 'pause'], ['പോസ്', 'pause'], ['കാത്തിരിക്കൂ', 'pause'],
@@ -176,11 +179,26 @@ it('ignores prior, interim, negated, ambiguous and non-navigation speech', async
   started[0].onresult?.(interim)
   for (const phrase of [
     "don't stand up", 'please do not start', 'start or stop', 'steady', 'yes', 'I feel steady',
+    'no water', 'water or medicine', 'take more medicine', 'വെള്ളം വേണ്ട', 'എനിക്ക് ബാലൻസ് ഉണ്ട്',
     'send', 'call 112', 'വിളിക്കൂ', 'അയയ്ക്കൂ', 'എഴുന്നേൽക്കരുത്',
   ]) started[0].onresult?.(speech(phrase))
   expect(onCommand).not.toHaveBeenCalled()
   started[0].onresult?.(speech('stand up', 'I feel dizzy'))
   expect(onCommand.mock.calls).toEqual([['unwell']])
+  expect(started[0].abort).toHaveBeenCalledOnce()
+})
+
+it.each([
+  ['en-IN', ['water', 'stop', 'restroom'], 'stop'],
+  ['ml-IN', ['മരുന്ന്', 'നിർത്തൂ', 'തല ചുറ്റുന്നു'], 'unwell'],
+] as const)('prioritizes a safety exit over a spoken intention in one %s result', async (locale, words, exit) => {
+  const { controls, started, onCommand } = setup(locale)
+  controls.start()
+  await flush()
+  const receive = started[0].onresult
+  receive?.(speech(...words))
+  receive?.(speech(words[0]))
+  expect(onCommand.mock.calls).toEqual([[exit]])
   expect(started[0].abort).toHaveBeenCalledOnce()
 })
 

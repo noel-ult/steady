@@ -1,4 +1,4 @@
-/* A single quiet column for the task, no movement or transitions during guidance. */
+/* Only the explicitly enabled leaves move. Guidance and the target stay still. */
 .notice {
   color: var(--color-berry);
   font-weight: 650;
@@ -42,7 +42,6 @@
   letter-spacing: normal;
 }
 .activity:lang(ml) h1 { font-size: clamp(1.8rem, 6cqi, 2.62rem); }
-.replay-space { display: flex; justify-content: end; min-height: 48px; }
 .repeat {
   display: inline-grid;
   place-items: center;
@@ -138,13 +137,43 @@
   font-size: clamp(2.3rem, min(9cqi,6.1svh), 4.2rem);
   font-variant-numeric: tabular-nums;
 }
+.practice-caption { display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap; }
+.demo-label { font-size: 1.1rem; font-weight: 710; color: #704002; }
 .practice-view h1 {
   min-height: 2.5em;
   display: grid;
   place-content: center;
 }
 .practice-view:lang(ml) h1 { min-height: 3.2em; }
-.anchor-slot { display: grid; place-items: center; min-height: 7.6rem; }
+.anchor-slot { display: grid; place-items: center; min-height: 7.6rem; width: 100%; position: relative; }
+.leaves { position: absolute; inset: 0; pointer-events: none; transition: opacity 140ms linear; }
+.leaves i {
+  position: absolute;
+  background: #d6eee2;
+  width: clamp(1.2rem, 4.5cqi, 3rem);
+  aspect-ratio: 1.65;
+  border-radius: 100% 0;
+  animation: drift 10s ease-in-out infinite alternate;
+}
+.leaves i::before {
+  content: "";
+  position: absolute;
+  inset: 49% 12% auto;
+  height: 1.5px;
+  transform: rotate(-30deg);
+  background: white;
+  border-radius: 50%;
+}
+.leaves i:nth-child(1) { left: 5%; top: 12%; rotate: -8deg; }
+.leaves i:nth-child(2) { left: 8%; bottom: 15%; rotate: 65deg; animation-duration: 12s; }
+.leaves i:nth-child(3) { right: 5%; top: 21%; rotate: -21deg; scale: .86; animation-duration: 13s; }
+.leaves i:nth-child(4) { right: 9%; bottom: 10%; scale: .9; animation-duration: 9s; }
+.leaves[data-moving=false] i { animation-play-state: paused; }
+@keyframes drift { from { translate: 0 -5px; } to { translate: 0 5px; } }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .leaves { display: none; transition: none; }
+  .leaves i { animation: none; }
+}
 .anchor-letter {
   /* Keep the controls in reach on short screens, use extra height for the seated target. */
   font-size: clamp(8rem, min(47cqi, max(30svh, 58svh - 13.5rem)), 24rem);
@@ -153,6 +182,7 @@
   color: #0b2741;
 }
 .cue-slot {
+  width: 100%;
   min-height: 2.65em;
   display: grid;
   place-items: center;
@@ -161,9 +191,55 @@
   font-size: clamp(1.25rem, 5.5cqi, 1.65rem);
   line-height: 1.3;
 }
+.practice-view .cue-slot .leaf-control {
+  width: min(100%, 28rem);
+  min-height: max(48px, 2.5em);
+  padding: .36em .6em;
+  color: var(--color-ink);
+  border: 1.5px solid #52687d;
+  font-size: clamp(1.15rem, min(4.5cqi, 3svh), 1.72rem);
+}
 .horizon { height: .38rem; flex: none; background: #007f81; border-radius: 1rem; }
-.stand-view { min-height: min(55rem, calc(100svh - 6.8rem)); justify-content: space-between; }
-.stand-prompt { min-height: 12.6rem; display: grid; grid-template-rows: auto 1fr; gap: 1.4rem; }
+.stand-view { min-height: min(59rem, calc(100svh - 6.8rem)); justify-content: space-between; }
+.stand-prompt { display: grid; gap: 1rem; grid-template-columns: minmax(0,1fr); }
+.choose-title { display: flex; align-items: center; justify-content: center; gap: .4rem; }
+.choose-title h1 { font-size: clamp(1.85rem, min(9.2cqi, 5svh), 3.35rem); }
+.intention-list { display: grid; gap: clamp(.7rem, 1.9svh, 1.2rem); grid-template-columns: minmax(0,1fr); }
+.intention-list .intention {
+  justify-content: start;
+  font-size: clamp(1.46rem, min(8.4cqi, 4.5svh), 2.85rem);
+  padding: .3em .4em;
+  letter-spacing: -.025em;
+  text-align: start;
+}
+.intention-list .intention:lang(ml) { letter-spacing: normal; font-size: clamp(1.28rem, 6.3cqi, 2.2rem); }
+.intention > svg { margin-inline-start: auto; width: .86em; }
+.intention-icon {
+  width: 2.25em;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ddf3ec;
+  color: var(--color-teal);
+  flex: none;
+}
+.intention-icon svg { width: 63%; height: 63%; }
+.intention-top { position: relative; display: grid; place-items: center; grid-template-columns: minmax(0,1fr); }
+.intention-top .resume-guide, .intention-top .intention-icon { grid-area: 1 / 1; }
+.intention-top .intention-icon { width: clamp(4rem, min(37cqi, 19svh), 12rem); }
+.intention-top .repeat { position: absolute; right: 0; top: 0; }
+.stand-view .intention-title {
+  font-size: clamp(2.4rem, min(14cqi, 8svh), 5rem);
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+.stand-view .intention-title:lang(ml) {
+  font-size: clamp(2rem, min(11cqi, 7svh), 4.5rem);
+  letter-spacing: normal;
+  line-height: 1.45;
+}
 .stand-view .horizon { background: #356b43; height: .6rem; }
 .stand-clock {
   overflow-wrap: anywhere;
@@ -172,13 +248,13 @@
   font-weight: 780;
   font-variant-numeric: tabular-nums;
 }
-.stand-copy, .standing-choice { display: grid; align-items: center; }
-.standing-choice { grid-template-columns: minmax(0,1fr); }
+.stand-copy, .standing-choice { display: grid; align-items: center; grid-template-columns: minmax(0,1fr); }
 .stand-copy > *, .standing-choice > * { grid-area: 1 / 1; min-width: 0; }
 .stand-copy > [aria-hidden], .standing-choice > [aria-hidden] { visibility: hidden; user-select: none; }
 .stand-view .primary { background-color: var(--color-forest); }
 .unwell-view { width: min(92%, 44rem); gap: clamp(.8rem,2svh,1.4rem); }
 .unwell-view .horizon { margin-block: .5rem; }
+.orientation { font-weight: 640; font-size: clamp(1.2rem, min(5.9cqi,3.5svh),1.9rem); }
 .contact-actions, .emergency { display: grid; gap: .68rem; }
 .contact-actions .action.primary + .detail { margin-bottom: .4rem; }
 .contact-identity, .message-fallback { user-select: text; }
@@ -191,9 +267,7 @@
 }
 .copy svg { width: 1.25em; height: 1.25em; }
 .message-fallback strong { -webkit-user-select: all; user-select: all; }
-.compact-reading { color: var(--color-teal); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 @media (min-width: 68rem) {
-  .compact-reading { display: none; }
   .practice-view {
     min-height: min(60rem, calc(100svh - var(--header-height)));
     gap: clamp(.4rem, 1svh, .75rem);
@@ -209,7 +283,7 @@
 }
 @media (hover:hover) {
   .action.primary:hover { background: #003f44; }
-  .action.secondary:hover, .repeat:hover { background: #eaf5f3; }
+  .action.secondary:hover, .leaf-control:hover, .repeat:hover { background: #eaf5f3; }
   .action.urgent:hover { background: #68152f; }
   .action.help-button:hover { background: #fff1f4; }
 }
@@ -222,11 +296,15 @@
   .prepare .intro-icon { display: none; }
   .prepare .camera-choice .detail { margin-top: .3rem; }
   .unwell-view { padding-top: 1rem; gap: .7rem; }
+  .unwell-view:lang(ml) h1 { font-size: clamp(1.5rem, 5.7cqi, 2.15rem); line-height: 1.4; }
+  .practice-view:lang(ml) h1 { min-height: 3.1em; font-size: clamp(1.65rem, 6cqi, 2.3rem); }
 }
 @media (max-height: 750px) {
   .prepare, .unwell-view { padding-bottom: .85rem; }
-  .stand-prompt { min-height: 10.5rem; }
+  .stand-view { padding-block: .8rem; gap: .8rem; }
+  .intention-top .intention-icon { width: min(26cqi, 13svh); }
   .practice-view h1 { min-height: 1.25em; }
+  .fixed-target .practice-view:lang(en) h1 { min-height: 2.5em; }
 }
 @media (max-height: 580px) {
   .anchor-slot { min-height: 4.5rem; }
@@ -247,6 +325,7 @@
 @container (max-width: 20rem) {
   .action { padding-inline: .35em; }
   .action svg, .intro-icon { display: none; }
+  .intention-icon svg { display: block; }
   .activity h1, .activity:lang(ml) h1 { font-size: 1.47rem; }
   .activity .instruction { font-size: 1.1rem; }
   .activity .detail { font-size: 1rem; }
@@ -255,14 +334,40 @@
 }
 @container (max-width: 18rem) {
   .stand-clock { font-size: 1.22rem; }
+  .intention-list .intention { font-size: 1.1rem; }
+  .intention-list .intention-icon { display: none; }
+  .intention-top .intention-icon { width: 26cqi; }
+  .choose-title { flex-wrap: wrap; }
+  .stand-view .intention-title { font-size: 1.5rem; }
 }
 @media (max-height: 690px) {
-  .unwell-view, .contact-actions { gap: .5rem; }
+  .unwell-view, .contact-actions { gap: .34rem; }
+  .unwell-view .orientation { font-size: 1.125rem; line-height: 1.25; }
+  .unwell-view:lang(ml) .instruction { line-height: 1.42; }
+  .unwell-view .contact-actions .action { padding-block: .34em; }
+  .unwell-view:lang(ml) .detail { font-size: 1rem; }
   .unwell-view, .practice-view { padding-block: .5rem max(env(safe-area-inset-bottom), .7rem); }
   .unwell-view .horizon, .contact-actions .action.primary + .detail { margin: 0; }
-  .practice-view .action, .unwell-view .action { min-height: 3.5rem; }
+  .practice-view .action, .unwell-view .action, .stand-view .action { min-height: 3.5rem; }
+  .stand-view, .stand-view .action-stack { gap: .5rem; }
+  .stand-view { padding-block: .6rem; min-height: calc(100svh - 5rem); }
+  .stand-view .action { padding-block: .3em; }
+  .stand-view .intention-icon { width: 2em; }
+  .stand-view .intention-top .intention-icon { width: 3.5rem; }
+  .practice-view .cue-slot .leaf-control { min-height: 48px; }
+  .practice-caption { gap: .45rem; }
+  .demo-label { font-size: 1rem; }
   .practice-view { gap: .3rem; }
   .practice-view .action-stack { gap: .5rem; }
+}
+@media (max-height: 690px) and (max-width: 26rem) {
+  .unwell-view:lang(ml) h1 { font-size: 1.4rem; }
+  .unwell-view:lang(ml) .instruction { font-size: 1.1rem; }
+  .practice-view:lang(ml) h1 { font-size: 1.46rem; }
+  .practice-view:lang(ml) .anchor-letter { font-size: min(43cqi, 19svh); }
+}
+@media (max-height: 580px) and (max-width: 26rem) {
+  .practice-view:lang(ml) .anchor-letter { font-size: 6rem; }
 }
 @media (forced-colors: active) {
   .switch { outline: 2px solid ButtonText; }

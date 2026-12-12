@@ -15,7 +15,33 @@ function rotation(axis: 'x' | 'y' | 'z', degrees: number) {
 
 const yaw = (degrees: number) => rotation('y', degrees)
 
+function compose(a: ReturnType<typeof rotation>, b: ReturnType<typeof rotation>) {
+  // Independent column-major 4×4 multiplication for combined rotations.
+  const data = Array.from({ length: 16 }, (_, index) => {
+    const row = index % 4, col = Math.floor(index / 4)
+    return [0, 1, 2, 3].reduce((sum, k) => sum + a.data[4 * k + row] * b.data[4 * col + k], 0)
+  })
+  return { rows: 4, columns: 4, data }
+}
+
 describe('head rotation', () => {
+  it('extracts yaw and pitch independent of roll in a mixed 3D pose', () => {
+    const tracker = new MotionTracker()
+    const direction = compose(yaw(12), rotation('x', -16))
+    tracker.measure(yaw(0), 0)
+    const first = tracker.measure(compose(direction, rotation('z', 30)), 100)!
+    expect(first.yawDeg).toBeCloseTo(12)
+    expect(first.pitchDeg).toBeCloseTo(-16)
+    expect(first.smoothedYawDeg).toBeCloseTo(3)
+    expect(first.smoothedPitchDeg).toBeCloseTo(-4)
+    expect(first.filteredSpeedDps).toBeCloseTo(50)
+    expect(first.swayDeg).toBeCloseTo(2.5)
+    const next = tracker.measure(compose(direction, rotation('z', -20)), 200)!
+    expect(next.yawSpeedDps).toBeCloseTo(0)
+    expect(next.totalSpeedDps).toBeCloseTo(500)
+    expect(next.filteredSpeedDps).toBeCloseTo(37.5)
+  })
+
   it('seeds from one pose, measures capture intervals, and ignores scale and translation', () => {
     const tracker = new MotionTracker()
     const pose = yaw(-12)
@@ -27,17 +53,21 @@ describe('head rotation', () => {
     expect(sample.yawDeg).toBeCloseTo(-12)
     expect(sample.yawSpeedDps).toBeCloseTo(80)
     expect(sample.totalSpeedDps).toBeCloseTo(80)
-    expect(sample.filteredSpeedDps).toBeCloseTo(80)
+    expect(sample.smoothedYawDeg).toBeCloseTo(-4.5)
+    expect(sample.filteredSpeedDps).toBeCloseTo(20)
+    expect(sample.swayDeg).toBeCloseTo(1.25)
     expect(tracker.measure(yaw(-12), 225)!.totalSpeedDps).toBeCloseTo(0)
   })
 
-  it.each(['x', 'z'] as const)('counts %s rotation in total speed only', axis => {
+  it.each(['x', 'z'] as const)('uses pitch but excludes roll from head movement for %s', axis => {
     const tracker = new MotionTracker()
     tracker.measure(rotation(axis, -12), 0)
     const sample = tracker.measure(rotation(axis, 18), 200)!
     expect(sample.totalSpeedDps).toBeCloseTo(150)
     expect(sample.yawSpeedDps).toBe(0)
-    expect(sample.filteredSpeedDps).toBe(0)
+    expect(sample.pitchDeg).toBeCloseTo(axis === 'x' ? 18 : 0)
+    expect(sample.smoothedPitchDeg).toBeCloseTo(axis === 'x' ? -4.5 : 0)
+    expect(sample.filteredSpeedDps).toBeCloseTo(axis === 'x' ? 37.5 : 0)
   })
 
   it('uses the shortest arc in either direction across the yaw boundary', () => {
@@ -46,15 +76,17 @@ describe('head rotation', () => {
     for (const sample of [tracker.measure(yaw(-179), 200)!, tracker.measure(yaw(179), 300)!]) {
       expect(sample.yawSpeedDps).toBeCloseTo(20)
       expect(sample.totalSpeedDps).toBeCloseTo(20)
+      expect(sample.swayDeg).toBeLessThan(1)
+      expect(sample.filteredSpeedDps).toBeLessThanOrEqual(5.001)
     }
   })
 
-  it('applies a 150 ms time constant even with irregular frame spacing', () => {
+  it('smooths angles by 0.25 per frame and measures speed using capture intervals', () => {
     const tracker = new MotionTracker()
     tracker.measure(yaw(0), 0)
-    tracker.measure(yaw(10), 100)
-    expect(tracker.measure(yaw(10), 150)!.filteredSpeedDps).toBeCloseTo(100 * Math.exp(-50 / 150))
-    expect(tracker.measure(yaw(10), 250)!.filteredSpeedDps).toBeCloseTo(100 * Math.exp(-1))
+    expect(tracker.measure(yaw(10), 100)!.smoothedYawDeg).toBeCloseTo(2.5)
+    expect(tracker.measure(yaw(10), 150)!.filteredSpeedDps).toBeCloseTo(37.5)
+    expect(tracker.measure(yaw(10), 250)!.filteredSpeedDps).toBeCloseTo(14.0625)
   })
 
   it('ignores invalid or out-of-order timestamps, and resets only past 250 ms', () => {
